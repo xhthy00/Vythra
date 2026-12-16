@@ -34,7 +34,7 @@ import {
   isAgentLoopRequest,
   markAgentLoopRequest,
 } from '@deepseek-ai/dsh-llm';
-import { appendPluginRecord } from '@deepseek-ai/dsh-session';
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store';
 
 import {
   COMPACTION_INSTRUCTION,

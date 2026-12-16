@@ -407,7 +407,9 @@ function buildResolvedProfile(entry, protocols, getBuiltinModel, getRequestConte
     maxRequestImages,
     imageOffloadCountQuantum: Math.min(10, maxRequestImages),
     requestImagePixelBudget: DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET,
-    requestImageMaxBytes: DEFAULT_REQUEST_IMAGE_MAX_BYTES,
+    // This bridge constructs the normalized PiAiAdapter profile directly.
+    requestImageBudgetCount: 20,
+    maxImageBytes: DEFAULT_REQUEST_IMAGE_MAX_BYTES,
     retryPolicy: resolveRetryPolicy(
       entry.retryPolicy ?? DEFAULT_LOBSTER_RETRY_POLICY,
       `lobster-model-bridge: "${provider}"`,

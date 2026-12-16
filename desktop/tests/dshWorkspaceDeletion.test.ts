@@ -14,7 +14,7 @@ test('binds literal rm arguments to the workspace and original target identities
     const file = path.join(root, '示例.txt');
     writeFileSync(file, 'original');
     mkdirSync(path.join(root, 'subdir'));
-    symlinkSync(dir, path.join(root, 'outside'), 'dir');
+    symlinkSync(dir, path.join(root, 'outside'), process.platform === 'win32' ? 'junction' : 'dir');
     const command = '/bin/rm -rf -- ./示例.txt subdir';
     const proof = workspaceDeletion(command, root);
     expect(proof).toMatchObject({ targets: ['示例.txt', 'subdir'], recursive: true });

@@ -595,12 +595,12 @@ describe('DshHostManager', () => {
     const skillNodeModules = path.join(emailSkillDir, 'node_modules');
     fs.mkdirSync(skillNodeModules, { recursive: true });
     const repoDotenvDir = path.resolve(process.cwd(), 'node_modules', 'dotenv');
-    fs.symlinkSync(repoDotenvDir, path.join(skillNodeModules, 'dotenv'), 'dir');
+    fs.symlinkSync(repoDotenvDir, path.join(skillNodeModules, 'dotenv'), process.platform === 'win32' ? 'junction' : 'dir');
     const repoEmailNodeModules = path.resolve(process.cwd(), 'SKILLs', 'imap-smtp-email', 'node_modules');
     for (const pkg of ['imap', 'mailparser', 'nodemailer']) {
       const realPkgDir = path.join(repoEmailNodeModules, pkg);
       if (fs.existsSync(realPkgDir)) {
-        fs.symlinkSync(realPkgDir, path.join(skillNodeModules, pkg), 'dir');
+        fs.symlinkSync(realPkgDir, path.join(skillNodeModules, pkg), process.platform === 'win32' ? 'junction' : 'dir');
       } else {
         const stubDir = path.join(skillNodeModules, pkg);
         fs.mkdirSync(stubDir, { recursive: true });

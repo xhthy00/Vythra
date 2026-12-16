@@ -283,7 +283,7 @@ function rpcCall(method, args) {
 // they offer — together what the workbench's model picker shows.
 async function runRpcAssertions() {
   if (!expectProvider && !expectModel) return;
-  const catalog = await rpcCall('session/modelCatalog');
+  const catalog = await rpcCall('models/catalog');
   if (expectProvider) {
     const value = await rpcCall('llm/listProviders');
     const providers = Array.isArray(value) ? value : [];

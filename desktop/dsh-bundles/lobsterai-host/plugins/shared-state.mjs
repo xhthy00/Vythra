@@ -19,7 +19,8 @@ export const ENV_KEYS = Object.freeze({
 });
 
 export function getHostState(ctx) {
-  const root = ctx.root ?? ctx;
+  // Cordis 4.2 exposes Context.root as a global symbol. Avoid a runtime import in standalone helpers.
+  const root = ctx[Symbol.for('cordis.root')] ?? ctx.root ?? ctx;
   let state = rootStates.get(root);
   if (!state) {
     state = {

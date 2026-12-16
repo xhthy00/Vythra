@@ -27,7 +27,7 @@ test.skipIf(!existsSync(entry))('a resumed read finishes during a pending snapsh
     effect: (setup: () => () => Promise<void>) => { dispose = setup(); },
     provide: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn() },
-    get: () => ({ executable: () => definition }),
+    get: (name: string) => name === 'tools' ? { executable: () => definition } : undefined,
     subprocess: { resolveExecutable: () => git.promise },
   }, { timeoutMs: 1000, outputMaxBytes: 1000, maxFiles: 20, maxFileBytes: 2048, diffTimeoutMs: 100 });
 

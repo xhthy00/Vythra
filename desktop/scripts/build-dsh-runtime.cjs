@@ -133,12 +133,12 @@ const PATCH_SENTINELS = [
     expect,
     occurrences: 1,
   })),
-  {
+  ...['dsh-util-file-operations/lib/index.js', 'dsh-exec-host/lib/daemon.js'].map((file) => ({
     patch: '13-edit-recovery.cjs',
-    file: 'node_modules/@deepseek-ai/dsh-fs-local/lib/index.js',
-    expect: 'editMismatchHint(content, oldNorm)',
+    file: 'node_modules/@deepseek-ai/' + file,
+    expect: 'editMismatchHint(content, oldString)',
     occurrences: 1,
-  },
+  })),
   {
     patch: '13-edit-recovery.cjs',
     file: 'node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js',
@@ -298,7 +298,7 @@ const dshVersion = dshMeta.version;
 const dshPackage = dshMeta.npm;
 // This release's Cordis plugins require the same exact Zod version. Pin it at
 // the runtime root so the plugins load a single copy during startup.
-const sharedZodVersion = dshVersion === '0.2.2-rc.5' ? '4.6.6' : null;
+const sharedZodVersion = dshVersion === '0.3.0-rc.2' ? '4.6.6' : null;
 // Exact pnpm release bundled for dsh's plugin manager. Keep it on the major the
 // upstream repo pins in its own packageManager field: the manager reads pnpm 11
 // settings (allowBuilds) and output formats.
@@ -368,6 +368,7 @@ function isRuntimeComplete() {
 }
 
 const patchHash = computePatchHash();
+if (patchHash === 'none') fail('Missing desktop DSH patches for ' + dshVersion);
 
 // Idempotency: skip the build when the pinned version, patches, and layout all
 // match, unless DSH_FORCE_BUILD=1 is set.

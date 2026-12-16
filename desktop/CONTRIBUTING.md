@@ -16,7 +16,7 @@ Thanks for helping improve LobsterAI. This guide covers setting up a development
 
 Requirements:
 
-- Node.js `>=24.15.0 <25`
+- Node.js `>=24.22.3 <25`
 - npm `>=11.17.0 <12` (older versions: `npm install -g npm@11.17.0`)
 - Git and `tar`
 
@@ -110,6 +110,12 @@ npm run dsh:upgrade-check
 
 # Check embedded Electron hosts, authenticated RPC, and profile isolation
 npm run dsh:e2e
+```
+
+For an upgrade test, set `DSH_PREVIOUS_DESKTOP_ROOT` to the absolute path of a previous desktop checkout with its runtime built. This test creates a session there, restores its backup on the current runtime, and verifies the next turn.
+
+```bash
+npm test -- src/main/libs/dataMigration/dataMigrationService.test.ts -t "real DSH runtime E2E"
 ```
 
 <details>

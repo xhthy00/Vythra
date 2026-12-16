@@ -16,7 +16,7 @@
 
 环境要求：
 
-- Node.js `>=24.15.0 <25`
+- Node.js `>=24.22.3 <25`
 - npm `>=11.17.0 <12`（旧版本可运行 `npm install -g npm@11.17.0` 升级）
 - Git 和 `tar`
 
@@ -106,6 +106,12 @@ npm run dsh:upgrade-check
 
 # 检查 Electron 内嵌宿主、鉴权 RPC 和数据隔离
 npm run dsh:e2e
+```
+
+跨版本恢复测试需要把 `DSH_PREVIOUS_DESKTOP_ROOT` 设为已构建旧版运行时的 `desktop` 绝对路径。以下测试用旧版创建会话，再用当前版本恢复备份并验证第二轮对话。
+
+```bash
+npm test -- src/main/libs/dataMigration/dataMigrationService.test.ts -t "real DSH runtime E2E"
 ```
 
 <details>

@@ -21,7 +21,8 @@
 import { existsSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { appendPluginRecord, interruptedTurnClosers } from '@deepseek-ai/dsh-session';
+import { interruptedTurnClosers } from '@deepseek-ai/dsh-session';
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store';
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths';
 import { attachSessionToWorkspace, createAgentWorkspaceSync } from './agent-workspace-sync.mjs';
 import { createMcpSseBridge } from './mcp-sse-bridge.mjs';

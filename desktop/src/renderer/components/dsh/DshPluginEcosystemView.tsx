@@ -573,7 +573,7 @@ export const DshPluginEcosystemView: React.FC = () => {
                       {t(resolveHostPhaseLabelKey(status.phase))}
                     </span>
                     <span className="font-mono opacity-80">
-                      DSH {status.runtimeVersion ?? '0.2.2-rc.5'}
+                      DSH {status.runtimeVersion ?? '0.3.0-rc.2'}
                     </span>
                   </div>
                 )}

@@ -13,6 +13,7 @@ import {
   DataMigrationRestoreStatus,
 } from '../../../shared/dataMigration/constants';
 import { MIGRATION_V2_COMPLETED_KV_KEY } from '../../../shared/migration/constants';
+import { CURRENT_ARCHIVE_ROOT, MANIFEST_FILE_NAME } from './archiveManifest';
 import { DB_FILENAME } from '../../appConstants';
 import { LobsterMemoryService, MEMORY_FTS_DB_NAME } from '../../memory/lobsterMemoryService';
 import { DshHostManager, resolveBundledDshPaths } from '../dsh/dshHostManager';
@@ -1649,11 +1650,15 @@ test.skipIf(!hasBundledDshRuntime)(
     let hostB: DshHostManager | null = null;
 
     try {
+      // Set DSH_PREVIOUS_DESKTOP_ROOT to exercise an upgrade with a built older desktop checkout.
+      const sourcePaths = process.env.DSH_PREVIOUS_DESKTOP_ROOT
+        ? resolveBundledDshPaths({ isPackaged: false, appRootDir: path.resolve(process.env.DSH_PREVIOUS_DESKTOP_ROOT) })
+        : bundledDshPaths;
       // 1. Boot real DshHostManager on userDataA and run Turn 1 with a memorable fact
       hostA = new DshHostManager({
         userDataDir: userDataA,
-        runtimeDir: bundledDshPaths.runtimeDir,
-        hostBundleDir: bundledDshPaths.hostBundleDir,
+        runtimeDir: sourcePaths.runtimeDir,
+        hostBundleDir: sourcePaths.hostBundleDir,
         skillsDir: path.join(userDataA, 'SKILLs'),
         executablePath: process.execPath,
         skipElectronRunAsNode: true,
@@ -1722,7 +1727,7 @@ test.skipIf(!hasBundledDshRuntime)(
 
       const extractedCheck = extractArchive(archivePath);
       const manifest = JSON.parse(
-        fs.readFileSync(path.join(extractedCheck, 'LobsterAI', '.lobsterai-migration.json'), 'utf8'),
+        fs.readFileSync(path.join(extractedCheck, CURRENT_ARCHIVE_ROOT, MANIFEST_FILE_NAME), 'utf8'),
       ) as { version?: number; dshState?: DshStateMigrationSummary };
       expect(manifest.version).toBe(3);
       expect(manifest.dshState?.exists).toBe(true);
