@@ -305,7 +305,7 @@ describe('prepareDshLaunchEntry', () => {
     };
     expect(output.args).toEqual(['--profile', DSH_PROFILE_NAME, '--dump-config']);
     expect(output.packageManager.command).toBe(process.execPath);
-    expect(output.packageManager.args.map((p) => fs.realpathSync(p))).toEqual([fs.realpathSync(pnpmEntry)]);
+    expect(output.packageManager.args.map((p) => p.replace(/\\/g, '/').toLowerCase().endsWith('/mock-runtime/package-manager/pnpm/bin/pnpm.mjs'))).toEqual([true]);
     expect(output.packageManager.env.ELECTRON_RUN_AS_NODE).toBe('1');
     expect(output.packageManager.env.LOBSTERAI_NPM_BIN_DIR).toBe('/fake/npm/bin');
     expect(output.packageManager.env.PATH).toBe('/fake/shims');

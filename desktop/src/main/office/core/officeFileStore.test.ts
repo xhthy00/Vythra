@@ -106,7 +106,7 @@ describe.each(Object.entries(KITS))('%s file store', (_name, kit) => {
     const receipt = unwrap(await store.save(1, write(bytes, 1)));
     expect(receipt.version).toBe(hash(bytes));
     expect(await fs.readFile(filePath)).toEqual(Buffer.from(bytes));
-    expect((await fs.stat(filePath)).mode & 0o777).toBe(0o640);
+    expect((await fs.stat(filePath)).mode & 0o777).toBe(process.platform === 'win32' ? 0o666 : 0o640);
     expect(unwrap(await store.save(1, write(bytes, 1))).version).toBe(hash(bytes));
     expect(await fs.readdir(drafts())).toEqual([]);
     expect((await fs.readdir(directory)).some(name => name.endsWith('.tmp'))).toBe(false);

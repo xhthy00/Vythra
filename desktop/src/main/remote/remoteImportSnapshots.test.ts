@@ -22,18 +22,31 @@ import { RemoteTaskSyncState, TaskSyncPhase } from './remoteTaskSyncState';
 
 const workerDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-import-worker-'));
 const workerPath = path.join(workerDirectory, 'worker.cjs');
+function removeDirectory(directory: string) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      fs.rmSync(directory, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (process.platform !== 'win32' || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(code ?? '')) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
+    }
+  }
+  fs.rmSync(directory, { recursive: true, force: true });
+}
 beforeAll(async () => {
   const require = createRequire(import.meta.url);
   await build({ entryPoints: [path.join(__dirname, 'remoteImportSnapshotWorker.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: workerPath,
     plugins: [{ name: 'native-sqlite', setup(builder) { builder.onResolve({ filter: /^better-sqlite3$/ }, () => ({ path: require.resolve('better-sqlite3'), external: true })); } }] });
 });
-afterAll(() => fs.rmSync(workerDirectory, { recursive: true, force: true }));
+afterAll(() => removeDirectory(workerDirectory));
 const owner = { userId: 'A', scopeKey: 'personal' }, environment = RemoteEnvironment.Test;
 const disposals: Array<() => void> = [];
 afterEach(() => { for (const dispose of disposals.splice(0).reverse()) dispose(); vi.restoreAllMocks(); });
 function fixture(count = 10, size = 10) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-import-'));
-  disposals.push(() => fs.rmSync(directory, { recursive: true, force: true }));
+  disposals.push(() => removeDirectory(directory));
   const db = new Database(path.join(directory, 'core.sqlite')); disposals.push(() => db.close());
   db.exec(`CREATE TABLE cowork_sessions(id TEXT PRIMARY KEY,title TEXT,created_at INTEGER,updated_at INTEGER,status TEXT);
     CREATE TABLE cowork_messages(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,content TEXT,metadata TEXT,created_at INTEGER,sequence INTEGER);`);

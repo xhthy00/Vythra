@@ -47,7 +47,7 @@ describe.each(OFFICE_EDITORS.map(editor => [editor.editorName, editor] as const)
     });
     expect(launch.env).toEqual({ ELECTRON_RUN_AS_NODE: '1' });
     expect(launch.args).toEqual([path.join(serverDir, `${serverName}-mcp-server.mjs`)]);
-    expect((await fs.stat(path.join(serverDir, 'runtime.json'))).mode & 0o777).toBe(0o600);
+    expect((await fs.stat(path.join(serverDir, 'runtime.json'))).mode & 0o777).toBe(process.platform === 'win32' ? 0o666 : 0o600);
     await expect(fs.access(path.join(serverDir, `${serverName}-mcp-runtime.json`))).rejects.toThrow();
 
     const child = spawn(process.execPath, launch.args, { stdio: ['pipe', 'pipe', 'pipe'] });

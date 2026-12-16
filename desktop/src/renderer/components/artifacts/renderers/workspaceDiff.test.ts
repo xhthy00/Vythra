@@ -117,7 +117,8 @@ test('real Git environment snapshots preserve renamed, untracked, binary and mod
   git('init', '-b', 'main'); git('config', 'user.name', 'Test'); git('config', 'user.email', 'test@example.invalid'); git('config', 'core.quotepath', 'true');
   write('old name.txt', 'unchanged rename\n'); write('changed.txt', 'old\n'); write('deleted.txt', 'delete\n'); write('mode.sh', 'echo hi\n'); write('binary.bin', Buffer.from([0, 1]));
   git('add', '.'); git('-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture');
-  mkdirSync(path.join(cwd, '目录')); const renamed = '目录/新 "name"\t.txt';
+  mkdirSync(path.join(cwd, '目录'));
+  const renamed = process.platform === 'win32' ? '目录/新 name.txt' : '目录/新 "name"\t.txt';
   renameSync(path.join(cwd, 'old name.txt'), path.join(cwd, renamed)); git('add', '--', 'old name.txt', renamed);
   write('changed.txt', 'new\nextra\n'); unlinkSync(path.join(cwd, 'deleted.txt')); chmodSync(path.join(cwd, 'mode.sh'), 0o755); write('binary.bin', Buffer.from([0, 2]));
   write('草稿 a b\t.md', 'first\nsecond'); write('empty.txt', '');

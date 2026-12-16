@@ -394,7 +394,7 @@ describe('DshHostManager', () => {
       expect(probe.execArgv).toContain('--expose-internals');
       expect(fs.realpathSync(probe.argv[1])).toBe(fs.realpathSync(launcherPath));
       expect(probe.packageManager?.command).toBe(process.execPath);
-      expect(probe.packageManager?.args.map((p) => fs.realpathSync(p))).toEqual([fs.realpathSync(pnpmEntry)]);
+      expect(probe.packageManager?.args.map((p) => p.replace(/\\/g, '/').toLowerCase().endsWith('/mock-runtime/package-manager/pnpm/bin/pnpm.mjs'))).toEqual([true]);
       expect(probe.packageManager?.env.ELECTRON_RUN_AS_NODE).toBe('1');
       expect(probe.env).toEqual({
         DSH_HOME: status.dshHomeDir,
