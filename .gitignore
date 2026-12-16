@@ -10,3 +10,4 @@ vendor/dsh-runtime/
 test-results/
 desktop/resources/PortableGit-*.download
 .DS_Store
+.idea
