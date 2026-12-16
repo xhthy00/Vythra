@@ -1,0 +1,20 @@
+{
+  "appId": "app.vythra.desktop",
+  "productName": "Vythra",
+  "directories": { "output": "release" },
+  "files": ["dist/**", "dist-electron/**", "package.json"],
+  "extraResources": [
+    { "from":"SKILLs","to":"SKILLs","filter":["**/SKILL.md"] },
+    { "from": "vendor/dsh-runtime/current", "to": "dsh-runtime", "filter": ["**/*", "!**/.bin/**"] }
+  ],
+  "electronDist": "node_modules/electron/dist",
+  "npmRebuild": false,
+  "afterPack": "scripts/after-pack.cjs",
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "runAfterFinish": false
+  },
+  "win": { "target": "nsis", "signAndEditExecutable": false }
+}

@@ -1,0 +1,142 @@
+.nav {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 13px 15px;
+  gap: 5px;
+}
+.nav strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  margin: 0 10px 20px;
+}
+.nav button {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.nav button small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.nav .create {
+  background: var(--bg);
+  box-shadow: 0 1px 3px #00000008;
+  border: 1px solid var(--line);
+}
+.create svg {
+  color: var(--accent);
+}
+.nav button:hover,
+.nav button[aria-current='true'] {
+  background: var(--fill);
+}
+.nav > small {
+  margin: 23px 12px 6px;
+}
+.nav > div {
+  flex: 1;
+  overflow: auto;
+}
+.nav > div > small {
+  padding: 12px;
+  opacity: 0.75;
+}
+.nav > div button {
+  width: 100%;
+}
+.nav span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav strong button {
+  margin-left: auto;
+}
+.nav .section,
+.nav .row,
+.menu header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nav .section {
+  padding: 0 10px;
+  margin-top: 12px;
+  min-height: 28px;
+}
+.nav .section button,
+.nav .row button:last-child {
+  padding: 6px;
+}
+.nav .row button:first-child {
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+  padding: 7px 8px;
+}
+.row small {
+  font-size: 11px;
+}
+.nav .row button:last-child {
+  width: auto;
+  opacity: 0;
+}
+.row:hover,
+.row[data-current='true'],
+.nav button[aria-pressed='true'] {
+  background: var(--fill);
+  border-radius: 12px;
+}
+.nav .row:hover button:last-child,
+.nav .row:focus-within button:last-child,
+.row[data-current='true'] button:last-child {
+  opacity: 1;
+}
+.nav > input {
+  min-width: 0;
+}
+.nav .menu header {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.menu form {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.menu input {
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.menu button[value='trash'] {
+  color: var(--accent);
+}
+.nav > section:has(select) {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 12px;
+}
+.nav > div {
+  min-height: 0;
+}
+.nav > button {
+  flex-shrink: 0;
+}
+@media (max-height: 620px) {
+  .nav {
+    gap: 1px;
+    padding: 10px;
+  }
+  .nav strong {
+    margin-bottom: 5px;
+  }
+  .nav .section {
+    margin-top: 0;
+  }
+}

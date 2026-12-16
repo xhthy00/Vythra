@@ -1,0 +1,219 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.chat[data-empty='true'] {
+  justify-content: center;
+  padding-bottom: 11vh;
+}
+.welcome {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.welcome h1 {
+  font-size: clamp(25px, 3vw, 33px);
+  letter-spacing: -1px;
+  font-weight: 600;
+  margin-top: 14px;
+}
+.bottom,
+.history > div {
+  width: min(720px, 91%);
+  margin: 0 auto;
+}
+.composer {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 17px 15px 13px;
+  box-shadow: var(--shadow);
+  background: var(--bg);
+}
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--text) 20%, var(--bg));
+}
+.composer textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: none;
+  background: none;
+  outline: none;
+  min-height: 72px;
+  max-height: 180px;
+  field-sizing: content;
+  padding: 4px 6px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.composer > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.composer button:first-child {
+  color: var(--muted);
+  font-size: 13px;
+  max-width: 48%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.composer button:last-child {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.composer select {
+  margin: 0 3px;
+  font-size: 12px;
+  min-width: 0;
+  color: var(--muted);
+}
+.markdown {
+  white-space: normal;
+}
+.markdown pre {
+  background: var(--side);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.markdown p {
+  margin: 0 0 6px;
+}
+.turn > div > div {
+  min-width: 0;
+  flex: 1;
+}
+.examples {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 21px;
+}
+.examples button {
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 7px 13px;
+}
+.examples svg {
+  color: var(--accent);
+}
+.chat > small {
+  text-align: center;
+  margin: 13px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat[data-empty='true'] > small {
+  position: absolute;
+  bottom: 5px;
+  width: 100%;
+}
+.history {
+  overflow: auto;
+  flex: 1;
+}
+.turn {
+  padding: 20px 0 32px;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.85;
+}
+.turn > p {
+  margin: 0 0 28px auto;
+  border-radius: 18px;
+  background: var(--fill);
+  padding: 10px 17px;
+  max-width: 85%;
+  width: fit-content;
+}
+.turn > div {
+  display: flex;
+  gap: 14px;
+}
+.turn small {
+  display: block;
+  margin: 10px 0;
+}
+@media (max-height: 620px) {
+  .chat[data-empty='true'] {
+    padding-bottom: 5vh;
+  }
+  .welcome {
+    margin-bottom: 14px;
+  }
+  .welcome h1 {
+    margin-top: 0;
+  }
+}
+.flex {
+  flex: 1;
+}
+.composer > div {
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.composer > div button {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 6px;
+}
+.composer > div button:last-child {
+  margin-left: auto;
+  color: var(--bg);
+  flex: none;
+}
+.composer select,
+.model {
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 0;
+  background: var(--side);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actions button {
+  color: var(--muted);
+  padding: 5px;
+  font-size: 12px;
+}
+.actions small:first-child {
+  margin-right: 5px;
+}
+.chat > small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  padding: 0 12px;
+}
+.chat[data-empty='true'] {
+  overflow: auto;
+  justify-content: safe center;
+}
+@media (max-height: 620px) {
+  .chat[data-empty='true'] > small {
+    display: none;
+  }
+  .welcome > svg {
+    width: 36px;
+    height: 36px;
+  }
+  .examples {
+    margin-top: 12px;
+  }
+}

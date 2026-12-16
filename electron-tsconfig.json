@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "outDir": "dist-electron" },
+  "include": ["src/main", "src/shared", "src/common", "tests/**/*.ts", "vite.config.ts"]
+}

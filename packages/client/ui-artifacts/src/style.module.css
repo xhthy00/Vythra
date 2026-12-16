@@ -1,0 +1,76 @@
+.details {
+  overflow-wrap: anywhere;
+}
+.details h3 {
+  margin: 0 0 22px;
+}
+.details select {
+  width: 100%;
+  margin: 0 0 20px;
+}
+.details p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.details pre {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  line-height: 1.7;
+}
+.details pre span {
+  display: block;
+}
+.add {
+  background: #45ab6525;
+}
+.remove {
+  background: #e6675525;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0;
+}
+.tabs button {
+  font-size: 13px;
+}
+.tabs button[aria-pressed='true'] {
+  background: var(--fill);
+}
+.details[data-wide='true'] {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  z-index: 6;
+  background: var(--bg);
+  padding: 24px max(24px, 12vw);
+}
+.document {
+  overflow: auto;
+  margin: 16px 0;
+  line-height: 1.75;
+}
+.document table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.document td,
+.document th {
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  min-width: 88px;
+  white-space: pre-wrap;
+}
+.document tr:first-child {
+  background: var(--side);
+  font-weight: 600;
+}
+.document p {
+  font-size: 14px;
+  color: var(--text);
+}
+.tabs {
+  flex-wrap: wrap;
+}

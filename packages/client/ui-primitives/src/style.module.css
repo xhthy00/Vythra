@@ -1,0 +1,8 @@
+.primary,
+.primary:hover {
+  background: var(--text);
+  color: var(--bg);
+}
+.primary:hover {
+  filter: brightness(1.2);
+}

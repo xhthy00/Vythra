@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+release/
+vendor/dsh-runtime/
+*.log
+.env*
+!.env.example
+*.tsbuildinfo
+test-results/
+desktop/resources/PortableGit-*.download
+.DS_Store

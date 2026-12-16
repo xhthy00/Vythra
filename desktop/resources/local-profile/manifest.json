@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "name": "Vythra Desktop",
+  "ui": {
+    "login": "hide"
+  },
+  "disableUpdate": true,
+  "disableDefenderExclusion": true,
+  "sync": {
+    "openclaw": false,
+    "skills": false,
+    "agents": false,
+    "mcp": false
+  }
+}

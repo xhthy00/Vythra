@@ -1,0 +1,14 @@
+{
+  "name": "@vythra/ui-approval",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.tsx",
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "dependencies": {
+    "lucide-react": "^0.545.0",
+    "@vythra/ui-primitives": "0.1.0"
+  }
+}
