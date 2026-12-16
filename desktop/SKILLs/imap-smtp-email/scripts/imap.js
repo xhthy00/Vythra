@@ -20,10 +20,9 @@ const {
 
 // IMAP ID information for 163.com compatibility
 const IMAP_ID = {
-  name: 'moltbot',
+  name: 'Vythra',
   version: '0.0.1',
-  vendor: 'netease',
-  'support-email': 'kefu@188.com'
+  vendor: 'Vythra',
 };
 const IMAP_OPERATION_TIMEOUT_MS = Math.max(
   1000,

@@ -82,7 +82,7 @@ test('external updates cannot damage an owned Agent or hide it after reopening o
   const external = new Database(filename);
   databases.push(external);
   expect(() => external.prepare('UPDATE agents SET name=?,identity=? WHERE id=?').run('Changed', 'Changed identity', agent.id))
-    .toThrow('Use LobsterAI Agent settings');
+    .toThrow('Use Vythra Desktop Agent settings');
   expect(store.getVisibleAgent(agent.id, ownerA)).toEqual(agent);
   expect(ownership.get(agent.id)).toEqual(before);
   expect(new AgentOwnerStore(db).canView(agent.id, ownerA)).toBe(true);

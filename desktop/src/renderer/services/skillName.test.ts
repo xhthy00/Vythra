@@ -135,6 +135,23 @@ describe('getLocalizedSkillName', () => {
     }
   });
 
+  test('bundled names, descriptions and icons stay local even after browsing the marketplace', async () => {
+    const id = 'web-search';
+    const description = service.getLocalizedSkillDescription(id, id, '');
+    expect(description).toContain('搜索');
+    expect(fetchMarketplace).not.toHaveBeenCalled();
+    fetchMarketplace.mockResolvedValue({
+      success: true,
+      data: JSON.stringify({ data: { value: { localSkill: [{
+        id, name: id, displayName: 'Remote', description: 'Remote', icon: 'https://example.com/icon.png',
+      }] } } }),
+    });
+    await service.fetchMarketplaceSkills();
+    expect(service.getLocalizedSkillName(id, id)).toBe('联网搜索');
+    expect(service.getLocalizedSkillDescription(id, id, '')).toBe(description);
+    expect(service.getSkillIcon(id)).toBeUndefined();
+  });
+
   test('retains the existing fallbacks for current bundled and custom skills', () => {
     expect(service.getLocalizedSkillName('web-search', 'web-search')).toBe('联网搜索');
     expect(service.getLocalizedSkillName('custom-skill', 'custom-skill')).toBe('Custom Skill');

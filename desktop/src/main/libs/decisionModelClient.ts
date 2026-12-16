@@ -10,8 +10,8 @@ export { JEV_LATEST_MODEL, OPENROUTER_JEV_MODEL } from '../../shared/decisionMod
 export { OPENROUTER_DECISIONS_URL, TYPESAFE_SYSTEM_ONE_URL } from '../../shared/decisionModel/endpoint';
 
 // OpenRouter attributes requests to the calling app through these headers.
-const OPENROUTER_APP_REFERER = 'https://lobsterai.youdao.com';
-const OPENROUTER_APP_TITLE = 'LobsterAI';
+const OPENROUTER_APP_REFERER = 'https://github.com/xhthy00/Vythra';
+const OPENROUTER_APP_TITLE = 'Vythra Desktop';
 
 export const DEFAULT_DECISION_TIMEOUT_MS = 30_000;
 const CONNECTION_TEST_TIMEOUT_MS = 20_000;
@@ -566,7 +566,7 @@ export async function evaluateDecision(
 const CONNECTION_TEST_QUESTION_ID = 'connection_check';
 
 const CONNECTION_TEST_INPUT: DecisionEvaluateInput = {
-  state: 'LobsterAI is checking that the decision model is reachable.',
+  state: 'Vythra Desktop is checking that the decision model is reachable.',
   questions: [{
     id: CONNECTION_TEST_QUESTION_ID,
     type: DecisionQuestionType.Boolean,

@@ -748,6 +748,8 @@ const hydrateStoredConfig = (storedConfig: AppConfig): AppConfig => {
   return migrateCustomProviders({
     ...defaultConfig,
     ...storedWithoutLegacyVoiceInput,
+    // Ignore analytics consent inherited from upstream profiles.
+    usageAnalyticsEnabled: false,
     api: {
       ...defaultConfig.api,
       ...storedConfig.api,
@@ -878,6 +880,7 @@ class ConfigService {
     this.config = omitLegacyVoiceInputConfig({
       ...base,
       ...newConfig,
+      usageAnalyticsEnabled: false,
       ...(normalizedProviders ? { providers: normalizedProviders } : {}),
       ...(normalizedProviders
         ? {

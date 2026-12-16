@@ -34,7 +34,7 @@ test.for([
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'identity cleanup-')));
   try {
     const appData = path.join(home, 'Library', 'Application Support');
-    const profile = path.join(appData, 'LobsterAI');
+    const profile = path.join(appData, 'Vythra Desktop');
     const other = path.join(appData, 'other');
     fs.mkdirSync(profile, { recursive: true });
     fs.mkdirSync(other);

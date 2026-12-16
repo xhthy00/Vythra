@@ -43,8 +43,8 @@ const {
 
 const temporaryDirectories: string[] = [];
 
-function createTemporaryDirectory(): string {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lobsterai-email-attachment-'));
+function createTemporaryDirectory(base = os.tmpdir()): string {
+  const directory = fs.mkdtempSync(path.join(base, 'lobsterai-email-attachment-'));
   temporaryDirectories.push(directory);
   return directory;
 }
@@ -311,7 +311,8 @@ describe('storeEmailAttachments', () => {
   });
 
   test('preserves relative output paths in returned results', () => {
-    const root = createTemporaryDirectory();
+    // Windows cannot relativize a temp path on a different drive.
+    const root = createTemporaryDirectory(process.cwd());
     const absoluteOutputDir = path.join(root, 'downloads');
     const relativeOutputDir = path.relative(process.cwd(), absoluteOutputDir);
     const downloaded = storeEmailAttachments({

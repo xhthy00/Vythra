@@ -6,7 +6,7 @@ version: 1.3.0
 user-invocable: false
 ---
 
-# LobsterAI 图片处理
+# 图片处理
 
 用户指定一张图片并要求以下处理时，调用 `lobsterai_image_generate`。每次选择一张原图和一个操作。
 

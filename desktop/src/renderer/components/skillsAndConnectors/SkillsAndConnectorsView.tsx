@@ -33,6 +33,7 @@ interface SkillsAndConnectorsViewProps {
   onUseKit?: (kitId: string) => void;
   updateBadge?: React.ReactNode;
   skillsReadOnly?: boolean;
+  openSkillMarketplace?: boolean;
 }
 
 const SECTION_ICONS: Record<SkillsConnectorsSection, React.FC<{ className?: string }>> = {
@@ -54,6 +55,7 @@ const SkillsAndConnectorsView: React.FC<SkillsAndConnectorsViewProps> = ({
   onUseKit,
   updateBadge,
   skillsReadOnly,
+  openSkillMarketplace,
 }) => {
   const isMac = window.electron.platform === 'darwin';
   const isWindows = window.electron.platform === 'win32';
@@ -143,6 +145,7 @@ const SkillsAndConnectorsView: React.FC<SkillsAndConnectorsViewProps> = ({
             <McpManager onReturnToTask={onReturnToTask} />
           ) : (
             <SkillsManager
+              openMarketplace={openSkillMarketplace}
               readOnly={skillsReadOnly}
               onCreateByChat={onCreateSkillByChat}
               onUseSkill={onUseSkill}

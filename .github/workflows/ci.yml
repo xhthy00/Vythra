@@ -1,0 +1,32 @@
+name: Desktop CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-desktop
+      - run: npm run electron:prepare
+      - run: npm run build
+      - run: npm run compile:electron
+      - run: npm run build:skills
+      - run: npm test -- --maxWorkers=2

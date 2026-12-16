@@ -106,11 +106,12 @@ export type AgentLegacyIdentityCleanupResult =
     };
 
 export const LegacyAgentName = {
+  PreviousDefault: 'LobsterAI',
   Main: 'main',
 } as const;
 
 export const DefaultAgentProfile = {
-  Name: 'LobsterAI',
+  Name: 'Vythra Desktop',
 } as const;
 
 export const AgentOwnerKind = {

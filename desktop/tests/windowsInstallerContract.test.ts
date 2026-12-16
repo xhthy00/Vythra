@@ -24,6 +24,16 @@ const rootInstallerTemplate = repoFile(
 const webPackageTemplate = repoFile(
   'node_modules/app-builder-lib/templates/nsis/include/webPackage.nsh',
 );
+
+test('installer uses the desktop product for profiles, processes and download prompts', () => {
+  const { productName, executableName } = JSON.parse(repoFile('electron-builder.json'));
+  expect(productName).toBe('Vythra Desktop');
+  expect(executableName).toBe(productName);
+  expect(installerInclude).toContain(`$APPDATA\\${productName}\\install-timing.log`);
+  expect(installerInclude).toContain(`Get-Process -Name \\"${executableName}\\"`);
+  expect(installerInclude).not.toContain('LobsterAI');
+  expect(webPackageTemplate).not.toContain('LobsterAI');
+});
 const multiUserTemplate = repoFile(
   'node_modules/app-builder-lib/templates/nsis/multiUser.nsh',
 );
@@ -546,7 +556,7 @@ describe('Windows installer hardening contracts', () => {
     const preflight = check.indexOf('!insertmacro DetectFreshOrPossibleExisting');
     const sourceProbe = check.indexOf('phase=legacy-skills-source-preflight');
     const resolver = check.indexOf('!insertmacro ResolveTrustedPowerShell');
-    const stop = check.indexOf('!insertmacro stopLobsterAIProcesses');
+    const stop = check.indexOf('!insertmacro stopVythraProcesses');
     const backup = check.indexOf('phase=skill-backup-complete');
 
     expect(preflight).toBeGreaterThan(-1);
@@ -565,7 +575,7 @@ describe('Windows installer hardening contracts', () => {
   });
 
   test('re-kills processes on every stop round, elevates on demand for access-denied targets, and logs survivors on failure', () => {
-    const start = installerInclude.indexOf('!macro stopLobsterAIProcesses');
+    const start = installerInclude.indexOf('!macro stopVythraProcesses');
     const end = installerInclude.indexOf('!macroend', start);
     const stopMacro = installerInclude.slice(start, end);
 
@@ -605,11 +615,11 @@ describe('Windows installer hardening contracts', () => {
     // Survivor dump runs on timeout (3), access-denied (5), and UAC-declined
     // (1223), receives its inputs via the child environment, and always clears
     // them afterwards.
-    expect(stopMacro).toContain('StrCmp $R2 "3" StopLobsterAIProcessesLogSurvivors');
-    expect(stopMacro).toContain('StrCmp $R2 "5" StopLobsterAIProcessesLogSurvivors');
-    expect(stopMacro).toContain('StrCmp $R2 "1223" StopLobsterAIProcessesLogSurvivors');
+    expect(stopMacro).toContain('StrCmp $R2 "3" StopVythraProcessesLogSurvivors');
+    expect(stopMacro).toContain('StrCmp $R2 "5" StopVythraProcessesLogSurvivors');
+    expect(stopMacro).toContain('StrCmp $R2 "1223" StopVythraProcessesLogSurvivors');
     expect(stopMacro).toContain(
-      String.raw`SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "$APPDATA\LobsterAI\install-timing.log")`,
+      String.raw`SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "$APPDATA\Vythra Desktop\install-timing.log")`,
     );
     expect(stopMacro).toContain(
       'SetEnvironmentVariable(t "LOBSTERAI_STOP_ATTEMPT_ID", t "$lobsterInstallerAttemptId")',
@@ -631,7 +641,7 @@ describe('Windows installer hardening contracts', () => {
     // path-prefix based, must never match the invoking process (the stock
     // fallback can run the old uninstaller in place from $INSTDIR), and is
     // skipped for drive-root paths where the prefix would match everything.
-    const start = installerInclude.indexOf('!macro stopLobsterAIProcesses');
+    const start = installerInclude.indexOf('!macro stopVythraProcesses');
     const end = installerInclude.indexOf('!macroend', start);
     const stopMacro = installerInclude.slice(start, end);
 
@@ -661,7 +671,7 @@ describe('Windows installer hardening contracts', () => {
     expect(rootGuards).toHaveLength(3);
     // The env-var clear must sit on the shared exit label so the non-survivor
     // paths clear it too.
-    const logLabel = stopMacro.indexOf('StopLobsterAIProcessesLog:');
+    const logLabel = stopMacro.indexOf('StopVythraProcessesLog:');
     expect(logLabel).toBeGreaterThan(-1);
     expect(
       stopMacro.indexOf('SetEnvironmentVariable(t "LOBSTERAI_STOP_ROOT", t "")'),
@@ -868,7 +878,7 @@ describe('Windows installer hardening contracts', () => {
       installerInclude.indexOf('!macroend', uninstallStart),
     );
     expect(uninstall).toContain('!insertmacro LobsterUnregisterOpenWith');
-    expect(uninstall).toContain('!insertmacro LobsterReportUninstallAnalytics');
+    expect(uninstall).not.toContain('!insertmacro LobsterReportUninstallAnalytics');
     expect(uninstall).not.toContain('MpPreference');
     expect(uninstall).not.toContain('netsh');
     expect(uninstall).not.toContain('ResolveTrustedPowerShell');
@@ -927,7 +937,7 @@ describe('Windows installer hardening contracts', () => {
     const restoreEnd = installerInclude.indexOf('SkipSkillRestore:', restoreStart);
     const restore = installerInclude.slice(restoreStart, restoreEnd);
     expect(restore).toContain(
-      'IfFileExists "$APPDATA\\LobsterAI\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillRestoreAttemptBackupReady',
+      'IfFileExists "$APPDATA\\Vythra Desktop\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillRestoreAttemptBackupReady',
     );
     expect(restore).toContain('"legacy-restore-backup-missing"');
     expect(restore).toContain('Write-Output (\\"name-conflict:\\"');
@@ -1042,14 +1052,14 @@ describe('Windows installer hardening contracts', () => {
     for (const variant of ['MOVE_EN', 'MOVE_ZH']) {
       const text = dialogText(variant);
       expect(text).toContain('$INSTDIR\\resources\\SKILLs');
-      expect(text).toContain('%APPDATA%\\LobsterAI\\SKILLs');
+      expect(text).toContain('%APPDATA%\\Vythra Desktop\\SKILLs');
       expect(text).toContain('$lobsterLegacySkillNames');
       expect(text).toContain('$lobsterLegacySkillsStatus');
     }
     for (const variant of ['RETRY_EN', 'RETRY_ZH']) {
       const text = dialogText(variant);
       expect(text).not.toContain('$lobsterLegacySkillNames');
-      expect(text).toContain('$APPDATA\\LobsterAI\\install-timing.log');
+      expect(text).toContain('$APPDATA\\Vythra Desktop\\install-timing.log');
       expect(text).toContain('$lobsterLegacySkillsStatus');
     }
   });
@@ -1057,7 +1067,7 @@ describe('Windows installer hardening contracts', () => {
   test('re-checks the attempt manifest after a verified backup before replacing the old install', () => {
     const backupComplete = installerInclude.indexOf('phase=skill-backup-complete');
     const postcheck = installerInclude.indexOf(
-      'IfFileExists "$APPDATA\\LobsterAI\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillBackupValidated',
+      'IfFileExists "$APPDATA\\Vythra Desktop\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillBackupValidated',
     );
     const postcheckLog = installerInclude.indexOf(
       'phase=skill-backup-manifest-postcheck-missing',
@@ -1105,7 +1115,7 @@ describe('Windows installer hardening contracts', () => {
     expect(degraded).toContain('action=continue-with-attempt-backup-preserved');
     expect(degraded).toContain('action=continue-no-backup-found');
     expect(degraded).toContain(
-      'The recovery backup was preserved at $APPDATA\\LobsterAI\\skills-backup\\$lobsterInstallerAttemptId',
+      'The recovery backup was preserved at $APPDATA\\Vythra Desktop\\skills-backup\\$lobsterInstallerAttemptId',
     );
     expect(degraded).not.toContain('was not deleted');
   });
@@ -1124,11 +1134,11 @@ describe('Windows installer hardening contracts', () => {
       init.indexOf('FileOpen $9'),
     );
     expect(init).toContain(
-      'FileOpen $9 "$APPDATA\\LobsterAI\\install-timing.log" a',
+      'FileOpen $9 "$APPDATA\\Vythra Desktop\\install-timing.log" a',
     );
     expect(init).toContain('FileSeek $9 0 END');
     expect(init).not.toContain(
-      'FileOpen $9 "$APPDATA\\LobsterAI\\install-timing.log" w',
+      'FileOpen $9 "$APPDATA\\Vythra Desktop\\install-timing.log" w',
     );
     expect(init).toContain('StrCpy $lobsterInvocationSource "unknown"');
     expect(init).toContain('${If} ${isUpdated}');
@@ -1391,7 +1401,7 @@ describe('Windows installer hardening contracts', () => {
     expect(select).toContain('result=relocate-create-failed');
     expect(select).toContain('free_mb=');
     expect(select).toContain('needed_mb=');
-    expect(select).toContain('CreateDirectory "$INSTDIR\\.lobsterai-staging"');
+    expect(select).toContain('CreateDirectory "$INSTDIR\\.vythra-staging"');
     expect(select).toContain('phase=staging-preflight-insufficient');
     expect(select).toContain(
       '!insertmacro customBeforeInstallerQuit "staging-space-insufficient"',
@@ -1420,7 +1430,7 @@ describe('Windows installer hardening contracts', () => {
     // they must be emitted from customHeader, not at include parse time.
     const header = installerInclude.slice(
       installerInclude.indexOf('!macro customHeader'),
-      installerInclude.indexOf('!macro stopLobsterAIProcesses'),
+      installerInclude.indexOf('!macro stopVythraProcesses'),
     );
     expect(header).toContain('!insertmacro DefineLobsterPayloadStagingFunctions');
   });
@@ -1585,7 +1595,7 @@ describe('Windows installer Explorer "Open with" contracts', () => {
       'DeleteRegKey SHELL_CONTEXT "Software\\Classes\\.${EXT}\\OpenWithList\\${APP_EXECUTABLE_FILENAME}"',
     );
     // Extension keys and their OpenWithList are shared with other apps; only
-    // LobsterAI's own entry goes.
+    // Vythra Desktop's own entry goes.
     expect(openWith).not.toMatch(/DeleteRegKey[^\n]*\.\$\{EXT\}(\\OpenWithList)?"/);
     const unregister = macroBody('LobsterUnregisterOpenWith');
     expect(unregister).toContain('!insertmacro LobsterOpenWithExtensions LobsterOpenWithRemoveExtension');

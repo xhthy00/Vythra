@@ -111,7 +111,7 @@ for (const platformName of ['mac', 'win']) {
 // Resolve explicit signing options consistently for direct and codown builds.
 configureMacWebAuthnEntitlements(config, packagingEnv(path.join(__dirname, '..')));
 
-// Sign every Windows binary electron-builder produces (LobsterAI.exe, the
+// Sign every Windows binary electron-builder produces (Vythra Desktop.exe, the
 // uninstaller, the installer) through the internal Youdao signing service,
 // not just the final Setup.exe: the unsigned inner exe is what security
 // software freezes on first execution. The hook skips with a warning when

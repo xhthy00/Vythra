@@ -2157,16 +2157,8 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     mediaSelection: queuedMediaSelection, queueLimit: COWORK_STEER_QUEUE_LIMIT });
 
   const handleSelectSkill = useCallback((skill: Skill) => {
-    const willSelect = !activeSkillIds.includes(skill.id);
-    reportPromptControl('skill_toggle', {
-      skillId: skill.id,
-      skillName: skill.name,
-      skillSource: skill.isBuiltIn ? 'built_in' : skill.isOfficial ? 'official' : 'custom',
-      targetEnabled: willSelect,
-      activeSkillCount: activeSkillIds.length + (willSelect ? 1 : -1),
-    });
     dispatch(toggleActiveSkill(skill.id));
-  }, [activeSkillIds, dispatch, reportPromptControl]);
+  }, [dispatch]);
 
   const handleManageSkills = useCallback(() => {
     reportPromptControl('manage_skills_click', {

@@ -166,6 +166,14 @@ afterEach(() => {
   delete (globalThis as { window?: unknown }).window;
 });
 
+test('migrated analytics consent stays disabled after initialization and updates', async () => {
+  const { configService } = await loadConfigServiceWithStoredConfig({ ...defaultConfig, usageAnalyticsEnabled: true });
+  await configService.init();
+  expect(configService.getConfig().usageAnalyticsEnabled).toBe(false);
+  await configService.updateConfig({ usageAnalyticsEnabled: true });
+  expect(configService.getConfig().usageAnalyticsEnabled).toBe(false);
+});
+
 describe('configService initialization failures', () => {
   test('rejects when the strict store read fails so startup can schedule repair', async () => {
     vi.resetModules();

@@ -666,7 +666,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   const customProviderName = isCustomModelSelected || isPluginModelSelected
     ? resolveCustomModelProviderName(selectedModel, currentModelMetadata)
     : '';
-  const showCustomProviderName = Boolean(customProviderName) && !hideCustomProviderName;
+  const showCustomProviderName = isPluginModelSelected && Boolean(customProviderName) && !hideCustomProviderName;
   const selectedModelKey = selectedModel ? getModelIdentityKey(selectedModel) : '';
   const serverModels = availableModels.filter(m => m.isServerModel && (allowPresets || !m.presetId))
     .map(model => model.presetId && model.presetId === selectedModel?.presetId
@@ -735,7 +735,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   const selectedModelUnavailableFallbackLogKeyRef = React.useRef('');
   const triggerMaxWidthClass = triggerMaxWidthClassName
     ?? (compact
-      ? (showCustomProviderName ? 'max-w-[320px]' : (isCustomModelSelected || isPluginModelSelected) ? 'max-w-[260px]' : 'max-w-[220px]')
+      ? (showCustomProviderName ? 'max-w-[320px]' : isPluginModelSelected ? 'max-w-[260px]' : 'max-w-[220px]')
       : (showCustomProviderName ? 'max-w-[340px]' : 'max-w-[280px]'));
   const triggerClassName = iconOnly
     ? 'relative h-8 w-8 shrink-0 justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30'
@@ -1923,8 +1923,11 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
           aria-expanded={isOpen}
           className={`flex min-w-0 items-center overflow-hidden hover:bg-surface-raised text-foreground transition-colors disabled:opacity-70 disabled:cursor-wait ${triggerClassName} ${selectedModel?.busy ? 'text-secondary opacity-60 grayscale' : ''} ${isOpen ? 'bg-surface-raised' : ''}`}
         >
-          {(iconOnly || selectedModel?.isServerModel) && (
-            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-secondary">
+          {(iconOnly || selectedModel?.isServerModel || isCustomModelSelected) && (
+            <span
+              className="flex h-[18px] w-[18px] shrink-0 items-center justify-center text-secondary"
+              title={!iconOnly && isCustomModelSelected ? customProviderName : undefined}
+            >
               {selectedModel ? renderProviderIcon(selectedModel) : <CustomProviderIcon className={MODEL_ICON_CLASS_NAME} />}
             </span>
           )}
@@ -1939,25 +1942,6 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
                 <PuzzlePieceIcon className="h-3 w-3" />
               </span>
               <span className="shrink-0">{i18nService.t('modelSourceDshPlugin')}</span>
-              {showCustomProviderName && (
-                <>
-                  <span className="shrink-0 opacity-50" aria-hidden="true">·</span>
-                  <span className="min-w-0 max-w-[80px] truncate">{customProviderName}</span>
-                </>
-              )}
-            </span>
-          )}
-          {!iconOnly && isCustomModelSelected && (
-            <span
-              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-emerald-600/[0.07] px-1.5 text-[11px] font-medium leading-none text-emerald-800 ring-1 ring-inset ring-emerald-700/[0.08] dark:bg-emerald-400/[0.08] dark:text-emerald-200 dark:ring-emerald-300/[0.12]"
-              title={customProviderName
-                ? `${i18nService.t('modelGroupUser')} · ${customProviderName}`
-                : i18nService.t('modelGroupUser')}
-            >
-              <span className="flex shrink-0 items-center" aria-hidden="true">
-                <CustomProviderIcon className="h-3 w-3" />
-              </span>
-              <span className="shrink-0">{i18nService.t('modelSourceCustom')}</span>
               {showCustomProviderName && (
                 <>
                   <span className="shrink-0 opacity-50" aria-hidden="true">·</span>

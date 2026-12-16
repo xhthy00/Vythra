@@ -1,0 +1,21 @@
+name: Set up Vythra Desktop
+description: Install desktop dependencies and apply the repository patches
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version-file: desktop/.nvmrc
+        check-latest: true
+        cache: npm
+        cache-dependency-path: desktop/package-lock.json
+    # desktop/.npmrc enforces the npm version even during npm ci.
+    - shell: bash
+      run: |
+        npm install --global npm@11.21.3 --no-audit --no-fund
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          npm prefix --global >> "$GITHUB_PATH"
+        fi
+    - shell: bash
+      working-directory: desktop
+      run: npm ci --prefer-offline --no-audit --no-fund

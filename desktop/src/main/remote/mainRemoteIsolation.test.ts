@@ -75,8 +75,8 @@ it.each([false, true])('does not recover or register inaccessible turn usage (pe
   }
 });
 
-it('enables saved opt-ins and manual bridge requests when the release switch is on and blocks them when off', () => {
-  expect(ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC).toBe(true);
+it('blocks saved opt-ins and manual bridge requests in the desktop build', () => {
+  expect(ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC).toBe(false);
   const source = fs.readFileSync(path.join(__dirname, '..', 'main.ts'), 'utf8');
   const owner = { userId: '42', scopeKey: 'personal' };
   const functions = source.slice(source.indexOf('  const isCloudSyncEnabledForOwner ='), source.indexOf('  const initializeRemoteBridgeOnce ='))
@@ -113,13 +113,13 @@ it('enables saved opt-ins and manual bridge requests when the release switch is 
     return { result, readPreference, ensure };
   };
 
-  const disabled = runScenario(false);
+  const disabled = runScenario(ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC);
   expect(disabled.result).toMatchObject({ syncEnabled: false, start: false, intent: { enabled: false, remoteControlEnabled: false } });
   expect(disabled.result.connect).toThrow(RemoteInitializationError);
   expect(disabled.readPreference).not.toHaveBeenCalled();
   expect(disabled.ensure).not.toHaveBeenCalled();
 
-  const enabled = runScenario(ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC);
+  const enabled = runScenario(true);
   expect(enabled.result).toMatchObject({ syncEnabled: true, start: true, intent: { enabled: true, remoteControlEnabled: true } });
   expect(() => enabled.result.connect()).not.toThrow();
   expect(enabled.readPreference).toHaveBeenCalledTimes(2);

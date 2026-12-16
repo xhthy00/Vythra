@@ -4,8 +4,7 @@ import type { LocalizedText } from '../../types/skill';
  * Localized display names for the skills bundled with the app
  * (the ones listed in SKILLs/skills.config.json).
  *
- * These names remain available offline. Server `displayName` metadata takes
- * precedence — see `skillService.getLocalizedSkillName()`.
+ * Bundled names take precedence over marketplace metadata.
  *
  * When adding a bundled skill, add its display name here too; a missing entry
  * only means the prettified English name is shown.
@@ -26,6 +25,25 @@ export const BUNDLED_SKILL_DISPLAY_NAMES: Record<string, LocalizedText> = {
   'skill-creator': { zh: '技能创建', en: 'Skill Creator' },
   'web-search': { zh: '联网搜索', en: 'Web Search' },
   'xlsx': { zh: '表格处理', en: 'Excel Spreadsheets' },
+};
+
+/** Local metadata keeps the picker independent of the marketplace. */
+export const BUNDLED_SKILL_DESCRIPTIONS: Record<string, LocalizedText> = {
+  'baidu-drive': { zh: '查找、管理和传输百度网盘文件。', en: 'Find, manage and transfer files in Baidu Netdisk.' },
+  'connector-dingtalk': { zh: '通过已授权的钉钉连接器处理协作任务。', en: 'Work with your connected DingTalk account.' },
+  'connector-feishu': { zh: '通过已授权的飞书连接器处理协作任务。', en: 'Work with your connected Feishu account.' },
+  'connector-github': { zh: '查询 GitHub 仓库、议题、拉取请求和工作流。', en: 'Explore GitHub repositories, issues, pull requests and workflows.' },
+  'connector-wecom': { zh: '通过已授权的企业微信连接器处理协作任务。', en: 'Work with your connected WeCom account.' },
+  'docx': { zh: '创建、编辑和分析 Word 文档，调整排版、修订和批注。', en: 'Create, edit and analyze Word documents, formatting, revisions and comments.' },
+  'frontend-design': { zh: '设计并实现网页、交互界面和前端组件。', en: 'Design and build web pages, interfaces and components.' },
+  'imap-smtp-email': { zh: '通过已配置的 IMAP 和 SMTP 服务器收发、搜索和整理邮件。', en: 'Read, search, organize and send mail using your IMAP and SMTP servers.' },
+  'lobsterai-image-processing': { zh: '处理已有图片，支持画质增强、老照片修复和抠图。', en: 'Enhance images, restore old photos and remove backgrounds.' },
+  'pdf': { zh: '提取 PDF 文本和表格，创建、合并、拆分文档并填写表单。', en: 'Extract PDF text and tables, create, merge or split files and fill forms.' },
+  'pkulaw': { zh: '通过北大法宝检索法律法规和案例。', en: 'Search laws, regulations and cases with PKULaw.' },
+  'pptx': { zh: '创建、编辑和分析演示文稿，调整幻灯片内容与布局。', en: 'Create and edit presentations, review slides and adjust layouts.' },
+  'skill-creator': { zh: '创建、改进和测试技能，评估技能效果。', en: 'Create, refine, test and evaluate skills.' },
+  'web-search': { zh: '搜索实时网页、最新资讯和技术文档。', en: 'Search the web for current information, news and documentation.' },
+  'xlsx': { zh: '创建和编辑电子表格，处理公式、数据和图表。', en: 'Create and edit spreadsheets, formulas, data and charts.' },
 };
 
 /**

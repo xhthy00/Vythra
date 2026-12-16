@@ -153,10 +153,10 @@ export const formatDataMigrationTimestamp = (date = new Date()): string => (
 );
 
 export const buildDataMigrationBackupFileName = (date = new Date()): string =>
-  `lobsterai-backup-${formatDataMigrationTimestamp(date)}.tar.gz`;
+  `vythra-backup-${formatDataMigrationTimestamp(date)}.tar.gz`;
 
 export const buildDataMigrationRollbackFileName = (date = new Date()): string =>
-  `lobsterai-rollback-${formatDataMigrationTimestamp(date)}.tar.gz`;
+  `vythra-rollback-${formatDataMigrationTimestamp(date)}.tar.gz`;
 
 export const ensureTarGzFileName = (filePath: string): string => {
   const trimmed = filePath.trim();
@@ -686,7 +686,7 @@ export const inspectMigrationArchiveSync = (
   if (!state.root || state.entryCount <= 0) {
     throw new DataMigrationError(
       DataMigrationErrorCode.CorruptedArchive,
-      'Backup archive is empty or missing LobsterAI user data.',
+      'Backup archive is empty or missing Vythra Desktop user data.',
     );
   }
   if (requireSqliteDatabase && !state.hasSqliteDatabase) {
@@ -859,7 +859,7 @@ const extractTarGzToTempSync = (
     if (!fs.existsSync(sourceRoot) || !fs.statSync(sourceRoot).isDirectory()) {
       throw new DataMigrationError(
         DataMigrationErrorCode.CorruptedArchive,
-        'Backup archive did not extract a valid LobsterAI user data directory.',
+        'Backup archive did not extract a valid Vythra Desktop user data directory.',
       );
     }
     if (options.validateArchiveContent ?? true) {
@@ -918,7 +918,7 @@ const extractTarGzToTempAsync = async (
     if (!fs.existsSync(sourceRoot) || !fs.statSync(sourceRoot).isDirectory()) {
       throw new DataMigrationError(
         DataMigrationErrorCode.CorruptedArchive,
-        'Backup archive did not extract a valid LobsterAI user data directory.',
+        'Backup archive did not extract a valid Vythra Desktop user data directory.',
       );
     }
     if (options.validateArchiveContent ?? true) {

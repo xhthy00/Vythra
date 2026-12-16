@@ -1,0 +1,106 @@
+name: Build Platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 要构建的桌面安装包
+        type: choice
+        required: true
+        default: windows-x64
+        options: [windows-x64, macos-arm64, macos-x64, all]
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.select.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: desktop/package.json
+          sparse-checkout-cone-mode: false
+      - id: select
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          node <<'NODE'
+          const { version } = require('./desktop/package.json')
+          const { GITHUB_EVENT_NAME, GITHUB_REF_NAME, GITHUB_OUTPUT, PLATFORM } = process.env
+          if (GITHUB_EVENT_NAME === 'push' && GITHUB_REF_NAME !== 'v' + version) {
+            throw new Error('Tag must match desktop/package.json: v' + version)
+          }
+          const targets = [
+            { id: 'windows-x64', runner: 'windows-2025', script: 'dist:win', file: 'VythraDesktop-Setup-x64-*.exe' },
+            { id: 'macos-arm64', runner: 'macos-15', script: 'dist:mac:arm64', file: 'VythraDesktop-darwin-arm64-*.dmg' },
+            { id: 'macos-x64', runner: 'macos-15-intel', script: 'dist:mac:x64', file: 'VythraDesktop-darwin-x64-*.dmg' },
+          ].filter(t => PLATFORM === 'all' || t.id === PLATFORM)
+          if (!targets.length) throw new Error('Unknown platform')
+          require('node:fs').appendFileSync(GITHUB_OUTPUT, 'targets=' + JSON.stringify(targets) + '\n')
+          NODE
+
+  package:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.targets) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-desktop
+      - run: npm run electron:prepare
+      - if: runner.os == 'Windows'
+        run: npm run setup:mingit -- --required
+      # The platform scripts prepare the matching DSH runtime.
+      - name: Build installer
+        run: npm run ${{ matrix.script }} -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Vythra-${{ matrix.id }}
+          path: desktop/release/${{ matrix.file }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  draft-release:
+    needs: [plan, package]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Vythra-*
+          path: installers
+          merge-multiple: true
+      - name: Verify installers and create draft
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=( *.exe *.dmg )
+          [[ ${#files[@]} == 3 ]] || { echo "Expected three installers"; exit 1; }
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          flags=(--draft --verify-tag --generate-notes)
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}" "${files[@]}" SHA256SUMS.txt

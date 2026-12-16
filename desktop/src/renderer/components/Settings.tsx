@@ -44,8 +44,6 @@ import { coworkService } from '../services/cowork';
 import { i18nService, LanguageType } from '../services/i18n';
 import { LogReporterAction, reportYdAnalyzer } from '../services/logReporter';
 import { resolveOpenClawRepairError, resolveOpenClawRepairHistoryWarning } from '../services/openclawRepair';
-import { clearPendingPublishingConversionAttribution } from '../services/publishingConversionAttribution';
-import { clearPublishingSubscriptionRecoveryAnalytics } from '../services/publishingSubscriptionRecovery';
 import { remoteSettingsService } from '../services/remoteSettings';
 import { formatShortcutForDisplay, getShortcutConflictSignature, isTextEditingSafeShortcut, matchesShortcut } from '../services/shortcuts';
 import {
@@ -1151,7 +1149,7 @@ const Settings: React.FC<SettingsProps> = ({
   const [developerModeEnabled, setDeveloperModeEnabled] = useState(false);
   const [autoLaunch, setAutoLaunchState] = useState(false);
   const [useSystemProxy, setUseSystemProxy] = useState(false);
-  const [usageAnalyticsEnabled, setUsageAnalyticsEnabled] = useState(true);
+  const usageAnalyticsEnabled = false;
   const [taskCompletionNotificationMode, setTaskCompletionNotificationMode] =
     useState<TaskCompletionNotificationMode>(TaskCompletionNotificationMode.Unfocused);
   const [permissionNotificationsEnabled, setPermissionNotificationsEnabled] = useState(true);
@@ -1784,7 +1782,6 @@ const Settings: React.FC<SettingsProps> = ({
       );
       setDeveloperModeEnabled(Boolean(config.developerModeEnabled));
       setUseSystemProxy(config.useSystemProxy ?? false);
-      setUsageAnalyticsEnabled(config.usageAnalyticsEnabled !== false);
       {
         const notificationSettings = normalizeNotificationSettings(config.notificationSettings);
         setTaskCompletionNotificationMode(notificationSettings.taskCompletionNotificationMode);
@@ -3267,29 +3264,6 @@ const Settings: React.FC<SettingsProps> = ({
     }
   }, [isUpdatingUseSystemProxy, usageAnalyticsEnabled, useSystemProxy]);
 
-  const handleToggleUsageAnalytics = useCallback(async () => {
-    const previous = usageAnalyticsEnabled;
-    const next = !previous;
-    setError(null);
-    setUsageAnalyticsEnabled(next);
-    try {
-      await configService.updateConfig({ usageAnalyticsEnabled: next });
-      if (!next) {
-        clearPendingPublishingConversionAttribution();
-        clearPublishingSubscriptionRecoveryAnalytics();
-      } else {
-        void reportYdAnalyzer({
-          action: LogReporterAction.UsageAnalyticsEnabled,
-          source: SettingsAnalyticsSource.General,
-        });
-      }
-    } catch (saveErr) {
-      console.error('[Settings] failed to update usage analytics setting:', saveErr);
-      setUsageAnalyticsEnabled(previous);
-      setError(saveErr instanceof Error ? saveErr.message : i18nService.t('failedToSaveSettings'));
-    }
-  }, [usageAnalyticsEnabled]);
-
   const handleToggleTestMode = useCallback(async () => {
     const previous = testMode;
     const next = !previous;
@@ -4627,10 +4601,6 @@ const Settings: React.FC<SettingsProps> = ({
             }}
             onOpenDataRestoreConfirm={() => {
               void dataMigration.startRestoreFlow();
-            }}
-            usageAnalyticsEnabled={usageAnalyticsEnabled}
-            onToggleUsageAnalytics={() => {
-              void handleToggleUsageAnalytics();
             }}
           />
         );

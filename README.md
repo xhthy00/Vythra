@@ -108,6 +108,17 @@ npm run dev
 ## 开发指南
 
 <details>
+<summary>GitHub Actions 检查与打包</summary>
+
+[Desktop CI](.github/workflows/ci.yml) 在提交 PR 或推送到 `main`、`develop` 时运行，在 Windows 上构建桌面端、编译 Electron、准备内置技能并运行单元测试。
+
+需要测试安装包时，在 GitHub 的 **Actions → Build Platforms → Run workflow** 选择分支和平台。默认构建 Windows x64，也可以选 macOS ARM64、macOS x64 或 `all`。完成后在该次运行的 **Artifacts** 下载，保留 7 天。手动构建不会创建 Release。
+
+准备发布时，先确认目标提交已通过 CI。推送与 [桌面版本](desktop/package.json) 完全一致的 `v<version>` 标签后，[打包流程](.github/workflows/build-platforms.yml) 会构建全部三个安装包。全部成功后才会创建包含安装包和 `SHA256SUMS.txt` 的 Release 草稿。带预发布后缀的版本会标记为预发布。请在正式发布前检查草稿并试装，当前流程未配置代码签名或 Apple 公证。
+
+</details>
+
+<details>
 <summary>构建、测试与安装排错</summary>
 
 在仓库根目录运行以下命令。桌面端使用独立的 [依赖锁文件](desktop/package-lock.json)，`npm run setup` 会安装桌面依赖并准备运行时。
@@ -128,13 +139,6 @@ npm run dev
 ```powershell
 npm --prefix desktop run setup:mingit -- --required
 ```
-
-</details>
-
-<details>
-<summary>使用 Classic 版本</summary>
-
-关闭占用 5175 端口的桌面开发服务后，执行 `npm run classic:dev`。Classic 的数据保存在 `%APPDATA%\Vythra`，历史任务、模型和密钥不会自动导入桌面端。请分别使用两个版本的数据库。详见 [Classic 使用说明](README-classic.md)。
 
 </details>
 

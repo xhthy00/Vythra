@@ -276,7 +276,7 @@ export const copyWhitelistedFilesSync = (
   return copied;
 };
 
-const ROLLBACK_ARCHIVE_RE = /^lobsterai-rollback-\d{8}-\d{6}\.tar\.gz$/i;
+const ROLLBACK_ARCHIVE_RE = /^(?:vythra|lobsterai)-rollback-\d{8}-\d{6}\.tar\.gz$/i;
 
 /**
  * Keeps only the newest `maxKeep` rollback archives under `rollbackRootPath`.

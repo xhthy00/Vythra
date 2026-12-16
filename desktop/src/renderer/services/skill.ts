@@ -1,7 +1,6 @@
-import { BUNDLED_SKILL_DISPLAY_NAMES, LEGACY_BUNDLED_SKILL_DISPLAY_NAMES } from '../components/skills/bundledSkillNames';
+import { BUNDLED_SKILL_DESCRIPTIONS, BUNDLED_SKILL_DISPLAY_NAMES, LEGACY_BUNDLED_SKILL_DISPLAY_NAMES } from '../components/skills/bundledSkillNames';
 import { LocalizedText, LocalSkillInfo, MarketplaceSkill, MarketTag, Skill } from '../types/skill';
 import { i18nService } from './i18n';
-import { LogReporterAction, reportYdAnalyzer } from './logReporter';
 
 export function resolveLocalizedText(text: string | LocalizedText): string {
   if (!text) return '';
@@ -48,12 +47,6 @@ export function compareVersions(a: string, b: string): number {
     if (na < nb) return -1;
   }
   return 0;
-}
-
-function getSkillAnalyticsSource(skill: Skill): string {
-  if (skill.isBuiltIn) return 'built_in';
-  if (skill.isOfficial) return 'official';
-  return 'custom';
 }
 
 type EmailConnectivityCheck = {
@@ -133,22 +126,9 @@ class SkillService {
 
   async setSkillEnabled(id: string, enabled: boolean, options?: { disconnectConnector: boolean }): Promise<Skill[]> {
     try {
-      const previousSkill = this.skills.find(skill => skill.id === id);
       const result = await window.electron.skills.setEnabled({ id, enabled, ...options });
       if (result.success && result.skills) {
         this.skills = result.skills;
-        const updatedSkill = this.skills.find(skill => skill.id === id) ?? previousSkill;
-        if (enabled && previousSkill?.enabled !== true && updatedSkill) {
-          void reportYdAnalyzer({
-            action: LogReporterAction.SkillEnabled,
-            skillId: updatedSkill.id,
-            skillName: updatedSkill.name,
-            skillSource: getSkillAnalyticsSource(updatedSkill),
-            isBuiltIn: updatedSkill.isBuiltIn,
-            isOfficial: updatedSkill.isOfficial,
-            version: updatedSkill.version,
-          });
-        }
         return this.skills;
       }
       throw new Error(result.error || 'Failed to update skill');
@@ -383,11 +363,6 @@ class SkillService {
       return null;
     }
   }
-  hasLocalizedSkillDescriptions(): boolean {
-    return this.localSkillDescriptions.size > 0
-      || this.marketplaceSkillDescriptions.size > 0
-      || this.installedKitSkillDescriptions.size > 0;
-  }
 
   async fetchMarketplaceSkills(): Promise<{ skills: MarketplaceSkill[]; tags: MarketTag[] }> {
     if (this.marketplaceCache) {
@@ -471,17 +446,18 @@ class SkillService {
 
   /**
    * Resolve a human-friendly skill title. Order of preference:
-   * server `displayName` (local → marketplace → kit) → current/legacy bundled names →
+   * bundled names → server `displayName` (local → marketplace → kit) → legacy names →
    * prettified raw name (`canvas-design` → `Canvas Design`).
    */
   getLocalizedSkillName(skillId: string, skillName: string): string {
+    if (Object.prototype.hasOwnProperty.call(BUNDLED_SKILL_DISPLAY_NAMES, skillId)) return resolveLocalizedText(BUNDLED_SKILL_DISPLAY_NAMES[skillId]);
     const serverName = this.localSkillNames.get(skillName)
       ?? this.localSkillNames.get(skillId)
       ?? this.marketplaceSkillNames.get(skillId)
       ?? this.installedKitSkillNames.get(skillId);
     if (serverName != null) return resolveLocalizedText(serverName);
 
-    const bundled = BUNDLED_SKILL_DISPLAY_NAMES[skillId] ?? LEGACY_BUNDLED_SKILL_DISPLAY_NAMES[skillId];
+    const bundled = LEGACY_BUNDLED_SKILL_DISPLAY_NAMES[skillId];
     if (bundled) return resolveLocalizedText(bundled);
 
     return prettifySkillName(skillName);
@@ -489,10 +465,12 @@ class SkillService {
 
   /** Server-provided icon URL, if any. Callers fall back to a generated tile. */
   getSkillIcon(skillId: string): string | undefined {
+    if (Object.prototype.hasOwnProperty.call(BUNDLED_SKILL_DISPLAY_NAMES, skillId)) return undefined;
     return this.skillIcons.get(skillId);
   }
 
   getLocalizedSkillDescription(skillId: string, skillName: string, fallback: string): string {
+    if (Object.prototype.hasOwnProperty.call(BUNDLED_SKILL_DESCRIPTIONS, skillId)) return resolveLocalizedText(BUNDLED_SKILL_DESCRIPTIONS[skillId]);
     const localDesc = this.localSkillDescriptions.get(skillName) ?? this.localSkillDescriptions.get(skillId);
     if (localDesc != null) return resolveLocalizedText(localDesc);
     const marketDesc = this.marketplaceSkillDescriptions.get(skillId);

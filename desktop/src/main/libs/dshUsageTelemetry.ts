@@ -15,7 +15,7 @@ import type { MainLogEventParams, MainLogReporter, MainLogReportSnapshot, MainLo
 import type { ProxyRequestObservation, ProxyRequestResult } from './openclawTokenProxy';
 
 interface DshUsageTelemetryOptions {
-  getReporter: () => MainLogReporter;
+  getReporter: () => Pick<MainLogReporter, 'captureContext' | 'report'>;
   getProxyBaseUrl: () => string | null;
   writePatch?: typeof writeDshObservationPatch;
 }

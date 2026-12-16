@@ -62,9 +62,7 @@ import {
   type SubagentSessionSummary,
 } from '../../types/cowork';
 import type { MediaAttachmentRef } from '../../types/mediaGeneration';
-import { isDefaultAgentId, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import { applyOptimisticGoalCommand } from '../../utils/goalCommand';
-import AgentSettingsPanel from '../agent/AgentSettingsPanel';
 import { ArtifactNewTabContent, ArtifactPanel } from '../artifacts';
 import { ArtifactFileShareProvider } from '../artifacts/ArtifactFileShareController';
 import ImageStudioHost from '../artifacts/imageEditor/ImageStudioHost';
@@ -77,7 +75,6 @@ import HomeSkinEmblem from '../skin/HomeSkinEmblem';
 import SkinAmbientEffects from '../skin/SkinAmbientEffects';
 import SkinBackdrop, { SkinBackdropVariant } from '../skin/SkinBackdrop';
 import { MAC_TRAFFIC_LIGHT_INSET_CLASS } from '../window/windowZoom';
-import AgentHomeHero from './AgentHomeHero';
 import {
   ARTIFACT_PANEL_RESIZE_HANDLE_WIDTH,
   ArtifactPanelErrorBoundary,
@@ -213,8 +210,6 @@ const CoworkView: React.FC<CoworkViewProps> = ({
   // Shown when a session start is blocked because no usable model config exists;
   // guides the user to plan models instead of pushing them into custom-model settings.
   const [modelAccessPrompt, setModelAccessPrompt] = useState<ModelAccessPromptKind | null>(null);
-  const [settingsAgentId, setSettingsAgentId] = useState<string | null>(null);
-  const [agentHeroMetaRevision, setAgentHeroMetaRevision] = useState(0);
   // Track if we're starting/continuing a session to prevent duplicate submissions
   const isStartingRef = useRef(false);
   const continuingSessions = useRef(new Set<string>());
@@ -1051,9 +1046,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
     </div>
   ) : null;
 
-  const isAgentHome = !isDefaultAgentId(currentAgentId) && Boolean(currentAgent) && !selectedActionId;
-
-  const centeredHome = !isAgentHome && !selectedActionId && !homePanel.isArtifactPanelExpanded;
+  const centeredHome = !selectedActionId && !homePanel.isArtifactPanelExpanded;
 
   return (
     <div data-skin-cowork="true" className="relative flex-1 flex flex-col bg-background h-full overflow-hidden">
@@ -1117,42 +1110,16 @@ const CoworkView: React.FC<CoworkViewProps> = ({
                 >
                   <div className={`relative flex min-h-full w-full min-w-[320px] flex-col items-center ${centeredHome ? "pt-4 pb-8" : "py-4"} ${COWORK_DETAIL_GUTTER_CLASS}`}>
                     {!centeredHome && <div aria-hidden="true" className={selectedActionId ? "min-h-3 flex-[0.4_0_0px]" : "min-h-6 flex-1"} />}
-                    {isAgentHome && currentAgent ? (
-                      <div className={`${COWORK_DETAIL_CONTENT_CLASS} flex flex-col items-center`}>
-                        <AgentHomeHero
-                          agent={currentAgent}
-                          effectiveWorkingDirectory={currentAgentWorkingDirectory}
-                          metaRevision={agentHeroMetaRevision}
-                          onOpenSettings={() => setSettingsAgentId(currentAgent.id)}
-                          onChangeIcon={async icon => {
-                            if (icon === currentAgent.icon && !usesManagedPresetAvatar(currentAgent)) {
-                              return;
-                            }
-                            const updated = await agentService.updateAgent(currentAgent.id, { icon });
-                            if (!updated) {
-                              window.dispatchEvent(new CustomEvent('app:showToast', { detail: i18nService.t('agentSaveFailed') }));
-                            }
-                          }}
-                          onUsePrompt={prompt => {
-                            promptInputRef.current?.setValue(prompt, 'template');
-                            promptInputRef.current?.focus();
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      <>
-                        <div className={COWORK_DETAIL_CONTENT_CLASS}>
-                          <HomeShowcaseHub
-                            selectedCategoryId={selectedActionId}
-                            onCategorySelect={handleHomeCategorySelect}
-                            onDraftReady={prompt => {
-                              promptInputRef.current?.setValue(prompt, 'template');
-                              promptInputRef.current?.focus();
-                            }}
-                          />
-                        </div>
-                      </>
-                    )}
+                    <div className={COWORK_DETAIL_CONTENT_CLASS}>
+                      <HomeShowcaseHub
+                        selectedCategoryId={selectedActionId}
+                        onCategorySelect={handleHomeCategorySelect}
+                        onDraftReady={prompt => {
+                          promptInputRef.current?.setValue(prompt, 'template');
+                          promptInputRef.current?.focus();
+                        }}
+                      />
+                    </div>
 
                     {!centeredHome && <div aria-hidden="true" className={selectedActionId ? "min-h-3 flex-[0.5_0_0px]" : "min-h-6 flex-1"} />}
                   </div>
@@ -1307,13 +1274,6 @@ const CoworkView: React.FC<CoworkViewProps> = ({
           onClose={() => setModelAccessPrompt(null)}
         />
       )}
-      <AgentSettingsPanel
-        agentId={settingsAgentId}
-        onClose={() => {
-          setSettingsAgentId(null);
-          setAgentHeroMetaRevision(v => v + 1);
-        }}
-      />
     </div>
   );
 };

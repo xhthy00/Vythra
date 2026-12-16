@@ -48,31 +48,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('queues an event until uuid is ready without losing the event-time user identity', async () => {
-  const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
-  vi.stubGlobal('window', {
-    electron: {
-      platform: 'darwin',
-      arch: 'arm64',
-      api: { fetch: fetchMock },
-    },
-  });
-  vi.spyOn(console, 'debug').mockImplementation(() => undefined);
-
-  await expect(reportYdAnalyzer({
-    action: LogReporterAction.PublishingEntryAction,
-  })).resolves.toBe(true);
-  expect(fetchMock).not.toHaveBeenCalled();
-
+test('a previous opt-in never starts an identity lookup or schedules a retry', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('window', { electron: { api: { fetch } } });
+  await expect(reportYdAnalyzer({ action: LogReporterAction.PublishingEntryAction })).resolves.toBe(false);
   testState.userId = 'second-user';
-  await vi.advanceTimersByTimeAsync(1_000);
-
-  expect(fetchMock).toHaveBeenCalledOnce();
-  const requestUrl = new URL(fetchMock.mock.calls[0][0].url);
-  expect(requestUrl.searchParams.get('uuid')).toBe('installation-uuid');
-  expect(requestUrl.searchParams.get('log_Usid')).toBe('first-user');
-  expect(requestUrl.searchParams.get('is_logged_in')).toBe('true');
-  expect(requestUrl.searchParams.get('identityType')).toBe('subscription');
-  expect(requestUrl.searchParams.get('is_subscriber')).toBe('true');
-  expect(requestUrl.searchParams.get('eventId')).not.toBe('');
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(testState.getInstallationId).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
 });

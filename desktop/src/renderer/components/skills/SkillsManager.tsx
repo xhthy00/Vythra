@@ -95,13 +95,14 @@ const SKILL_DETAIL_USE_CLASS =
   + 'disabled:cursor-not-allowed disabled:opacity-50';
 
 interface SkillsManagerProps {
+  openMarketplace?: boolean;
   readOnly?: boolean;
   onCreateByChat?: () => void;
   /** Opens a new conversation with this skill pre-selected. */
   onUseSkill?: (skillId: string) => void;
 }
 
-const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat, onUseSkill }) => {
+const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat, onUseSkill, openMarketplace }) => {
   const dispatch = useDispatch();
   const skills = useSelector((state: RootState) => state.skill.skills);
 
@@ -143,7 +144,10 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
   const [isAddSkillMenuOpen, setIsAddSkillMenuOpen] = useState(false);
   const [isRemoteImportOpen, setIsRemoteImportOpen] = useState(false);
   const [importTab, setImportTab] = useState<ImportSourceType>('github');
-  const [activeTab, setActiveTab] = useState<SkillTab>(SKILL_TAB_ORDER[0]);
+  const [activeTab, setActiveTab] = useState<SkillTab>(openMarketplace ? SkillTab.Marketplace : SkillTab.BuiltIn);
+  useEffect(() => {
+    setActiveTab(openMarketplace ? SkillTab.Marketplace : SkillTab.BuiltIn);
+  }, [openMarketplace]);
   const [marketplaceSkills, setMarketplaceSkills] = useState<MarketplaceSkill[]>([]);
   const [marketTags, setMarketTags] = useState<MarketTag[]>([]);
   const [activeMarketTag, setActiveMarketTag] = useState('all');
@@ -202,6 +206,7 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
   }, [dispatch]);
 
   useEffect(() => {
+    if (activeTab !== SkillTab.Marketplace) return;
     let isActive = true;
     setIsLoadingMarketplace(true);
     skillService.fetchMarketplaceSkills().then((data) => {
@@ -211,7 +216,7 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
       setIsLoadingMarketplace(false);
     });
     return () => { isActive = false; };
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!ENABLE_OPENCLAW_SKILL_SYNC) return;
@@ -1196,9 +1201,9 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
               }`}>
                 {i18nService.t(skill.isBuiltIn ? 'skillOriginBuiltIn' : 'skillOriginMine')}
               </span>
-            ) : skill.isOfficial && (
+            ) : (skill.isBuiltIn || skill.isOfficial) && (
               <span className="rounded bg-surface-raised px-1.5 py-0.5 font-medium">
-                {i18nService.t('official')}
+                {i18nService.t(skill.isBuiltIn ? 'skillOriginBuiltIn' : 'official')}
               </span>
             )}
             {/* The agent skips this skill even though it is enabled here; the

@@ -142,6 +142,7 @@ try{
     else delete document.documentElement.dataset.theme
   },priorTheme)
   await page.getByText('DeepSeek V4 Flash',{exact:true}).first().click()
+  await page.getByRole('button',{name:/^模型\s*DeepSeek V4 Flash$/}).click()
   await page.getByText('DeepSeek V4 Pro',{exact:true}).first().waitFor()
   assert.doesNotMatch(await page.locator('body').innerText(),/套餐模型|每日积分礼|立即订阅|新用户专享|订阅优先/)
   await page.waitForTimeout(350)

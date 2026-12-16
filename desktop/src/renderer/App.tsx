@@ -238,6 +238,10 @@ const App: React.FC = () => {
   const [showFeedback, setShowFeedback] = useState(false);
   const [settingsOptions, setSettingsOptions] = useState<SettingsOpenOptions & { requestId: number }>({ requestId: 0 });
   const [mainView, setMainView] = useState<MainView>(MainView.Cowork);
+  const [openSkillMarketplace, setOpenSkillMarketplace] = useState(false);
+  useEffect(() => {
+    if (mainView !== MainView.Skills) setOpenSkillMarketplace(false);
+  }, [mainView]);
   const [activePluginPanel, setActivePluginPanel] = useState<DshEmbeddedPluginTarget | null>(null);
   const [expertRequest, setExpertRequest] = useState<{ presetId: string }>();
   const [libraryNavigationRequest, setLibraryNavigationRequest] = useState<{
@@ -1835,7 +1839,8 @@ const App: React.FC = () => {
         initialMemoryAgentId: detail?.agentId,
       });
     };
-    const openGlobalSkills = () => {
+    const openGlobalSkills = (event: Event) => {
+      setOpenSkillMarketplace(event.type === AgentUiEvent.OpenSkillsMarketplace);
       setShowSettings(false);
       setMainView(MainView.Skills);
     };
@@ -2378,6 +2383,7 @@ const App: React.FC = () => {
             )}
             {mainView === MainView.Skills || mainView === MainView.Connectors || mainView === MainView.Kits ? (
               <SkillsAndConnectorsView
+                openSkillMarketplace={openSkillMarketplace}
                 onReturnToTask={handleOpenOwnershipTask}
                 activeSection={mainView === MainView.Connectors ? SkillsConnectorsSection.Connectors : mainView === MainView.Kits ? SkillsConnectorsSection.Kits : SkillsConnectorsSection.Skills}
                 onSectionChange={handleSkillsConnectorsSectionChange}

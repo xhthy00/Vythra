@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { BUNDLED_SKILL_DISPLAY_NAMES, LEGACY_BUNDLED_SKILL_DISPLAY_NAMES } from './bundledSkillNames';
+import { BUNDLED_SKILL_DESCRIPTIONS, BUNDLED_SKILL_DISPLAY_NAMES, LEGACY_BUNDLED_SKILL_DISPLAY_NAMES } from './bundledSkillNames';
 
 const SKILLS_CONFIG_PATH = path.resolve(__dirname, '../../../../SKILLs/skills.config.json');
 
@@ -13,6 +13,15 @@ const readBundledSkillIds = (): string[] => {
 };
 
 describe('BUNDLED_SKILL_DISPLAY_NAMES', () => {
+  test('supplies local descriptions in both languages for every bundled skill', () => {
+    expect(Object.keys(BUNDLED_SKILL_DESCRIPTIONS).sort()).toEqual(readBundledSkillIds().sort());
+    for (const entry of Object.values(BUNDLED_SKILL_DESCRIPTIONS)) {
+      expect(entry.zh).toBeTruthy();
+      expect(entry.en).toBeTruthy();
+      expect(entry.zh + entry.en).not.toMatch(/Claude|LobsterAI/i);
+    }
+  });
+
   test('covers every skill bundled in skills.config.json', () => {
     const missing = readBundledSkillIds().filter(id => !BUNDLED_SKILL_DISPLAY_NAMES[id]);
     expect(missing).toEqual([]);

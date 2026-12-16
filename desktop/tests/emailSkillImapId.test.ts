@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 const REPO_EMAIL_SKILL_DIR = path.resolve(process.cwd(), 'SKILLs', 'imap-smtp-email');
 const HAS_REAL_IMAP_DEPS = fs.existsSync(path.join(REPO_EMAIL_SKILL_DIR, 'node_modules', 'imap', 'package.json'));
 
+const directoryLinkType = process.platform === 'win32' ? 'junction' : 'dir';
 const tempDirs: string[] = [];
 
 function createTempDir(): string {
@@ -191,7 +192,7 @@ describe('imap-smtp-email optional IMAP ID capability handling', () => {
     fs.mkdirSync(scriptsDir, { recursive: true });
     fs.mkdirSync(path.join(nodeModulesDir, 'imap'), { recursive: true });
     fs.mkdirSync(path.join(nodeModulesDir, 'mailparser'), { recursive: true });
-    fs.symlinkSync(path.resolve(process.cwd(), 'node_modules', 'dotenv'), path.join(nodeModulesDir, 'dotenv'), 'dir');
+    fs.symlinkSync(path.resolve(process.cwd(), 'node_modules', 'dotenv'), path.join(nodeModulesDir, 'dotenv'), directoryLinkType);
 
     for (const file of ['config.js', 'imap.js', 'attachment-storage.js']) {
       fs.copyFileSync(path.join(REPO_EMAIL_SKILL_DIR, 'scripts', file), path.join(scriptsDir, file));
@@ -259,7 +260,7 @@ module.exports = StubImap;
     );
     expect(withIdRun.status, withIdRun.stderr).toBe(0);
     expect(JSON.parse(withIdRun.stdout)).toMatchObject({ success: true, count: 0 });
-    expect(withIdRun.stderr).toContain('ID_CALLED="moltbot"');
+    expect(withIdRun.stderr).toContain('ID_CALLED="Vythra"');
   });
 
   test.skipIf(!HAS_REAL_IMAP_DEPS)(
@@ -275,7 +276,7 @@ module.exports = StubImap;
       fs.symlinkSync(
         path.join(REPO_EMAIL_SKILL_DIR, 'node_modules'),
         path.join(skillCfgDir, 'node_modules'),
-        'dir',
+        directoryLinkType,
       );
       const isolatedImapScript = path.join(scriptsDir, 'imap.js');
 

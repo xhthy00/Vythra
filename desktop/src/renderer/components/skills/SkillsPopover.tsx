@@ -45,7 +45,6 @@ const SkillsPopover: React.FC<SkillsPopoverProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [maxListHeight, setMaxListHeight] = useState(256); // default max-h-64 = 256px
-  const [i18nReady, setI18nReady] = useState(() => skillService.hasLocalizedSkillDescriptions());
   const popoverRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const skills = useSelector((state: RootState) => state.skill.skills);
@@ -56,7 +55,6 @@ const SkillsPopover: React.FC<SkillsPopoverProps> = ({
   const effectiveAgentId = currentSessionAgentId || currentAgentId;
   const activeAgent = agents.find(agent => agent.id === effectiveAgentId);
   const agentScopedSkills = filterSkillsForAgent(skills, activeAgent);
-  const shouldUseFallbackDescription = i18nReady || i18nService.getLanguage() !== 'zh';
 
   // Snapshot taken when the menu opens, so picking a skill does not reorder
   // the list under the cursor during multi-select.
@@ -66,9 +64,7 @@ const SkillsPopover: React.FC<SkillsPopoverProps> = ({
   // recently used, user-added and built-in groups.
   const matchesQuery = (s: Skill) => {
     const query = searchQuery.toLowerCase();
-    const description = shouldUseFallbackDescription
-      ? skillService.getLocalizedSkillDescription(s.id, s.name, s.description)
-      : '';
+    const description = skillService.getLocalizedSkillDescription(s.id, s.name, s.description);
     return s.name.toLowerCase().includes(query) || description.toLowerCase().includes(query);
   };
   const {
@@ -87,18 +83,6 @@ const SkillsPopover: React.FC<SkillsPopoverProps> = ({
 
   useEffect(() => {
     if (isOpen) setRecentSkillIds(readRecentSkillIds());
-  }, [isOpen]);
-
-  // Load localized skill descriptions from marketplace/localSkill metadata.
-  useEffect(() => {
-    if (!isOpen) return;
-    if (skillService.hasLocalizedSkillDescriptions()) {
-      setI18nReady(true);
-      return;
-    }
-    skillService.fetchMarketplaceSkills()
-      .then(() => setI18nReady(true))
-      .catch(() => setI18nReady(true));
   }, [isOpen]);
 
   // Calculate available height and focus search input when popover opens
@@ -172,9 +156,7 @@ const SkillsPopover: React.FC<SkillsPopoverProps> = ({
 
   const renderSkillItem = (skill: Skill) => {
     const isActive = activeSkillIds.includes(skill.id);
-    const description = shouldUseFallbackDescription
-      ? skillService.getLocalizedSkillDescription(skill.id, skill.name, skill.description)
-      : '';
+    const description = skillService.getLocalizedSkillDescription(skill.id, skill.name, skill.description);
     const displayName = skillService.getLocalizedSkillName(skill.id, skill.name);
     return (
       <button
@@ -203,12 +185,12 @@ const SkillsPopover: React.FC<SkillsPopoverProps> = ({
             >
               {displayName}
             </span>
-            {skill.isOfficial && (
+            {(skill.isBuiltIn || skill.isOfficial) && (
               <span className={asSubmenu
                 ? 'flex-shrink-0 rounded bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium leading-none text-secondary'
                 : 'px-1.5 py-0.5 text-[10px] font-medium rounded bg-primary/10 text-primary flex-shrink-0'}
               >
-                {i18nService.t('official')}
+                {i18nService.t(skill.isBuiltIn ? 'skillOriginBuiltIn' : 'official')}
               </span>
             )}
           </div>

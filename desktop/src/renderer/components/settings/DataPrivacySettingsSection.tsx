@@ -9,7 +9,7 @@ import { i18nService } from '../../services/i18n';
 import CloudSyncSettingsCard from './CloudSyncSettingsCard';
 import DataMigrationRestoreReportCard from './DataMigrationRestoreReportCard';
 import ManualDataMigrationAction from './ManualDataMigrationAction';
-import { SettingsGroup, SettingsRow, SettingsToggleRow } from './SettingsLayout';
+import { SettingsGroup, SettingsRow } from './SettingsLayout';
 import { SETTINGS_DESCRIPTION_TEXT, SETTINGS_ITEM_TITLE_TEXT } from './settingsTypography';
 import type { DataBackupSavedSummary } from './useDataMigration';
 
@@ -37,8 +37,6 @@ interface DataPrivacySettingsSectionProps {
   onDismissRestoreResult: () => void;
   onDataBackup: () => void;
   onOpenDataRestoreConfirm: () => void;
-  usageAnalyticsEnabled: boolean;
-  onToggleUsageAnalytics: () => void;
 }
 
 const DataPrivacySettingsSection: React.FC<DataPrivacySettingsSectionProps> = ({
@@ -65,8 +63,6 @@ const DataPrivacySettingsSection: React.FC<DataPrivacySettingsSectionProps> = ({
   onDismissRestoreResult,
   onDataBackup,
   onOpenDataRestoreConfirm,
-  usageAnalyticsEnabled,
-  onToggleUsageAnalytics,
 }) => (
   <div className="space-y-8">
     {showCloudSync && onLogin && (
@@ -215,16 +211,6 @@ const DataPrivacySettingsSection: React.FC<DataPrivacySettingsSectionProps> = ({
       </SettingsRow>
     </SettingsGroup>
 
-    <SettingsGroup title={i18nService.t('settingsGroupPrivacy')}>
-      <SettingsRow>
-        <SettingsToggleRow
-          title={i18nService.t('usageAnalyticsEnabled')}
-          description={i18nService.t('usageAnalyticsEnabledDescription')}
-          checked={usageAnalyticsEnabled}
-          onToggle={onToggleUsageAnalytics}
-        />
-      </SettingsRow>
-    </SettingsGroup>
   </div>
 );
 

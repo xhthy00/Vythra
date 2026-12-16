@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$AppData)
 $ErrorActionPreference = 'Stop'
 if (-not [IO.Path]::IsPathRooted($appData)) { exit 1 }
-$profilePath = Join-Path $appData 'LobsterAI'
+$profilePath = Join-Path $appData 'Vythra Desktop'
 if (Test-Path -LiteralPath $profilePath) { exit 1 }
 
 $sha = [Security.Cryptography.SHA256]::Create()

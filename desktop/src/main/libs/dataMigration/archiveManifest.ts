@@ -546,7 +546,7 @@ export const validateMigrationManifestObject = (manifest: MigrationManifest): Mi
   if (manifest.version === 1) {
     throw new DataMigrationError(
       DataMigrationErrorCode.LegacyOpenClawUnsupported,
-      'This backup was exported from the legacy OpenClaw engine and cannot be imported directly. Please upgrade LobsterAI on the original device first, then export a new backup.',
+      'This backup was exported from the legacy OpenClaw engine and cannot be imported directly. Please upgrade Vythra Desktop on the original device first, then export a new backup.',
     );
   }
   if (manifest.version === undefined || !SUPPORTED_DSH_MANIFEST_VERSIONS.has(manifest.version)) {
@@ -755,7 +755,7 @@ export const inspectTarGzStreamAsync = async (
   if (!root || entryCount <= 0) {
     throw new DataMigrationError(
       DataMigrationErrorCode.CorruptedArchive,
-      'Backup archive is empty or missing LobsterAI user data.',
+      'Backup archive is empty or missing Vythra Desktop user data.',
     );
   }
   if (requireSqliteDatabase && !hasSqliteDatabase) {

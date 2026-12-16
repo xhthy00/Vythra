@@ -632,14 +632,14 @@ import { getKeyfromAttribution, initializeKeyfromAttribution } from './libs/keyf
 import { LibraryThumbnailRenderer } from './libs/libraryThumbnailRenderer';
 import { LibraryThumbnailService } from './libs/libraryThumbnailService';
 import { shouldRejectNativeLibraryThumbnail } from './libs/libraryThumbnailValidation';
-import { configureLlmUsageContextResolver, configureUsageTitleReporter, getMediaUsageContext, registerLlmUsageContext, reportUsageSessionTitle } from './libs/llmUsageContext';
+import { configureLlmUsageContextResolver, getMediaUsageContext, registerLlmUsageContext } from './libs/llmUsageContext';
 import {
   resolveLobsterBrowserMcpStdioLaunch,
 } from './libs/lobsterBrowserMcpServer';
 import { createScreenScaleThumbnail, LocalImageThumbnails } from './libs/localImageThumbnails';
 import { exportLogsZip } from './libs/logExport';
 import { getLogExportEntries } from './libs/logExportEntries';
-import { MainLogReporter } from './libs/mainLogReporter';
+import type { MainLogReporter } from './libs/mainLogReporter';
 import {
   createDevelopmentMainWindowLoadRecovery,
   type DevelopmentMainWindowLoadRecovery,
@@ -678,7 +678,7 @@ import {
 import { modelContextWindowOwnerKey, registerModelContextWindowIpc, rememberedContextWindow } from './libs/modelContextWindows';
 import { buildPresetContextWindows } from './libs/modelPresetContext';
 import { createModelPresetClient, registerModelPresetIpc } from './libs/modelPresets';
-import { bindNativeRunUsageOwner, claimNativeRunTurnUsage, configureNativeUsageSessionTitleResolver, getNativeRunMediaUsageContext, isNativeUsageSessionId, recordNativeRunMediaTask } from './libs/nativeRunTurnUsage';
+import { bindNativeRunUsageOwner, claimNativeRunTurnUsage, configureNativeUsageSessionTitleResolver, getNativeRunMediaUsageContext, recordNativeRunMediaTask } from './libs/nativeRunTurnUsage';
 import {
   migrateAgentModelRefs,
   parsePrimaryModelRef,
@@ -752,9 +752,7 @@ import {
   setSessionProxyModeWithTimeout,
   setSystemProxyEnabled,
 } from './libs/systemProxy';
-import { startUninstallAnalytics } from './libs/uninstallAnalytics';
 import { TaskUsageAnalytics } from './libs/usageAnalytics';
-import { type UsageTitleOutbox, UsageTitleSync } from './libs/usageTitleSync';
 import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
 import { getLogFilePath, initLogger } from './logger';
@@ -835,7 +833,6 @@ import { logSettingsOpenFromRenderer } from './remote/remoteSettingsOpenLog';
 import { recoverStartupHistory } from './remote/remoteStartupHistoryRecovery';
 import { readCloudSyncStartupPreference } from './remote/remoteStartupPreference';
 import { remoteLogMessage } from './remote/remoteSyncLog';
-import { initializeRemoteTelemetry } from './remote/remoteTelemetryRuntime';
 import { assertRemoteExecutionPermit,currentRemoteExecution, SessionCommandService } from './remote/sessionCommandService';
 import { SessionDeletionService } from './remote/sessionDeletionService';
 import { SkillManager } from './skills/skillManager';
@@ -2005,7 +2002,7 @@ const buildLogExportFileName = (): string => {
   const now = new Date();
   const datePart = `${now.getFullYear()}${padTwoDigits(now.getMonth() + 1)}${padTwoDigits(now.getDate())}`;
   const timePart = `${padTwoDigits(now.getHours())}${padTwoDigits(now.getMinutes())}${padTwoDigits(now.getSeconds())}`;
-  return `lobsterai-logs-${datePart}-${timePart}.zip`;
+  return `vythra-logs-${datePart}-${timePart}.zip`;
 };
 
 const truncateIpcString = (value: string, maxChars: number): string => {
@@ -2411,7 +2408,6 @@ let remoteSessionCommands: SessionCommandService | null = null;
 let remoteSettingsController: RemoteSettingsController | null = null;
 let appUpdateCoordinator: AppUpdateCoordinator | null = null;
 let resolveAppUpdateGraySession: () => AppUpdateGraySession | null = () => null;
-let mainLogReporter: MainLogReporter | null = null;
 let libraryIndexService: LibraryIndexService | null = null;
 let prepareRemoteFileRun: ((sessionId: string, cwd: string) => Promise<void>) | null = null;
 let unsubscribeLibrarySessionChanges: (() => void) | null = null;
@@ -3010,22 +3006,12 @@ const getAppUpdateCoordinator = (): AppUpdateCoordinator => {
   return appUpdateCoordinator;
 };
 
-const getMainLogReporter = (): MainLogReporter => {
-  if (!mainLogReporter) {
-    mainLogReporter = new MainLogReporter({
-      appVersion: app.getVersion(),
-      environment: app.isPackaged ? 'production' : 'development',
-      fetch: async (url, signal) => {
-        const response = await session.defaultSession.fetch(url, { method: 'GET', signal });
-        const result = { ok: response.ok, status: response.status };
-        await response.body?.cancel();
-        return result;
-      },
-      store: getStore(),
-    });
-  }
-  return mainLogReporter;
+// No analytics transport or identity snapshot, including for migrated profiles.
+const mainLogReporter: Pick<MainLogReporter, 'report' | 'captureContext'> = {
+  report: async () => false,
+  captureContext: () => null,
 };
+const getMainLogReporter = () => mainLogReporter;
 
 const dshUsageTelemetry = new DshUsageTelemetry({
   getReporter: getMainLogReporter,
@@ -3932,11 +3918,7 @@ let taskUsageAnalytics: TaskUsageAnalytics | undefined;
 const getTaskUsageAnalytics = (): TaskUsageAnalytics => {
   taskUsageAnalytics ??= new TaskUsageAnalytics({
     report: event => { void getMainLogReporter().report(event); },
-    getOwner: () => {
-      if (getStore().get<{ usageAnalyticsEnabled?: boolean }>('app_config')?.usageAnalyticsEnabled === false) return null;
-      const user = getStore().get<{ yid?: string; userId?: string }>('auth_user');
-      return user?.yid?.trim() || user?.userId?.trim() || '';
-    },
+    getOwner: () => null,
     getSession: id => getCoworkStore().getSession(id),
     getSkills: () => getSkillManager().listSkills(),
     getMcpServerNames: () => dshBootstrap?.getMcpServerNames() ?? [],
@@ -5846,7 +5828,6 @@ if (!gotTheLock) {
 
   // ── Auth IPC handlers ──
 
-  let remoteTelemetryRuntime: ReturnType<typeof initializeRemoteTelemetry> | null = null;
   prepareRemoteFileRun = async (sessionId, cwd) => {
     await remoteBridge?.prepareFileRun(sessionId, [cwd, app.getPath('desktop')]);
   };
@@ -6491,7 +6472,8 @@ if (!gotTheLock) {
   };
   let remoteRecoveryGeneration = 0;
   let recoveringRemoteIdentity = false;
-  registerRemoteHandlers({ sender: () => mainWindow?.webContents, owner: getCurrentRemoteOwner, epoch: getRemoteAccountEpoch,
+  // Do not expose cloud configuration or device management IPC in local builds.
+  if (ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC) registerRemoteHandlers({ sender: () => mainWindow?.webContents, owner: getCurrentRemoteOwner, epoch: getRemoteAccountEpoch,
     state: readRemoteState, sampleDisplay: () => remoteBridge?.requestDisplaySnapshot(),
     recoverForEnable: async () => {
       const epoch = getRemoteAccountEpoch();
@@ -6798,20 +6780,6 @@ if (!gotTheLock) {
   const initializeRemoteBackgroundServices = (): void => {
     remotePerformance.start();
     try {
-      remoteTelemetryRuntime = initializeRemoteTelemetry({
-        store: getStore(), reporter: getMainLogReporter(), appVersion: app.getVersion(),
-        directory: path.join(app.getPath('userData'), 'remote-telemetry'),
-        getOwner: getCurrentRemoteOwner, getRoute: getServerApiBaseUrl,
-        getTarget: () => remoteBridge?.telemetryIdentity() ?? {},
-        fetch: async (url, signal) => {
-          const response = await session.defaultSession.fetch(url, { method: 'GET', signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
-          const result = { ok: response.ok, status: response.status, retryAfter: response.headers.get('Retry-After') };
-          await response.body?.cancel();
-          return result;
-        },
-      });
-    } catch { /* Diagnostics cannot prevent desktop or remote initialization. */ }
-    try {
       remoteLocalGc ??= new RemoteLocalGc({ store: getCoworkStore().remote,
         cacheRoot: path.join(app.getPath('userData'), 'remote-file-uploads'), inputCacheRoot: path.join(app.getPath('userData'), 'remote-inputs'), owner: getCurrentRemoteOwner,
         enabled: () => remoteStartupReady && Boolean(remoteBridge) && !getCoworkStore().remote.needsSecurityRecovery() });
@@ -6833,7 +6801,6 @@ if (!gotTheLock) {
         applyKeepAwake: setPreventSleepBlockerEnabled,
         isKeepAwakeActive: () => preventSleepBlockerId !== null && powerSaveBlocker.isStarted(preventSleepBlockerId),
         publish: state => {
-          remoteTelemetryRuntime?.refresh(state);
           if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
             mainWindow.webContents.send(RemoteIpc.Changed, state);
           }
@@ -7412,11 +7379,7 @@ if (!gotTheLock) {
   const mediaUsage = new MediaUsageAnalytics({
     store: new MediaUsageStore({ get: key => getStore().get(key), set: (key, value) => getStore().set(key, value) }),
     getScope: () => JSON.stringify([getCurrentMediaAccountScope()?.ownerAccountKey, getServerApiBaseUrl()]),
-    getOwner: () => {
-      if (getStore().get<{ usageAnalyticsEnabled?: boolean }>('app_config')?.usageAnalyticsEnabled === false) return null;
-      const scope = getCurrentMediaAccountScope();
-      return scope ? String(scope.ownerAccountKey) + ':' + scope.accountGeneration : '';
-    },
+    getOwner: () => null,
     context: sessionId => getTaskUsageAnalytics().context(sessionId),
     report: event => { void getMainLogReporter().report(event); },
   });
@@ -11312,7 +11275,6 @@ if (!gotTheLock) {
     setTitle: (sessionId, title) => {
       getCoworkStore().remote.assertActor(sessionId, getCurrentRemoteOwner());
       getCoworkStore().updateSession(sessionId, { title }, { touchUpdatedAt: false });
-      reportUsageSessionTitle(sessionId);
       dshBootstrap?.syncSessionTitleToDsh(sessionId, title);
     },
   });
@@ -11831,7 +11793,7 @@ if (!gotTheLock) {
         assertRemoteExecutionPermit();
         coworkStoreInstance.remote.assertActor(options.sessionId, execution?.owner ?? null);
         if (execution?.owner && !sameOwner(execution.owner, getCurrentRemoteOwner())) throw new Error('Account changed');
-        if (!execution?.commandId) {
+        if (ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC && !execution?.commandId) {
           ensureContinuedSessionCloudSync(
             {
               store: coworkStoreInstance,
@@ -12068,7 +12030,7 @@ if (!gotTheLock) {
     };
 
   const submitStart = (options: Parameters<typeof startCoworkSession>[0], senderId?: number) => {
-    if (!currentRemoteExecution()?.commandId && !isAuthGateBlocked()) {
+    if (ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC && !currentRemoteExecution()?.commandId && !isAuthGateBlocked()) {
       ensureNewSessionAgentCloudSync(
         buildAgentCloudSyncOptInDeps(),
         options.agentId,
@@ -12682,7 +12644,6 @@ if (!gotTheLock) {
         coworkStoreInstance.remote.assertActor(options.sessionId, getCurrentRemoteOwner());
         sessionTitleGenerator.cancel(options.sessionId);
         coworkStoreInstance.updateSession(options.sessionId, { title }, { touchUpdatedAt: false });
-        reportUsageSessionTitle(options.sessionId);
         dshBootstrap?.syncSessionTitleToDsh(options.sessionId, title);
         return { success: true };
       } catch (error) {
@@ -16804,7 +16765,6 @@ if (!gotTheLock) {
         remotePerformance.stop();
       }
     };
-    void remoteTelemetryRuntime?.dispose();
     currentAppCleanupStep = 'sync-teardown';
     // Tear down companion windows, shortcut and monitors before the first await
     // so nothing re-shows a window that hideAppWindowsForQuit() just hid.
@@ -17096,12 +17056,12 @@ if (!gotTheLock) {
       { userDataDir: app.getPath('userData') },
     );
     resolvedAuthAccessPolicy = authAccessPolicyResult.policy;
-    resolvedCloudSyncDefaultPolicy = resolveAndPersistCloudSyncDefaultPolicy(
-      store.getDatabase(),
-      store,
-      { userDataDir: app.getPath('userData'), authAccessPolicyResult },
-    ).policy;
     if (ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC) {
+      resolvedCloudSyncDefaultPolicy = resolveAndPersistCloudSyncDefaultPolicy(
+        store.getDatabase(),
+        store,
+        { userDataDir: app.getPath('userData'), authAccessPolicyResult },
+      ).policy;
       await recoverStartupHistory(store.getDatabase(), {
         appData: app.getPath('appData'), userData: app.getPath('userData'), cipher: safeStorage,
         owner: getCurrentRemoteOwner, route: getServerApiBaseUrl,
@@ -17145,20 +17105,6 @@ if (!gotTheLock) {
     initializeKeyfromAttribution(store);
 
     // Background persistence services require the initialized store and restored endpoints.
-    const usageTitleSync = new UsageTitleSync({
-      load: () => getStore().get<UsageTitleOutbox>('usage_title_outbox_v1'),
-      save: state => getStore().set('usage_title_outbox_v1', state),
-      getOwner: () => {
-        const owner = getCurrentMediaAccountScope()?.ownerAccountKey;
-        return owner ? JSON.stringify([getServerApiBaseUrl(), owner]) : null;
-      },
-      send: ({ sessionId, title, revision }) => fetchWithAuth(`${getServerApiBaseUrl()}/api/usage/session-metadata`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, title, revision }),
-        signal: AbortSignal.timeout(10_000),
-      }),
-    });
     processMemoryMonitor = createProcessMemoryMonitor({
       getAppMetrics: () => app.getAppMetrics(),
       getDshMemoryStats: () => dshBootstrap?.hostManager.getRuntimeMemoryStats() ?? Promise.resolve(null),
@@ -17193,7 +17139,6 @@ if (!gotTheLock) {
     processMemoryMonitor.start();
     app.once('before-quit', () => {
       processMemoryMonitor?.stop();
-      usageTitleSync.stop();
       capabilityUsageStore?.flush();
     });
     configureNativeUsageSessionTitleResolver((sessionKey, jobId) => {
@@ -17203,14 +17148,6 @@ if (!gotTheLock) {
       );
       return sessionId && canViewCoworkSession(sessionId) ? getCoworkStore().getSession(sessionId)?.title : undefined;
     });
-    configureUsageTitleReporter((sessionId, reportedTitle) => {
-      if (!isNativeUsageSessionId(sessionId) && !canViewCoworkSession(sessionId)) return;
-      const title = reportedTitle ?? getCoworkStore().getSession(sessionId)?.title;
-      if (!title) return;
-      try { usageTitleSync.enqueue(sessionId, title); }
-      catch { console.warn('[UsageTitle] could not persist pending title.'); }
-    });
-
     // Restore legacy media preferences synchronously (fast SQLite read).
     const database = getStore().getDatabase();
     const legacyKeys = database.prepare('SELECT key FROM kv WHERE key GLOB ?')
@@ -17605,7 +17542,7 @@ if (!gotTheLock) {
       enginePhase: getDshBootstrap().getEngineStatus().phase,
       authGateBlocked: isAuthGateBlocked(),
       reportAnalytics: event => getMainLogReporter().report(event),
-      getAnalyticsOwner: () => getStore().get<AppConfigSettings>('app_config')?.usageAnalyticsEnabled === false ? null : getAuthSessionKey() ?? '',
+      getAnalyticsOwner: () => null,
       getTaskInfo: sessionId => {
         if (!canViewCoworkSession(sessionId)) return null;
         const task = getCoworkStore().getSession(sessionId, 1);
@@ -17791,16 +17728,6 @@ if (!gotTheLock) {
       }
 
       libraryIndexService?.start();
-      usageTitleSync.start();
-
-      startUninstallAnalytics({
-        isPackaged: app.isPackaged,
-        platform: process.platform,
-        executablePath: app.getPath('exe'),
-        userDataPath: app.getPath('userData'),
-        store: getStore(),
-        captureContext: () => getMainLogReporter().captureContext(),
-      });
 
       try { getMediaTaskStore().intents(); }
       catch (error) { console.warn('[MediaGeneration] Media intent index compaction failed:', error); }
