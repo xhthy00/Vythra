@@ -1,8 +1,7 @@
 ![Vythra — Beyond Thought · 超越思维之界](docs/readme/beyond.svg)
 
-<h1 align="center">超越思维之界</h1>
-
-<p align="center"><strong>Vythra 是一款桌面 AI 工作台。把想法交给它，带着作品离开。</strong></p>
+<p align="center"><strong>VYTHRA 致力于探索自主智能的无限可能，构建连接思想与行动的智能基础设施，<br>
+让智能突破工具的边界，成为人类认知、创造与行动能力的延伸</strong></p>
 <p align="center">
   <a href="#tour">走进工作台</a> ·
   <a href="#vision">Vythra 的未来</a> ·
