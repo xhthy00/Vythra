@@ -149,6 +149,7 @@ import { CompanionResultIpc } from '../shared/desktopCompanion/results';
 import { CompanionScreenshotIpc } from '../shared/desktopCompanion/screenshot';
 import { DialogIpc } from '../shared/dialog/constants';
 import { DshHostIpc } from '../shared/dshEngine/hostConstants';
+import type { SessionTaskUpdate, WatchSessionTasks } from '../shared/dshEngine/sessionTasks';
 import {
   EnterpriseAccountIpcChannel,
   type EnterpriseQuotaRequestType,
@@ -2096,6 +2097,22 @@ contextBridge.exposeInMainWorld('electron', {
     },
   },
   dshHost: {
+    watchSessionTasks: ((sessionId, listener) => {
+      const key = crypto.randomUUID();
+      const receive = (_event: Electron.IpcRendererEvent, token: string, update: SessionTaskUpdate) => {
+        if (key === token) listener(update);
+      };
+      ipcRenderer.on(DshHostIpc.SessionTaskUpdate, receive);
+      ipcRenderer.send(DshHostIpc.WatchSessionTasks, key, sessionId);
+      return {
+        selectJob: jobId => ipcRenderer.send(DshHostIpc.SelectSessionJob, key, jobId),
+        stopJob: jobId => ipcRenderer.invoke(DshHostIpc.StopSessionJob, key, jobId),
+        dispose: () => {
+          ipcRenderer.removeListener(DshHostIpc.SessionTaskUpdate, receive);
+          ipcRenderer.send(DshHostIpc.UnwatchSessionTasks, key);
+        },
+      };
+    }) satisfies WatchSessionTasks,
     getStatus: () => ipcRenderer.invoke(DshHostIpc.GetStatus),
     getSessionRecovery: (sessionId: string) => ipcRenderer.invoke(DshHostIpc.GetSessionRecovery, sessionId),
     onConnectionChanged: (listener: () => void) => {

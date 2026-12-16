@@ -315,6 +315,8 @@ import { buildSelectedKitContextPrompt } from './selectedKitContextPrompt';
 import { buildSelectedSkillRoutingPrompt } from './selectedSkillRoutingPrompt';
 import SelectedTextActionToolbar from './SelectedTextActionToolbar';
 import SessionContextPopover from './SessionContextPopover';
+import { useSessionEnvironment } from './useSessionEnvironment';
+import { SessionTaskDock, SessionTasksProvider } from './SessionTasks';
 import {
   readLiveTelemetryVisible,
   type SessionContextAgent,
@@ -1505,6 +1507,23 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   currentSessionRef.current = currentSession;
   const messageOffsetByIdRef = useRef<Map<string, number>>(new Map());
   const viewportSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const conversationScrollbarTimerRef = useRef<number | null>(null);
+  const revealConversationScrollbar = useCallback((container: HTMLElement) => {
+    container.dataset.scrolling = 'true';
+    if (conversationScrollbarTimerRef.current !== null) {
+      window.clearTimeout(conversationScrollbarTimerRef.current);
+    }
+    conversationScrollbarTimerRef.current = window.setTimeout(() => {
+      conversationScrollbarTimerRef.current = null;
+      delete container.dataset.scrolling;
+    }, 900);
+  }, []);
+  useEffect(() => () => {
+    if (conversationScrollbarTimerRef.current !== null) {
+      window.clearTimeout(conversationScrollbarTimerRef.current);
+      conversationScrollbarTimerRef.current = null;
+    }
+  }, []);
   const [selectedTextAction, setSelectedTextAction] = useState<{
     text: string;
     sourceMessageId: string;
@@ -5607,9 +5626,10 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   const handleMessagesWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
     if (event.deltaY === 0) return;
     if (isWheelHandledByNestedScroller(event.target, event.currentTarget, event.deltaY)) return;
+    revealConversationScrollbar(event.currentTarget);
     markConversationSearchViewportAsManual();
     updateWheelFollowIntent(event.currentTarget, event.deltaY, AutoScrollDetachSource.ConversationWheel);
-  }, [markConversationSearchViewportAsManual, updateWheelFollowIntent]);
+  }, [markConversationSearchViewportAsManual, revealConversationScrollbar, updateWheelFollowIntent]);
 
   const handleScrollToBottom = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -7097,6 +7117,17 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   }, [currentSession?.id]);
 
 
+  const environment = useSessionEnvironment({
+    sessionId,
+    cwd: currentSession?.cwd,
+    availableWidth: contentRowWidth,
+    enabled: !remoteManaged && effectiveSessionViewMode === CoworkSessionViewMode.Chat
+      && !isPanelOpen && !shouldRenderArtifactPanel && !isExportingImage,
+    onOpenFiles: handleOpenArtifactFileListTab,
+    onOpenFolder: openWorkspaceDirectoryInSystem,
+    onNotify: showToast,
+  });
+
   if (!currentSession) {
     return null;
   }
@@ -7395,6 +7426,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   return (
     <ArtifactFileShareProvider sessionId={currentSession.id}>
     <MarkdownLinkOpenerContext.Provider value={markdownLinkOpener}>
+    <SessionTasksProvider sessionId={remoteManaged ? undefined : currentSession.id} nativeId={dshSessionId}>
       <div className="flex-1 flex flex-col h-full overflow-hidden">
       {/* Header — spans full width */}
       <div
@@ -7793,6 +7825,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
               </div>
             </div>
           )}
+          {environment.toggle}
           {/* Artifact panel controls */}
           {isPanelOpen && (
             <Tooltip
@@ -7991,8 +8024,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
           onScroll={handleMessagesScroll}
           onWheel={handleMessagesWheel}
           onMouseUp={handleAssistantTextSelection}
-          className={`relative h-full min-h-0 overflow-y-auto pt-3${exportImageProgress ? ' cowork-export-capturing' : ''}${effectiveSessionViewMode !== CoworkSessionViewMode.Chat ? ' hidden' : ''}`}
-          style={{ scrollbarGutter: 'stable both-edges' }}
+          className={`cowork-chat-scroll relative h-full min-h-0 overflow-y-auto pt-3${exportImageProgress ? ' cowork-export-capturing' : ''}${effectiveSessionViewMode !== CoworkSessionViewMode.Chat ? ' hidden' : ''}`}
         >
           {selectedTextAction && !exportImageProgress && (
             <SelectedTextActionToolbar
@@ -8273,6 +8305,9 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
         )}
         <div ref={promptContentAnchorRef} className={COWORK_DETAIL_CONTENT_CLASS}>
           <EnterpriseQuotaPrompt signal={activeEnterpriseQuotaSignal} surface="task" />
+          {!remoteManaged && !isExportingImage && effectiveSessionViewMode === CoworkSessionViewMode.Chat && (
+            <SessionTaskDock key={currentSession.id} messages={currentSession.messages} />
+          )}
           {showExternalGoalStatusBar && (
             <div className={`relative z-10 ${showExternalSteerPreview ? 'mb-1.5' : '-mb-px'}`}>
               <div ref={setGoalStatusBarPortalTarget} />
@@ -8350,6 +8385,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
         </button>
       )}
     </div>
+    {environment.panel}
     {(shouldRenderArtifactPanel || Boolean(localServiceDeploymentRequest)) && (
       <div
         className={`${
@@ -8511,6 +8547,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
           }}
         />
       )}
+    </SessionTasksProvider>
     </MarkdownLinkOpenerContext.Provider>
     </ArtifactFileShareProvider>
   );

@@ -386,6 +386,7 @@ import {
   isAllowedDshEmbedWebviewUrl,
   registerDshHostHandlers,
 } from './ipcHandlers/dshHost/handlers';
+import { registerSessionTasks } from './ipcHandlers/dshHost/sessionTasks';
 import { registerEnterpriseAccountHandlers } from './ipcHandlers/enterpriseAccount';
 import { registerImageCreationHandlers } from './ipcHandlers/imageCreation';
 import { registerImageEditingHandlers } from './ipcHandlers/imageEditing';
@@ -11228,6 +11229,23 @@ if (!gotTheLock) {
   });
 
   registerProviderModelDiscoveryHandlers();
+
+  registerSessionTasks(ipcMain, (sender, id) => {
+    const epoch = getRemoteAccountEpoch();
+    const allowed = () => sender === mainWindow?.webContents && !sender.isDestroyed()
+      && accountRuntimeReady && remoteCredentialsAllowed && epoch === getRemoteAccountEpoch()
+      && !isAuthGateBlocked() && canViewCoworkSession(id);
+    if (!allowed()) return null;
+    const { hostManager, runtimeAdapter } = getDshBootstrap();
+    const nativeId = runtimeAdapter.resolveExistingDshSessionId(id);
+    if (!nativeId || !hostManager.isReady()) return null;
+    const client = hostManager.getClient();
+    return {
+      nativeId, client, events: runtimeAdapter,
+      active: () => allowed() && hostManager.isReady() && hostManager.getClient() === client
+        && runtimeAdapter.resolveExistingDshSessionId(id) === nativeId,
+    };
+  });
 
   registerDshHostHandlers({
     getHostManager: () => getDshBootstrap().hostManager,

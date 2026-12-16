@@ -360,6 +360,11 @@ export type DshPluginUpdateOutcomeKind =
 export const DshHostIpc = {
   GetStatus: 'dshHost:getStatus',
   GetSessionRecovery: 'dshHost:getSessionRecovery',
+  WatchSessionTasks: 'dshHost:watchSessionTasks',
+  UnwatchSessionTasks: 'dshHost:unwatchSessionTasks',
+  SessionTaskUpdate: 'dshHost:sessionTaskUpdate',
+  SelectSessionJob: 'dshHost:selectSessionJob',
+  StopSessionJob: 'dshHost:stopSessionJob',
   ConnectionChanged: 'dshHost:connectionChanged',
   Restart: 'dshHost:restart',
   GetWebUrl: 'dshHost:getWebUrl',

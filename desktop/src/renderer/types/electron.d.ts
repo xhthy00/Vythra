@@ -2630,6 +2630,7 @@ interface IElectronAPI {
     ) => () => void;
   };
   dshHost: {
+    watchSessionTasks: import('../../shared/dshEngine/sessionTasks').WatchSessionTasks;
     getSessionRecovery: (sessionId: string) => Promise<import('../../shared/dshEngine/hostConstants').DshSessionRecovery | null>;
     onConnectionChanged: (listener: () => void) => () => void;
     getStatus: () => Promise<{

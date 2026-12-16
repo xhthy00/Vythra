@@ -500,6 +500,45 @@ body {
   background-color: var(--lobster-scroll-thumb-hover);
 }
 
+/* Conversation scroll area: keep the scrollbar out of sight while reading.
+   The 10px lane is a comfortable drag target; the 3px transparent border leaves
+   a slim 4px pill that fades in while scrolling or reaching for the edge. */
+.cowork-chat-scroll {
+  scrollbar-gutter: stable both-edges;
+}
+
+.cowork-chat-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.cowork-chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cowork-chat-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: transparent;
+  background-clip: padding-box;
+}
+
+.cowork-chat-scroll[data-scrolling]::-webkit-scrollbar-thumb,
+.cowork-chat-scroll:focus-visible::-webkit-scrollbar-thumb,
+.cowork-chat-scroll::-webkit-scrollbar-thumb:hover,
+.cowork-chat-scroll::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--lobster-foreground) 22%, transparent);
+}
+
+.cowork-chat-scroll::-webkit-scrollbar-thumb:hover,
+.cowork-chat-scroll::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--lobster-foreground) 36%, transparent);
+}
+
+@media (forced-colors: active) {
+  .cowork-chat-scroll::-webkit-scrollbar-thumb { background-color: ButtonText; }
+}
+
 .model-selector-scroll {
   scrollbar-color: var(--lobster-scroll-thumb) transparent;
   scrollbar-gutter: stable;
