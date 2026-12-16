@@ -57,7 +57,7 @@ export const PROGRESSIVE_TOOL_GROUPS = Object.freeze([
     id: 'skin-manage',
     toolNames: ['lobsterai_skin_manage'],
     skills: ['skin-creator'],
-    label: 'LobsterAI 皮肤草稿创建、资源注册与应用',
+    label: 'Vythra 皮肤草稿创建、资源注册与应用',
   },
 ]);
 

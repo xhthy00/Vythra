@@ -1,3 +1,4 @@
+import { resolveEffectiveDshReasoningEffort } from './dshModelSelection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -1168,4 +1169,27 @@ describe('buildDshMcpServerSpecs', () => {
     expect(result.servers[2].toolCallTimeoutMs).toBeUndefined();
     expect(result.servers[2].startupTimeoutMs).toBeUndefined();
   });
+});
+
+test('local models map selected effort to API values and fall back after a level is removed', () => {
+  const reasoningLevels = {
+    defaultLevel: ModelThinkingLevel.Medium,
+    options: [
+      { level: ModelThinkingLevel.Medium, apiValue: 'standard' },
+      { level: ModelThinkingLevel.High, apiValue: 'strong' },
+    ],
+  };
+  const model = { id: 'example', name: 'Example', supportsThinking: true, reasoningLevels };
+  const payload = buildDshProvidersPayload({
+    providers: { openai: { enabled: true, apiKey: 'test', apiFormat: 'openai', models: [model] } },
+  });
+  const spec = payload.providers[0].models[0];
+  expect(spec.thinkingLevelMap).toMatchObject({ medium: 'standard', high: 'strong', low: null });
+  const resolve = (sessionThinkingLevel: string) => resolveEffectiveDshReasoningEffort({
+    providerId: 'openai', modelMetadata: { supportsThinking: true, reasoningLevels: spec.reasoningLevels },
+    sessionThinkingLevel,
+  });
+  expect(resolve('high')).toBe('high');
+  expect(resolve('low')).toBe('medium');
+  expect(resolve('')).toBe('medium');
 });

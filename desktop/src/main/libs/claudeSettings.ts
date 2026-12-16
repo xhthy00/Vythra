@@ -72,6 +72,7 @@ type ProviderModelConfig = {
   supportsThinking?: boolean;
   contextWindow?: number;
   maxTokens?: number;
+  reasoningLevels?: import('../../shared/providers/modelThinking').LocalReasoning;
   customParams?: Record<string, unknown>;
   capabilityOverrides?: ModelCapabilityOverrides;
 };
@@ -84,6 +85,7 @@ type ProviderModelInputConfig = {
   supportsThinking?: boolean;
   contextWindow?: number;
   maxTokens?: number;
+  reasoningLevels?: import('../../shared/providers/modelThinking').LocalReasoning;
   customParams?: Record<string, unknown>;
   capabilityOverrides?: ModelCapabilityOverrides;
 };

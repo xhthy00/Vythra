@@ -21,6 +21,7 @@ import {
 
 export interface DshModelThinkingMetadata {
   supportsThinking?: boolean;
+  reasoningLevels?: import('../../../shared/providers/modelThinking').LocalReasoning;
   thinkingConfig?: ModelThinkingConfig;
   requestCapabilities?: readonly LobsterAIRequestCapability[];
   runtimeProfile?: ModelRuntimeProfileType;
@@ -65,7 +66,8 @@ function matchConfiguredThinkingLevel(
  *   `thinkingConfig.options` and falls back to `thinkingConfig.defaultLevel`.
  * - For `lobsterai-server` models without `lobsterai-options-v1` thinking config,
  *   returns `undefined` so stale levels from other models never leak onto them.
- * - For non-server providers, returns the explicit/stored `ModelThinkingLevel`
+ * - Local models use their configured levels and default. Unconfigured local models
+ *   leave the effort unset. Plugins without metadata retain the explicit/stored level
  *   when present, or `undefined`.
  */
 export function resolveEffectiveDshReasoningEffort(
@@ -119,6 +121,15 @@ export function resolveEffectiveDshReasoningEffort(
     }
 
     return thinkingConfig.defaultLevel;
+  }
+
+  if (modelMetadata?.supportsThinking === false || (modelMetadata && !modelMetadata.reasoningLevels)) return undefined;
+  const local = modelMetadata?.reasoningLevels;
+  if (local) {
+    const requested = overrideThinkingLevel !== undefined
+      ? overrideThinkingLevel
+      : sessionThinkingLevel?.trim() || (inheritAgentThinkingLevel ? agentThinkingLevel : undefined);
+    return local.options.find(row => row.level === requested?.trim())?.level ?? local.defaultLevel;
   }
 
   if (overrideThinkingLevel !== undefined) {

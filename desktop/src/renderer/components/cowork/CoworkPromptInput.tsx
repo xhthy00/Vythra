@@ -3158,6 +3158,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       title={sessionModelBusy ? i18nService.t('modelPresetSessionBusy') : undefined}
     >
       <ModelSelector
+        showModelSummary
         allowPresets
         allowContextWindowSelection={!sessionId || !!currentSession && isManualContextWindowSession(currentSession)}
         contextWindowSessionId={sessionId ?? undefined}
@@ -3232,9 +3233,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         }}
       />
       {unavailableModelConnectionState ? (
-        availableModels.length > 0 && (
-          <AccountConnectionNotice state={unavailableModelConnectionState} className="max-w-60 text-[11px] leading-4" />
-        )
+        <AccountConnectionNotice state={unavailableModelConnectionState} className="max-w-60 text-[11px] leading-4" />
       ) : selectedModelUnavailable && (
         <span className="max-w-60 text-[11px] leading-4 text-red-500">
           {invalidSessionPresetId

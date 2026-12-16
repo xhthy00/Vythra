@@ -1,3 +1,4 @@
+import { parseLocalReasoning, type LocalReasoning } from '@shared/providers/modelThinking';
 import { ArchiveBoxIcon, ArrowPathIcon, ArrowPathRoundedSquareIcon, ChatBubbleLeftIcon, CheckCircleIcon, CpuChipIcon, CubeIcon, EnvelopeIcon, ExclamationTriangleIcon, GlobeAltIcon, InformationCircleIcon, MagnifyingGlassIcon, QuestionMarkCircleIcon, ShieldCheckIcon, SignalIcon, SunIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -1384,6 +1385,7 @@ const Settings: React.FC<SettingsProps> = ({
   const [newModelName, setNewModelName] = useState('');
   const [newModelId, setNewModelId] = useState('');
   const [newModelSupportsImage, setNewModelSupportsImage] = useState(false);
+  const [reasoning, setReasoning] = useState<LocalReasoning>();
   const [newModelSupportsThinking, setNewModelSupportsThinking] = useState(false);
   const [newModelContextWindow, setNewModelContextWindow] = useState<string>('');
   const [newModelMaxTokens, setNewModelMaxTokens] = useState<string>('');
@@ -2187,6 +2189,7 @@ const Settings: React.FC<SettingsProps> = ({
       setNewModelName('');
       setNewModelId('');
       setNewModelSupportsImage(false);
+      setReasoning(undefined);
       setNewModelSupportsThinking(false);
       setNewModelContextWindow('');
       setNewModelMaxTokens('');
@@ -3513,6 +3516,7 @@ const Settings: React.FC<SettingsProps> = ({
     setNewModelName(prefill);
     setNewModelId(prefill);
     setNewModelSupportsImage(false);
+    setReasoning(undefined);
     setNewModelSupportsThinking(false);
     setNewModelContextWindow('');
     setNewModelMaxTokens('');
@@ -3557,6 +3561,7 @@ const Settings: React.FC<SettingsProps> = ({
     setNewModelId(modelId);
     setNewModelSupportsImage(!!supportsImage);
     setNewModelSupportsThinking(!!supportsThinking);
+    setReasoning(parseLocalReasoning(providerConfig?.models?.find(model => model.id === modelId)?.reasoningLevels));
     setNewModelContextWindow(contextWindow !== undefined ? String(contextWindow) : '');
     setNewModelMaxTokens(effectiveMaxTokens !== undefined ? String(effectiveMaxTokens) : '');
     setNewModelCustomParams(
@@ -3714,8 +3719,16 @@ const Settings: React.FC<SettingsProps> = ({
       supportsImage: capabilityOverrides?.image,
       supportsThinking: capabilityOverrides?.thinking,
     });
+    const levels = newModelSupportsThinking && runtimeProfile !== ModelRuntimeProfile.MoonshotKimiK3
+      ? reasoning : undefined;
+    const reasoningLevels = parseLocalReasoning(levels);
+    if (levels && !reasoningLevels) {
+      setModelFormError(i18nService.t('reasoningInvalid'));
+      return;
+    }
     const nextModel = {
       id: modelId,
+      ...(reasoningLevels ? { reasoningLevels } : {}),
       name: modelName,
       supportsImage: resolvedProfileMetadata.supportsImage ?? false,
       ...(resolvedProfileMetadata.supportsThinking ? { supportsThinking: true } : {}),
@@ -3755,6 +3768,7 @@ const Settings: React.FC<SettingsProps> = ({
     setNewModelName('');
     setNewModelId('');
     setNewModelSupportsImage(false);
+    setReasoning(undefined);
     setNewModelSupportsThinking(false);
     setNewModelContextWindow('');
     setNewModelMaxTokens('');
@@ -3769,6 +3783,7 @@ const Settings: React.FC<SettingsProps> = ({
     setNewModelName('');
     setNewModelId('');
     setNewModelSupportsImage(false);
+    setReasoning(undefined);
     setNewModelSupportsThinking(false);
     setNewModelContextWindow('');
     setNewModelMaxTokens('');
@@ -5497,6 +5512,8 @@ const Settings: React.FC<SettingsProps> = ({
             newModelSupportsImage={newModelSupportsImage}
             setNewModelSupportsImage={setNewModelSupportsImage}
             newModelSupportsThinking={newModelSupportsThinking}
+            reasoning={reasoning}
+            setReasoning={setReasoning}
             setNewModelSupportsThinking={setNewModelSupportsThinking}
             newModelContextWindow={newModelContextWindow}
             setNewModelContextWindow={setNewModelContextWindow}

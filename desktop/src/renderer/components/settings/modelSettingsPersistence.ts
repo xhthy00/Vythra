@@ -1,3 +1,4 @@
+import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import { ProviderName } from '@shared/providers';
 
 import { getProviderDisplayName } from '../../config';
@@ -67,6 +68,7 @@ export const buildAvailableModelsFromProviders = (
           providerKey: providerName,
           openClawProviderId,
           supportsImage: resolveModelSupportsImageForProvider(providerName, model),
+          ...localThinkingMetadata(model),
         });
       });
     }

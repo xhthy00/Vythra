@@ -11,11 +11,11 @@ import {
 import {
   getModelThinkingLevels,
   ModelRuntimeProfile,
-  type ModelThinkingConfig,
   type ModelThinkingLevel as ModelThinkingLevelType,
   ProviderName,
   supportsLobsterAIRequestOptionsV1,
 } from '@shared/providers';
+import type { PickerThinkingConfig } from '@shared/providers/modelThinking';
 import React from 'react';
 import { LocalModelSettings } from '../providers/LocalModelSettings';
 import { createPortal } from 'react-dom';
@@ -58,6 +58,7 @@ interface ModelSelectorProps {
   allowContextWindowSelection?: boolean;
   contextWindowDisabled?: boolean;
   allowPresets?: boolean;
+  showModelSummary?: boolean;
   dropdownDirection?: 'up' | 'down' | 'auto';
   /**
    * Controlled mode: the currently selected Model (or `null` for "default").
@@ -446,7 +447,7 @@ export function resolveNestedCascadePlacement(options: Parameters<typeof resolve
  * silently discards the level chosen for the previous one.
  */
 export function resolvePickerThinkingLevel(options: {
-  config: ModelThinkingConfig;
+  config: PickerThinkingConfig;
   requestedLevel?: ModelThinkingLevelType;
   selectedModelLevel?: ModelThinkingLevelType | null;
   rememberedLevel?: ModelThinkingLevelType;
@@ -470,6 +471,7 @@ export function isModelAgenticBlocked(
 export function canConfigureModelThinking(
   model: Pick<
     Model,
+    | 'supportsThinking'
     | 'accessible'
     | 'busy'
     | 'agenticReady'
@@ -481,20 +483,18 @@ export function canConfigureModelThinking(
     | 'thinkingConfig'
   > | null | undefined,
 ): boolean {
-  return !!model?.thinkingConfig
-    && !model.presetId
-    && (model.isDshPluginModel === true || supportsLobsterAIRequestOptionsV1(model.requestCapabilities))
+  return !!model && supportsConfigurableModelThinkingProtocol(model)
     && model.accessible !== false
     && model.busy !== true
     && !isModelAgenticBlocked(model);
 }
 
 export function supportsConfigurableModelThinkingProtocol(
-  model: Pick<Model, 'isDshPluginModel' | 'presetId' | 'requestCapabilities' | 'thinkingConfig'> | null | undefined,
+  model: Pick<Model, 'supportsThinking' | 'isServerModel' | 'isDshPluginModel' | 'presetId' | 'requestCapabilities' | 'thinkingConfig'> | null | undefined,
 ): boolean {
-  return !!model?.thinkingConfig
-    && !model.presetId
-    && (model.isDshPluginModel === true || supportsLobsterAIRequestOptionsV1(model.requestCapabilities));
+  if (!model?.thinkingConfig || model.presetId || model.supportsThinking === false) return false;
+  if ('local' in model.thinkingConfig) return model.supportsThinking === true && !model.isServerModel;
+  return model.isDshPluginModel === true || supportsLobsterAIRequestOptionsV1(model.requestCapabilities);
 }
 
 /**
@@ -595,6 +595,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   alignDropdownToTriggerEnd = false,
   triggerMaxWidthClassName,
   hideCustomProviderName = false,
+  showModelSummary = false,
   thinkingLevel,
   allowPresets = true,
 }) => {
@@ -633,6 +634,8 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
 
   const controlled = onChange !== undefined;
   const thinkingSelectionEnabled = controlled && thinkingLevel !== undefined;
+  const summaryEnabled = showModelSummary && thinkingSelectionEnabled;
+  const [page, setPage] = React.useState<'summary' | 'models' | 'levels'>('models');
   const globalSelectedModel = useSelector((state: RootState) => state.model.defaultSelectedModel);
   const currentAgentId = useSelector((state: RootState) => state.agent.currentAgentId);
   const auth = useSelector((state: RootState) => state.auth);
@@ -649,7 +652,10 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   const currentModelMetadata = selectedValue
     ? availableModels.find(model => isSameModelIdentity(model, selectedValue)) : undefined;
   const selectedModel = React.useMemo(() => selectedValue && currentModelMetadata
-    ? { ...selectedValue, busy: currentModelMetadata.busy, accessible: currentModelMetadata.accessible,
+    ? { ...selectedValue,
+      supportsThinking: currentModelMetadata.supportsThinking,
+      thinkingConfig: currentModelMetadata.thinkingConfig,
+      busy: currentModelMetadata.busy, accessible: currentModelMetadata.accessible,
       contextWindow: currentModelMetadata.contextWindow, contextWindowOptions: currentModelMetadata.contextWindowOptions }
     : selectedValue, [selectedValue, currentModelMetadata]);
   const isPluginModelSelected = selectedModel?.isDshPluginModel === true;
@@ -860,8 +866,9 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     const availableSpace = (direction === 'up'
       ? rect.top - topBoundary
       : bottomBoundary - rect.bottom) - DROPDOWN_TRIGGER_GAP - DROPDOWN_VIEWPORT_MARGIN;
-    return resolveDropdownListMaxHeight(availableSpace, shouldShowGroupTabs, showCurrentModelFooter);
-  }, [portal, shouldShowGroupTabs, showCurrentModelFooter]);
+    const backHeight = summaryEnabled && selectedModel ? 36 : 0;
+    return resolveDropdownListMaxHeight(availableSpace - backHeight, shouldShowGroupTabs, showCurrentModelFooter);
+  }, [portal, shouldShowGroupTabs, showCurrentModelFooter, summaryEnabled, selectedModel]);
 
   const resolvePortalHorizontalBounds = React.useCallback(() => {
     const boundaryEl = containerRef.current?.closest<HTMLElement>(POPOVER_BOUNDARY_SELECTOR);
@@ -876,6 +883,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     };
   }, []);
 
+  const menuWidth = summaryEnabled && selectedModel && page !== 'models' ? 264 : DROPDOWN_WIDTH;
   const updatePortalPosition = React.useCallback((direction: 'up' | 'down') => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
@@ -885,7 +893,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
       anchorRight: rect.right,
       alignToTriggerEnd: alignDropdownToTriggerEnd,
       viewportWidth: window.innerWidth,
-      preferredWidth: DROPDOWN_WIDTH,
+      preferredWidth: menuWidth,
       boundaryLeft,
       boundaryRight,
       margin: DROPDOWN_VIEWPORT_MARGIN,
@@ -904,7 +912,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     }
 
     setPortalStyle(nextStyle);
-  }, [alignDropdownToTriggerEnd, resolvePortalHorizontalBounds]);
+  }, [alignDropdownToTriggerEnd, menuWidth, resolvePortalHorizontalBounds]);
 
   const updateInPlacePlacement = React.useCallback(() => {
     const container = containerRef.current;
@@ -915,21 +923,20 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     const placement = resolvePopoverPlacement(container, {
       preferredAlign: alignDropdownToTriggerEnd ? 'right' : 'left',
       estimatedHeight: DROPDOWN_MAX_HEIGHT,
-      desiredWidth: DROPDOWN_WIDTH,
+      desiredWidth: menuWidth,
     });
     const next = {
       alignEnd: placement.alignSide === 'right',
-      width: placement.maxWidth ?? DROPDOWN_WIDTH,
+      width: Math.min(placement.maxWidth ?? menuWidth, menuWidth),
     };
     setInPlacePlacement(current => (
       current.alignEnd === next.alignEnd && current.width === next.width ? current : next
     ));
-  }, [alignDropdownToTriggerEnd]);
+  }, [alignDropdownToTriggerEnd, menuWidth]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!isOpen) return;
 
-    setListMaxHeight(resolveListMaxHeight(resolvedDirection));
     const handlePositionUpdate = (event?: Event) => {
       // Scrolls inside the dropdown itself (e.g. the model list) do not move the trigger.
       if (event && event.target instanceof Node && dropdownRef.current?.contains(event.target)) return;
@@ -940,6 +947,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
       }
       setListMaxHeight(resolveListMaxHeight(resolvedDirection));
     };
+    handlePositionUpdate();
     window.addEventListener('resize', handlePositionUpdate);
     window.addEventListener('scroll', handlePositionUpdate, true);
     const { boundaryEl } = resolvePortalHorizontalBounds();
@@ -970,7 +978,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     const targetScrollTop = selectedOffsetTop - ((scrollContainer.clientHeight - selectedItem.offsetHeight) / 2);
     const maxScrollTop = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
     scrollContainer.scrollTop = Math.min(Math.max(0, targetScrollTop), maxScrollTop);
-  }, [isOpen, selectedModelKey, visibleGroup, visibleModels.length, listMaxHeight]);
+  }, [isOpen, page, selectedModelKey, visibleGroup, visibleModels.length, listMaxHeight]);
 
   React.useLayoutEffect(() => {
     if (!isOpen || !moreModelsExpanded || !revealMoreModelsOnExpandRef.current) return;
@@ -1001,16 +1009,12 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
       const nextDirection = resolveDirection();
       setResolvedDirection(nextDirection);
       setListMaxHeight(resolveListMaxHeight(nextDirection));
-      if (portal) {
-        updatePortalPosition(nextDirection);
-      } else {
-        updateInPlacePlacement();
-      }
       const preferredGroup = getPreferredGroup();
       setActiveGroup(preferredGroup);
       setMoreModelsExpanded(
         selectedModel?.moreModel === true && getModelGroup(selectedModel) === preferredGroup,
       );
+      setPage(summaryEnabled && selectedModel ? 'summary' : 'models');
       setIsOpen(true);
     } else {
       setIsOpen(false);
@@ -1175,13 +1179,16 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
         setIsThinkingMenuOpen(false);
       } else if (isContextWindowMenuOpen) {
         setIsContextWindowMenuOpen(false);
+      } else if (summaryEnabled && selectedModel && page !== 'summary') {
+        setPage('summary');
+        setHoveredModel(null);
       } else {
         setIsOpen(false);
       }
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, isThinkingMenuOpen, isContextWindowMenuOpen]);
+  }, [isOpen, isThinkingMenuOpen, isContextWindowMenuOpen, summaryEnabled, selectedModel, page]);
 
   React.useEffect(() => () => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
@@ -1812,12 +1819,16 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     );
   };
 
-  const dropdown = isOpen ? (
-    <div
-      ref={dropdownRef}
-      style={portal ? portalStyle : { width: inPlacePlacement.width }}
-      className={`${portal ? '' : `absolute ${dropdownPositionClass} ${dropdownAlignmentClass}`} bg-surface rounded-xl popover-enter shadow-popover z-50 border-border border overflow-hidden`}
-    >
+  const showSummary = summaryEnabled && !!selectedModel;
+  const activeLevel = showSummary ? resolveThinkingLevel(selectedModel) : undefined;
+  const levelLabel = (level: ModelThinkingLevelType) => level === 'off'
+    ? getModelThinkingLevelLabel(level)
+    : level.charAt(0).toUpperCase() + level.slice(1);
+  const summaryRow = 'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] text-foreground hover:bg-surface-raised disabled:cursor-default disabled:bg-transparent disabled:text-muted';
+  const levelPage = page === 'levels' && !!activeLevel;
+
+  const renderModelList = () => (
+    <>
       {shouldShowGroupTabs && renderGroupTabs()}
       {connectionState && (
         <AccountConnectionNotice state={connectionState} className="w-full px-3 py-2 text-xs" disabled={disabled} />
@@ -1846,6 +1857,48 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
         {renderMoreModelsSection()}
       </div>
       {renderCurrentModelFooter()}
+    </>
+  );
+
+  const dropdown = isOpen ? (
+    <div
+      ref={dropdownRef}
+      style={portal ? portalStyle : { width: inPlacePlacement.width }}
+      className={`${portal ? '' : `absolute ${dropdownPositionClass} ${dropdownAlignmentClass}`} bg-surface rounded-xl popover-enter shadow-popover z-50 border-border border overflow-hidden`}
+    >
+      {showSummary && page === 'summary' ? (
+        <div className="p-1.5">
+          <button type="button" className={summaryRow} onClick={() => setPage('models')}>
+            <span className="shrink-0">{i18nService.t('model')}</span>
+            <span className="ml-auto truncate text-secondary">{selectedModel.name}</span>
+            <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-secondary" />
+          </button>
+          <button type="button" className={summaryRow} disabled={!activeLevel} onClick={() => setPage('levels')}>
+            <span>{i18nService.t('reasoningTitle')}</span>
+            <span className="ml-auto text-secondary">{activeLevel ? levelLabel(activeLevel) : '—'}</span>
+            <ChevronRightIcon className="h-3.5 w-3.5 text-secondary" />
+          </button>
+        </div>
+      ) : <>
+        {showSummary && (
+          <button type="button" className={summaryRow} aria-label={i18nService.t('back')}
+            onClick={() => { setPage('summary'); setHoveredModel(null); }}>
+            <ChevronRightIcon className="h-3.5 w-3.5 rotate-180" />
+            {i18nService.t(levelPage ? 'reasoningTitle' : 'model')}
+          </button>
+        )}
+        {levelPage && selectedModel ? (
+          <div className="overflow-y-auto px-1.5 pb-1.5" style={{ maxHeight: listMaxHeight }}>
+            {selectedModel.thinkingConfig?.options.map(({ level }) => (
+              <button type="button" key={level} className={summaryRow} aria-pressed={level === activeLevel}
+                onClick={() => { handleThinkingLevelSelect(selectedModel, level); setIsOpen(false); }}>
+                {levelLabel(level)}
+                {level === activeLevel && <CheckIcon className="ml-auto h-4 w-4 text-primary" />}
+              </button>
+            ))}
+          </div>
+        ) : renderModelList()}
+      </>}
     </div>
   ) : null;
 
@@ -1914,13 +1967,14 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
             </span>
           )}
           <span className={iconOnly ? 'sr-only' : `${triggerTextClassName} min-w-0 truncate`}>{selectedModel?.name ?? defaultLabel ?? ''}</span>
+          {!iconOnly && activeLevel && <span className="shrink-0 text-xs text-secondary">{levelLabel(activeLevel)}</span>}
           {isModelAgenticBlocked(selectedModel) && (
             <ClockIcon
               className={`${iconOnly ? 'absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-surface' : 'h-3.5 w-3.5 shrink-0'} text-amber-600 dark:text-amber-300`}
               aria-label={i18nService.t('serverModelAgenticNotReady')}
             />
           )}
-          {!iconOnly && <ChevronDownIcon className={`${triggerIconClassName} shrink-0 dark:text-claude-darkTextSecondary text-claude-textSecondary`} />}
+          {!iconOnly && <ChevronDownIcon className={`${triggerIconClassName} ${isOpen && summaryEnabled ? 'rotate-180' : ''} shrink-0 dark:text-claude-darkTextSecondary text-claude-textSecondary`} />}
         </button>
       </Tooltip>
 

@@ -1,3 +1,5 @@
+import type { LocalReasoning } from '@shared/providers/modelThinking';
+import { ReasoningEditor } from './ReasoningEditor';
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -37,6 +39,8 @@ export interface ModelEditorDialogProps {
   newModelSupportsImage: boolean;
   setNewModelSupportsImage: (v: boolean) => void;
   newModelSupportsThinking: boolean;
+  reasoning?: LocalReasoning;
+  setReasoning: (value?: LocalReasoning) => void;
   setNewModelSupportsThinking: (v: boolean) => void;
   newModelContextWindow: string;
   setNewModelContextWindow: (v: string) => void;
@@ -83,6 +87,8 @@ const ModelEditorDialog: React.FC<ModelEditorDialogProps> = ({
   newModelSupportsImage,
   setNewModelSupportsImage,
   newModelSupportsThinking,
+  reasoning,
+  setReasoning,
   setNewModelSupportsThinking,
   newModelContextWindow,
   setNewModelContextWindow,
@@ -246,6 +252,10 @@ const ModelEditorDialog: React.FC<ModelEditorDialogProps> = ({
                 {i18nService.t('modelCapabilitiesHint')}
               </p>
             </div>
+
+            {newModelSupportsThinking && !usesKimiK3RuntimeProfile && (
+              <ReasoningEditor value={reasoning} onChange={value => { clearError(); setReasoning(value); }} />
+            )}
 
             {/* Context Window & Max Output Tokens side-by-side */}
             <div className="grid grid-cols-2 gap-3">

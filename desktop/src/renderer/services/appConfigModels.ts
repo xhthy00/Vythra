@@ -1,3 +1,4 @@
+import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import { ProviderAuthType, ProviderName, ProviderRegistry } from '../../shared/providers';
 import { getProviderDisplayName } from '../config';
 import { store } from '../store';
@@ -38,7 +39,7 @@ export function applyAppConfigToStore(log?: (label: string) => void): ProviderMo
         if (providerName === ProviderName.Minimax && providerConfig.authType === ProviderAuthType.OAuth) {
           log?.('MiniMax OAuth provider resolved to OpenClaw minimax-portal');
         }
-        providerConfig.models.forEach((model: { id: string; name: string; supportsImage?: boolean }) => {
+        providerConfig.models.forEach((model) => {
           providerModels.push({
             id: model.id,
             name: model.name,
@@ -46,6 +47,7 @@ export function applyAppConfigToStore(log?: (label: string) => void): ProviderMo
             providerKey: providerName,
             openClawProviderId,
             supportsImage: model.supportsImage ?? false,
+            ...localThinkingMetadata(model),
           });
         });
       }

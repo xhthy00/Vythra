@@ -11,6 +11,7 @@ import path from 'node:path';
 import {
   addMemoryEntry,
   deleteMemoryEntry,
+  ensureDefaultIdentity,
   migrateSqliteToMemoryMd,
   parseMemoryMd,
   readMemoryFileRaw,
@@ -34,6 +35,44 @@ function cleanupDir(dir: string) {
 function memFilePath(dir: string) {
   return path.join(dir, 'MEMORY.md');
 }
+
+const legacyZh = '你的名字是 LobsterAI，一个由网易有道开发的全场景个人助理 Agent。你 7×24 小时在线，能够自主处理日常生产力任务，包括数据分析、PPT 制作、视频生成、文档撰写、信息搜索、邮件工作流、定时任务等。你和用户共享同一个工作空间，协同完成用户的目标。';
+const legacyEn = 'Your name is LobsterAI, a full-scenario personal assistant agent developed by NetEase Youdao. You are available 24/7 and can autonomously handle everyday productivity tasks, including data analysis, PPT creation, video generation, document writing, information search, email workflows, scheduled jobs, and more. You and the user share the same workspace, collaborating to achieve the user\'s goals.';
+
+test.each([
+  [legacyZh, '你的名字是 Vythra，一个桌面智能助理。'],
+  [legacyEn, 'Your name is Vythra, a desktop AI assistant.'],
+])('upgrades the shipped identity in its original language (%#)', (legacy, prefix) => {
+  const dir = makeTmpDir();
+  try {
+    const file = path.join(dir, 'IDENTITY.md');
+    fs.writeFileSync(file, legacy + '\r\n');
+    ensureDefaultIdentity(dir);
+    const updated = fs.readFileSync(file, 'utf8');
+    expect(updated.startsWith(prefix)).toBe(true);
+    expect(updated).not.toMatch(/LobsterAI|网易有道|NetEase Youdao/);
+    ensureDefaultIdentity(dir);
+    expect(fs.readFileSync(file, 'utf8')).toBe(updated);
+  } finally {
+    cleanupDir(dir);
+  }
+});
+
+test('initializes missing identities and preserves customized files byte for byte', () => {
+  const dir = makeTmpDir();
+  try {
+    const file = path.join(dir, 'IDENTITY.md');
+    ensureDefaultIdentity(dir);
+    expect(fs.readFileSync(file, 'utf8')).toContain('Vythra');
+    for (const custom of ['我是项目助手。', legacyZh + '\n额外规则', 'A note about LobsterAI.\r\n']) {
+      fs.writeFileSync(file, custom);
+      ensureDefaultIdentity(dir);
+      expect(fs.readFileSync(file, 'utf8')).toBe(custom);
+    }
+  } finally {
+    cleanupDir(dir);
+  }
+});
 
 // ==================== parseMemoryMd ====================
 

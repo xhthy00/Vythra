@@ -20,7 +20,7 @@ export function resolveModelThinkingLevel(
   persistedLevel: ModelThinkingLevel | '' | null | undefined,
 ): ModelThinkingLevel | undefined {
   const config = model?.thinkingConfig;
-  if (model?.presetId || !config || !supportsLobsterAIRequestOptionsV1(model.requestCapabilities)) return undefined;
+  if (model?.presetId || !config || (!('local' in config) && !supportsLobsterAIRequestOptionsV1(model.requestCapabilities))) return undefined;
   if (persistedLevel && getModelThinkingLevels(config).includes(persistedLevel)) {
     return persistedLevel;
   }

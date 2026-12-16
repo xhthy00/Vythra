@@ -558,6 +558,7 @@ import { createDshDecisionToolProvider } from './libs/dsh/dshDecisionTool';
 import { createDshHtmlRenderProvider } from './libs/dsh/dshHtmlRenderTool';
 import { buildDshImChannelInstances } from './libs/dsh/dshImConfigTranslator';
 import { createDshMediaGenerationProvider } from './libs/dsh/dshMediaGenerationTool';
+import { parseLocalReasoning } from '../shared/providers/modelThinking';
 import { resolveEffectiveDshReasoningEffort } from './libs/dsh/dshModelSelection';
 import {
   findDshPluginModel,
@@ -2752,7 +2753,7 @@ const getDshBootstrap = (): DshBootstrap => {
           : undefined;
         const reasoningEffort = resolveEffectiveDshReasoningEffort({
           providerId: selection.provider,
-          modelMetadata: serverMeta,
+          modelMetadata: serverMeta ?? getDshBootstrap().hostManager.getLocalThinkingMetadata(selection.provider, selection.model),
           overrideThinkingLevel: thinkingLevelOverride,
           sessionThinkingLevel: session?.thinkingLevel,
           agentThinkingLevel: effectiveAgentThinkingLevel,
@@ -3336,6 +3337,7 @@ const syncOpenClawConfig = async (options: {
             supportsImage: model.supportsImage,
             supportsThinking: model.supportsThinking,
             reasoning: Boolean(model.supportsThinking),
+            reasoningLevels: model.supportsThinking ? parseLocalReasoning(model.reasoningLevels) : undefined,
             contextWindow: model.contextWindow,
             maxTokens: model.maxTokens,
             ...(model.customParams && Object.keys(model.customParams).length > 0
@@ -3529,7 +3531,7 @@ const syncOpenClawConfig = async (options: {
           providerId,
           modelMetadata: providerId === OpenClawProviderId.LobsteraiServer
             ? getServerModelMetadata(modelId)
-            : undefined,
+            : providers[providerId]?.models?.find(model => model.id === modelId),
           agentThinkingLevel: agent.thinkingLevel,
         });
 

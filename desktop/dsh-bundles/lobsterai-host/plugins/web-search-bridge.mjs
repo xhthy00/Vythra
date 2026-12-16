@@ -141,11 +141,11 @@ export function apply(ctx) {
   const disposeProvider = ctx.web.registerSearchProvider({
     id: LOBSTER_WEB_SEARCH_PROVIDER_ID,
     title: {
-      en: 'LobsterAI Web Search',
-      zh: 'LobsterAI 联网搜索',
+      en: 'Vythra Web Search',
+      zh: 'Vythra 联网搜索',
     },
     description: {
-      en: 'Uses DeepSeek native search for personal official DeepSeek API keys (with automatic fallback) and LobsterAI in-app browser search for all other models.',
+      en: 'Uses DeepSeek native search for personal official DeepSeek API keys (with automatic fallback) and Vythra in-app browser search for all other models.',
       zh: '个人官方 DeepSeek API Key 优先走 DeepSeek 原生搜索（失败自动回退），套餐及其他模型直接走内置浏览器搜索。',
     },
     // Always remain selectable in ctx.web so `ready()` cleanly controls tool

@@ -1,8 +1,9 @@
+import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import { createSlice, current, type PayloadAction } from '@reduxjs/toolkit';
 import { ProviderName } from '@shared/providers/constants';
 import type { LobsterAIRequestCapability } from '@shared/providers/lobsterAIRequestOptions';
 import type { ModelRuntimeProfile } from '@shared/providers/modelRuntimeProfiles';
-import type { ModelThinkingConfig, ModelThinkingLevel } from '@shared/providers/modelThinking';
+import type { PickerThinkingConfig, ModelThinkingLevel } from '@shared/providers/modelThinking';
 
 import type { ModelPresetId } from '../../../shared/modelPresets/constants';
 import { defaultConfig, getProviderDisplayName } from '../../config';
@@ -31,7 +32,7 @@ export interface Model {
   supportsImage?: boolean;
   supportsVideo?: boolean;
   supportsThinking?: boolean;
-  thinkingConfig?: ModelThinkingConfig;
+  thinkingConfig?: PickerThinkingConfig;
   requestCapabilities?: LobsterAIRequestCapability[];
   supportsToolCalling?: boolean;
   agenticReady?: boolean;
@@ -119,6 +120,7 @@ function buildInitialModels(): Model[] {
             provider: getProviderDisplayName(providerName, config),
             providerKey: providerName,
             supportsImage: model.supportsImage ?? false,
+            ...localThinkingMetadata(model),
           });
         });
       }

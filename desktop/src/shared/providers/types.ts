@@ -23,6 +23,7 @@ export interface ProviderConfig {
     supportsImage?: boolean;
     supportsVideo?: boolean;
     supportsThinking?: boolean;
+    reasoningLevels?: import('./modelThinking').LocalReasoning;
     contextWindow?: number;
     maxTokens?: number;
     customParams?: Record<string, unknown>;

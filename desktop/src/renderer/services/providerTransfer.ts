@@ -1,3 +1,4 @@
+import { parseLocalReasoning } from '@shared/providers/modelThinking';
 import { ApiFormat, getDefaultOpenAIApiMode, OpenAIApiMode, ProviderAuthType, resolveProviderOpenAIApiMode } from '../../shared/providers';
 import {
   getEffectiveApiFormat,
@@ -37,7 +38,7 @@ export type ParsedProvidersImport =
 const MODEL_FLAGS = ['supportsImage', 'supportsVideo', 'supportsThinking'] as const;
 const MODEL_NUMBERS = ['contextWindow', 'maxTokens'] as const;
 const MODEL_CAPABILITY_OVERRIDE_KEYS = ['image', 'thinking'] as const;
-const MODEL_FIELDS = ['id', 'name', ...MODEL_FLAGS, ...MODEL_NUMBERS, 'customParams', 'capabilityOverrides'];
+const MODEL_FIELDS = ['id', 'name', ...MODEL_FLAGS, ...MODEL_NUMBERS, 'customParams', 'reasoningLevels', 'capabilityOverrides'];
 const PROVIDER_FIELDS = ['enabled', 'apiKey', 'baseUrl', 'apiFormat', 'openaiApiMode', 'codingPlanEnabled', 'models', 'displayName'];
 const knownProviders = new Set<string>(providerKeys);
 
@@ -58,6 +59,11 @@ const validateModels = (value: unknown, includeSecrets: boolean, strict: boolean
         requireTransfer(typeof model[field] === 'number' && Number.isFinite(model[field]) && model[field] > 0);
         result[field] = model[field];
       }
+    }
+    if (model.reasoningLevels !== undefined) {
+      const levels = parseLocalReasoning(model.reasoningLevels as Model['reasoningLevels']);
+      requireTransfer(!!levels);
+      result.reasoningLevels = levels;
     }
     if (model.customParams !== undefined) {
       requireTransfer(includeSecrets && isTransferRecord(model.customParams));
@@ -175,6 +181,7 @@ export const buildProvidersExport = async (
         supportsImage: resolveModelSupportsImageForProvider(key, model),
         supportsVideo: model.supportsVideo,
         supportsThinking: model.supportsThinking,
+        reasoningLevels: model.reasoningLevels,
         contextWindow: model.contextWindow,
         maxTokens: model.maxTokens,
         // Written only when set, for the same strict-schema reason as openaiApiMode.

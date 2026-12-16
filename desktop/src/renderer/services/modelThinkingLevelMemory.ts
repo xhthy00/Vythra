@@ -79,7 +79,7 @@ export function resolveThinkingLevelForModel(
   > | null | undefined,
 ): ModelThinkingLevel | '' {
   const config = model?.thinkingConfig;
-  if (!config || !supportsLobsterAIRequestOptionsV1(model.requestCapabilities)) return '';
+  if (!config || (!('local' in config) && !supportsLobsterAIRequestOptionsV1(model.requestCapabilities))) return '';
 
   const remembered = readRememberedModelThinkingLevel(getModelIdentityKey(model));
   return remembered && getModelThinkingLevels(config).includes(remembered)

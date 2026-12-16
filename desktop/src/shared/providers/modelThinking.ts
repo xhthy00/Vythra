@@ -103,8 +103,10 @@ export const parseModelThinkingConfig = (
   return { options, defaultLevel };
 };
 
+export type PickerThinkingConfig = ModelThinkingConfig | (LocalReasoning & { local: true });
+
 export const getModelThinkingLevels = (
-  config: ModelThinkingConfig,
+  config: PickerThinkingConfig,
 ): ModelThinkingLevel[] => config.options.map(option => option.level);
 
 export const resolveOpenClawThinkingLevel = (
@@ -120,3 +122,41 @@ export const resolveProductThinkingLevel = (
 ): ModelThinkingLevel | undefined => (
   config.options.find(option => option.openclawLevel === openclawLevel)?.level
 );
+
+export type ReasoningLevel = Exclude<ModelThinkingLevel, 'off'>;
+export interface LocalReasoning {
+  options: { level: ReasoningLevel; apiValue: string }[];
+  defaultLevel: ReasoningLevel;
+}
+
+export const reasoningLevels = Object.values(ModelThinkingLevel).filter(
+  (level): level is ReasoningLevel => level !== ModelThinkingLevel.Off,
+);
+
+export function parseLocalReasoning(value?: LocalReasoning): LocalReasoning | undefined {
+  if (!Array.isArray(value?.options) || !value.options.length) return;
+  const seen = new Set<ReasoningLevel>();
+  const options: LocalReasoning['options'] = [];
+  for (const row of value.options) {
+    if (!reasoningLevels.includes(row?.level) || seen.has(row.level)
+      || typeof row.apiValue !== 'string' || !row.apiValue.trim()) return;
+    seen.add(row.level);
+    options.push({ level: row.level, apiValue: row.apiValue.trim() });
+  }
+  if (seen.has(value.defaultLevel)) return { options, defaultLevel: value.defaultLevel };
+}
+
+export function localThinkingMetadata(model: { supportsThinking?: boolean; reasoningLevels?: LocalReasoning }) {
+  if (!model.supportsThinking) return {};
+  const config = parseLocalReasoning(model.reasoningLevels);
+  if (!config) return { supportsThinking: true };
+  const thinkingConfig: PickerThinkingConfig = { ...config, local: true };
+  return { supportsThinking: true, thinkingConfig };
+}
+
+export function localThinkingLevelMap(config: LocalReasoning) {
+  const map: Partial<Record<ModelThinkingLevel, string | null>> = {};
+  for (const level of Object.values(ModelThinkingLevel)) map[level] = null;
+  for (const row of config.options) map[row.level] = row.apiValue;
+  return map;
+}

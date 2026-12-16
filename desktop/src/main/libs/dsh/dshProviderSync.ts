@@ -1,3 +1,4 @@
+import { localThinkingLevelMap } from '../../../shared/providers/modelThinking';
 // Pure translators converting LobsterAI's SQLite provider & MCP server
 // configuration into the live in-memory payloads consumed by
 // `@lobsterai/dsh-bundle` (`syncProviders` and `syncMcpServers`).
@@ -69,6 +70,7 @@ export interface LobsterProviderModelConfig {
   reasoning?: boolean;
   runtimeProfile?: ModelRuntimeProfile;
   thinkingConfig?: ModelThinkingConfig;
+  reasoningLevels?: import('../../../shared/providers/modelThinking').LocalReasoning;
   thinkingLevelMap?: Record<string, string | null>;
   requestCapabilities?: readonly LobsterAIRequestCapability[];
   customParams?: Record<string, unknown>;
@@ -505,7 +507,10 @@ export function buildDshProvidersPayload(options: BuildDshProvidersOptions): {
           : thinkingConfig
             ? buildDshThinkingLevelMap(thinkingConfig)
             : undefined;
-        const thinkingLevelMap = m.thinkingLevelMap && Object.keys(m.thinkingLevelMap).length > 0
+        const localLevels = reasoning && !profileDef ? m.reasoningLevels : undefined;
+        const thinkingLevelMap = localLevels
+          ? localThinkingLevelMap(localLevels)
+          : m.thinkingLevelMap && Object.keys(m.thinkingLevelMap).length > 0
           ? { ...(baseThinkingLevelMap ?? {}), ...m.thinkingLevelMap }
           : baseThinkingLevelMap;
         const customParams = sanitizeModelCustomParams(m.customParams, runtimeProfile);
@@ -552,6 +557,7 @@ export function buildDshProvidersPayload(options: BuildDshProvidersOptions): {
           input: supportsImage ? ['text', 'image'] : ['text'],
           reasoning,
           ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+          ...(localLevels ? { reasoningLevels: localLevels } : {}),
           ...(runtimeProfile ? { runtimeProfile } : {}),
           ...(hasRequestOptionsV1 && thinkingConfig
             ? {

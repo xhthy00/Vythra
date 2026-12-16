@@ -1,3 +1,4 @@
+import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import { LobsterAIRequestCapability } from '@shared/providers/lobsterAIRequestOptions';
 import { ModelThinkingLevel } from '@shared/providers/modelThinking';
 import { expect, test } from 'vitest';
@@ -399,4 +400,19 @@ test('prefers the live provider name for the custom-model badge', () => {
   expect(resolveCustomModelProviderName({ provider: 'OpenRouter' }, undefined)).toBe('OpenRouter');
   expect(resolveCustomModelProviderName({}, undefined)).toBe('');
   expect(resolveCustomModelProviderName(null, undefined)).toBe('');
+});
+
+test('local effort selection requires thinking and a valid per-model level list', () => {
+  const local = localThinkingMetadata({
+    supportsThinking: true,
+    reasoningLevels: { defaultLevel: 'high', options: [{ level: 'high', apiValue: 'strong' }] },
+  });
+  expect(canConfigureModelThinking(local)).toBe(true);
+  expect(canConfigureModelThinking({ ...local, supportsThinking: false })).toBe(false);
+  expect(canConfigureModelThinking({ ...local, isServerModel: true })).toBe(false);
+  expect(canConfigureModelThinking({ supportsThinking: true })).toBe(false);
+  expect(canConfigureModelThinking(localThinkingMetadata({
+    supportsThinking: true,
+    reasoningLevels: { defaultLevel: 'high', options: [{ level: 'high', apiValue: '  ' }] },
+  }))).toBe(false);
 });

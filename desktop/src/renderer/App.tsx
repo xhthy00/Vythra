@@ -1,3 +1,4 @@
+import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch,useSelector } from 'react-redux';
@@ -1454,7 +1455,7 @@ const App: React.FC = () => {
       Object.entries(config.providers).forEach(([providerName, providerConfig]) => {
         if (providerConfig.enabled && providerConfig.models) {
           const openClawProviderId = ProviderRegistry.getOpenClawProviderIdForConfig(providerName, providerConfig);
-          providerConfig.models.forEach((model: { id: string; name: string; supportsImage?: boolean }) => {
+          providerConfig.models.forEach((model) => {
             allModels.push({
               id: model.id,
               name: model.name,
@@ -1462,6 +1463,7 @@ const App: React.FC = () => {
               providerKey: providerName,
               openClawProviderId,
               supportsImage: model.supportsImage ?? false,
+              ...localThinkingMetadata(model),
             });
           });
         }

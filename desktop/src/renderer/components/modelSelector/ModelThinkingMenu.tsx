@@ -1,7 +1,7 @@
 import { CheckIcon } from '@heroicons/react/24/outline';
 import {
   getModelThinkingLevels,
-  type ModelThinkingConfig,
+  type PickerThinkingConfig,
   ModelThinkingLevel,
 } from '@shared/providers/modelThinking';
 import React, { useEffect, useRef } from 'react';
@@ -23,7 +23,7 @@ export const getModelThinkingLevelLabel = (level: ModelThinkingLevel): string =>
 );
 
 interface ModelThinkingMenuProps {
-  config: ModelThinkingConfig;
+  config: PickerThinkingConfig;
   selectedLevel?: ModelThinkingLevel;
   onSelect: (level: ModelThinkingLevel) => void;
   onEscape: () => void;

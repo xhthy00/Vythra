@@ -94,6 +94,7 @@ export interface DshHostProviderModelSpec {
   input?: Array<'text' | 'image'>;
   supportsImage?: boolean;
   reasoning?: boolean;
+  reasoningLevels?: import('../../../shared/providers/modelThinking').LocalReasoning;
   thinkingLevelMap?: Partial<Record<ModelThinkingLevel, string | null>> | Record<string, string | null>;
   runtimeProfile?: ModelRuntimeProfile;
   thinkingConfig?: ModelThinkingConfig;
@@ -894,6 +895,12 @@ export class DshHostManager extends EventEmitter {
   invalidatePluginModelsCache(): void {
     this.pluginModelsCache = null;
     this.pluginModelsInFlight = null;
+  }
+
+  getLocalThinkingMetadata(provider: string, model: string) {
+    const spec = this.lastProvidersPayload?.providers.find(item => item.id === provider)
+      ?.models.find(item => item.id === model);
+    return spec && { supportsThinking: spec.reasoning, reasoningLevels: spec.reasoningLevels };
   }
 
   getSyncedProviderIds(): ReadonlySet<string> {
