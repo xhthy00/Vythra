@@ -97,7 +97,7 @@ describe('artifact local file protocol', () => {
   });
 
   test('preserves encoded query/hash characters in filenames while parsing the access grant', async () => {
-    const filePath = createTempFile('preview?#.mp4', '0123456789');
+    const filePath = createTempFile(process.platform === 'win32' ? 'preview#.mp4' : 'preview?#.mp4', '0123456789');
     const access = { itemId: 'item-a', accountEpoch: 'epoch-a' };
     const url = `${toLocalFileUrl(filePath)}?access=${encodeURIComponent(JSON.stringify(access))}`;
     const assertAllowed = vi.fn();

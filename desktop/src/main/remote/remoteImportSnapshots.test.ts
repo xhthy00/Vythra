@@ -22,19 +22,7 @@ import { RemoteTaskSyncState, TaskSyncPhase } from './remoteTaskSyncState';
 
 const workerDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-import-worker-'));
 const workerPath = path.join(workerDirectory, 'worker.cjs');
-function removeDirectory(directory: string) {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    try {
-      fs.rmSync(directory, { recursive: true, force: true });
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (process.platform !== 'win32' || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(code ?? '')) throw error;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
-    }
-  }
-  fs.rmSync(directory, { recursive: true, force: true });
-}
+const removeDirectory = (directory: string) => fs.promises.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 beforeAll(async () => {
   const require = createRequire(import.meta.url);
   await build({ entryPoints: [path.join(__dirname, 'remoteImportSnapshotWorker.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: workerPath,
@@ -42,8 +30,11 @@ beforeAll(async () => {
 });
 afterAll(() => removeDirectory(workerDirectory));
 const owner = { userId: 'A', scopeKey: 'personal' }, environment = RemoteEnvironment.Test;
-const disposals: Array<() => void> = [];
-afterEach(() => { for (const dispose of disposals.splice(0).reverse()) dispose(); vi.restoreAllMocks(); });
+const disposals: Array<() => void | Promise<void>> = [];
+afterEach(async () => {
+  for (const dispose of disposals.splice(0).reverse()) await dispose();
+  vi.restoreAllMocks();
+});
 function fixture(count = 10, size = 10) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-import-'));
   disposals.push(() => removeDirectory(directory));

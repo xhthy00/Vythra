@@ -284,7 +284,7 @@ describe('Computer Use MCP bridge (macOS behavior)', () => {
     await bridge.call('type_text', { window: NOTES_WINDOW, text: 'eggs' });
 
     expect(bridge.askRequests).toHaveLength(1);
-    expect(bridge.askRequests[0].questions?.[0].question).toBe('允许 LobsterAI 操作「Notes」吗？');
+    expect(bridge.askRequests[0].questions?.[0].question).toBe('允许 Vythra Desktop 操作「Notes」吗？');
     expect(bridge.askRequests[0].questions?.[0].options?.map(option => option.label)).toEqual(['允许', '拒绝']);
     const click = bridge.clientCalls().find(call => call.method === 'click');
     expect(click?.params.window).toEqual({ app: 'Notes', id: 11, title: 'Groceries' });
@@ -297,7 +297,7 @@ describe('Computer Use MCP bridge (macOS behavior)', () => {
 
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('did not allow Computer Use to operate "Notes"');
-    expect(bridge.askRequests[0].questions?.[0].question).toBe('Allow LobsterAI to use "Notes"?');
+    expect(bridge.askRequests[0].questions?.[0].question).toBe('Allow Vythra Desktop to use "Notes"?');
     expect(bridge.clientCalls().some(call => call.method === 'click')).toBe(false);
   });
 
@@ -314,7 +314,7 @@ describe('Computer Use MCP bridge (macOS behavior)', () => {
     expect(textOf(terminal)).toContain('blocked for safety');
     expect(launchTerminal.isError).toBe(true);
     expect(self.isError).toBe(true);
-    expect(textOf(self)).toContain('cannot operate LobsterAI itself');
+    expect(textOf(self)).toContain('cannot operate Vythra Desktop itself');
     expect(bridge.askRequests).toHaveLength(0);
     expect(bridge.clientCalls().some(call => call.method === 'launch_app')).toBe(false);
     // The process id behind the "Electron" match came from one authenticated bridge lookup.
@@ -330,7 +330,7 @@ describe('Computer Use MCP bridge (macOS behavior)', () => {
     expect(bridge.hostInfoSecrets).toHaveLength(1);
     expect(listed.map(window => window.id)).toEqual([11, 13]);
     expect(self.isError).toBe(true);
-    expect(textOf(self)).toContain('cannot operate LobsterAI itself');
+    expect(textOf(self)).toContain('cannot operate Vythra Desktop itself');
   });
 
   test('resolves launch targets before asking, and unknown apps fail without a prompt', async () => {
@@ -344,7 +344,7 @@ describe('Computer Use MCP bridge (macOS behavior)', () => {
     expect(textOf(missing)).toContain('No installed app matches');
     expect(launched.isError).toBeFalsy();
     expect(bridge.askRequests).toHaveLength(1);
-    expect(bridge.askRequests[0].questions?.[0].question).toBe('允许 LobsterAI 操作「备忘录」吗？');
+    expect(bridge.askRequests[0].questions?.[0].question).toBe('允许 Vythra Desktop 操作「备忘录」吗？');
   });
 
   test('reports a physical Escape stop once, then starts a fresh turn', async () => {

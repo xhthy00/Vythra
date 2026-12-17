@@ -7,6 +7,7 @@ import { getLibraryArtifactTypeForExtension, LibraryOrigin, LibraryRelationKind 
 import type { LibraryArtifactCandidate } from '../../shared/library/types';
 import type { RemoteOwner } from '../../shared/remote/constants';
 import { negotiatedArtifactRule, previewRequiresUtf8, type RemoteFilePolicy, RemoteFileReason, remoteFileRule } from '../../shared/remote/files';
+import { hasSymlinkComponentSync } from '../filesystemSafety';
 import type { LibraryIndexedFile } from '../library/libraryLocalStore';
 import { sameOwner } from './canonical';
 import { captureDeliveryBaseline, changedDeliveredFile, deliveredFileDeclarations, type DeliveryBaseline, newWebsiteDirectory, RemoteFileDeliveryKind } from './remoteDeliveredFiles';
@@ -316,7 +317,7 @@ export class RemoteDeliveredFileSync {
               if (!rootStat.isDirectory() || rootStat.isSymbolicLink() || `${rootStat.dev}:${rootStat.ino}` !== directory.identity)
                 throw new Error(RemoteFileReason.Source);
             }
-            if (!stat.isFile() || stat.isSymbolicLink() || fs.realpathSync(filePath) !== filePath
+            if (!stat.isFile() || stat.isSymbolicLink() || hasSymlinkComponentSync(filePath)
               || `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}` !== receipt.identity
               || file.filePath !== filePath || file.fileIdentity !== `${stat.dev}:${stat.ino}:${Math.trunc(stat.birthtimeMs)}`
               || file.sizeBytes !== stat.size || file.fileMtimeMs !== Math.trunc(stat.mtimeMs)) throw new Error(RemoteFileReason.Source);

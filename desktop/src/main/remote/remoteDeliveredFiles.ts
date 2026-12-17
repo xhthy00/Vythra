@@ -6,6 +6,7 @@ import { performance } from 'perf_hooks';
 import { fileURLToPath } from 'url';
 
 import { isRemotePreviewCandidate, REMOTE_ARTIFACT_MAX_BYTES } from '../../shared/remote/files';
+import { hasSymlinkComponent } from '../filesystemSafety';
 import { type DeliveryRejectionDiagnostic, reportDeliveryRejection } from './remoteFileDiagnostics';
 
 const MAX_DIRECTORY_ENTRIES = 256;
@@ -18,7 +19,6 @@ const directoryIdentity = (stat: fs.Stats): string => `${stat.dev}:${stat.ino}`;
 const permitted = (current: () => boolean): boolean => {
   try { return current(); } catch { return false; }
 };
-
 interface DeliveryDirectory {
   path: string;
   identity: string;
@@ -52,7 +52,7 @@ export async function captureDeliveryBaseline(roots: string[], current: () => bo
       if (!active() || !before.isDirectory() || before.isSymbolicLink() || !predatesDispatch(before)) {
         reportDeliveryRejection(diagnostic, !active() ? 'BASELINE_BUDGET_OR_CONTEXT_EXPIRED' : !predatesDispatch(before) ? 'ROOT_CHANGED_AFTER_DISPATCH' : 'ROOT_NOT_PLAIN_DIRECTORY'); return;
       }
-      if (await fs.promises.realpath(root) !== root || !active()) { reportDeliveryRejection(diagnostic, 'ROOT_NOT_CANONICAL_OR_CONTEXT_EXPIRED'); return; }
+      if (await hasSymlinkComponent(root) || !active()) { reportDeliveryRejection(diagnostic, 'ROOT_NOT_CANONICAL_OR_CONTEXT_EXPIRED'); return; }
       const files: Record<string, string | null> = Object.create(null);
       const directory = await fs.promises.opendir(root, { bufferSize: 32 });
       const existingNames = new Set<string>();
@@ -84,7 +84,7 @@ export async function captureDeliveryBaseline(roots: string[], current: () => bo
       if (!complete || (batch.length > 0 && !await readBatch()) || !active()) return;
       const after = await fs.promises.lstat(root);
       if (!active() || !after.isDirectory() || after.isSymbolicLink() || !predatesDispatch(after)
-        || fileIdentity(before) !== fileIdentity(after) || await fs.promises.realpath(root) !== root || !active()) {
+        || fileIdentity(before) !== fileIdentity(after) || await hasSymlinkComponent(root) || !active()) {
         reportDeliveryRejection(diagnostic, 'BASELINE_ROOT_CHANGED_OR_CONTEXT_EXPIRED'); return;
       }
       directories[index] = { path: root, identity: directoryIdentity(after), scannedAt, existingNames, files };
@@ -137,7 +137,7 @@ export async function changedDeliveredFile(baseline: DeliveryBaseline, filePath:
       const stat = await fs.promises.lstat(parent);
       if (!active() || !stat.isDirectory() || stat.isSymbolicLink()
         || index === 0 && directoryIdentity(stat) !== directory.identity
-        || await fs.promises.realpath(parent) !== parent || !active()) return reportDeliveryRejection(diagnostic, 'ANCESTOR_CHANGED_OR_CONTEXT_EXPIRED');
+        || await hasSymlinkComponent(parent) || !active()) return reportDeliveryRejection(diagnostic, 'ANCESTOR_CHANGED_OR_CONTEXT_EXPIRED');
       directories.push({ path: parent, identity: directoryIdentity(stat) });
     }
     const stat = await fs.promises.lstat(resolved);
@@ -162,7 +162,7 @@ export async function changedDeliveredFile(baseline: DeliveryBaseline, filePath:
       if (!active() || !after.isDirectory() || after.isSymbolicLink() || directoryIdentity(after) !== parent.identity)
         return reportDeliveryRejection(diagnostic, 'ANCESTOR_RECHECK_FAILED');
     }
-    if (await fs.promises.realpath(resolved) !== resolved || !active()
+    if (await hasSymlinkComponent(resolved) || !active()
       || fileIdentity(await fs.promises.lstat(resolved)) !== identity || !active()) return reportDeliveryRejection(diagnostic, 'FILE_RECHECK_FAILED');
     return { filePath: resolved, identity, sizeBytes: String(stat.size), directories };
   } catch { return reportDeliveryRejection(diagnostic, 'RECEIPT_IO_FAILED'); }

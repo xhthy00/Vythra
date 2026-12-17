@@ -121,7 +121,7 @@ test('real Git environment snapshots preserve renamed, untracked, binary and mod
   const renamed = process.platform === 'win32' ? '目录/新 name.txt' : '目录/新 "name"\t.txt';
   renameSync(path.join(cwd, 'old name.txt'), path.join(cwd, renamed)); git('add', '--', 'old name.txt', renamed);
   write('changed.txt', 'new\nextra\n'); unlinkSync(path.join(cwd, 'deleted.txt')); chmodSync(path.join(cwd, 'mode.sh'), 0o755); write('binary.bin', Buffer.from([0, 2]));
-  write('草稿 a b\t.md', 'first\nsecond'); write('empty.txt', '');
+  write(process.platform === 'win32' ? '草稿 a b.md' : '草稿 a b\t.md', 'first\nsecond'); write('empty.txt', '');
   const indexBefore = git('ls-files', '--stage');
   const snapshot = await readEnvironmentSnapshot(cwd);
   const parsed = parseWorkspaceDiff(snapshot.diff);

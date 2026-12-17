@@ -17,6 +17,7 @@ const identity = (file: string): string => {
   const stat = fs.statSync(file);
   return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
 };
+const expectedPath = (filePath: string): string => path.resolve(filePath);
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -151,10 +152,9 @@ describe('remote delivered file evidence', () => {
     let release!: (value: fs.Stats) => void;
     const delayed = new Promise<fs.Stats>(resolve => { release = resolve; });
     vi.spyOn(fs.promises, 'lstat').mockImplementationOnce(() => delayed);
-    const realpath = vi.spyOn(fs.promises, 'realpath');
+    const rootStats = vi.spyOn(fs.promises, 'lstat');
     const pending = captureDeliveryBaseline([first, second], current);
-    // The second realpath check is the last I/O in a successful root scan.
-    await vi.waitFor(() => expect(realpath.mock.calls.filter(([target]) => target === second)).toHaveLength(2));
+    await vi.waitFor(() => expect(rootStats.mock.calls.filter(([target]) => target === second).length).toBeGreaterThanOrEqual(4));
     release(await lstat(first));
     expect((await pending).directories.map(item => item.path)).toEqual([first, second]);
   });
@@ -165,7 +165,7 @@ describe('remote delivered file evidence', () => {
     vi.spyOn(fs.promises, 'lstat').mockImplementation(async target => {
       if (String(target) === cwd && failure === 'io-error') throw new Error('EIO');
       const stat = await lstat(target);
-      if (String(target) === cwd && ++cwdReads === 2) stat.mtimeMs += 1;
+      if (String(target) === cwd && ++cwdReads === 3) stat.mtimeMs += 1;
       return stat;
     });
     const baseline = await captureDeliveryBaseline([cwd, desktop], current);
@@ -179,12 +179,12 @@ describe('remote delivered file evidence', () => {
     let allowed = true, release!: (value: fs.Stats) => void;
     const delayed = new Promise<fs.Stats>(resolve => { release = resolve; });
     vi.spyOn(fs.promises, 'lstat').mockImplementationOnce(() => delayed);
-    const realpath = vi.spyOn(fs.promises, 'realpath');
+    const rootStats = vi.spyOn(fs.promises, 'lstat');
     const pending = captureDeliveryBaseline([cwd, desktop], () => {
       if (!allowed && throws) throw new Error('revoked');
       return allowed;
     });
-    await vi.waitFor(() => expect(realpath.mock.calls.filter(([target]) => target === desktop)).toHaveLength(2));
+    await vi.waitFor(() => expect(rootStats.mock.calls.filter(([target]) => target === desktop).length).toBeGreaterThanOrEqual(4));
     allowed = false; release(fs.statSync(cwd));
     expect((await pending).directories).toEqual([]);
   });
@@ -254,10 +254,11 @@ describe('explicit delivered file links', () => {
     expect(deliveredFileLinks(`[local](file://localhost${file})`)).toEqual([file]);
   });
   it('accepts unescaped spaces in local file URL Markdown links without admitting remote hosts or malformed titles', () => {
-    const deck = '/Users/demo/Obsidian Vault/iPhone 18 系列解析.pptx';
-    const quoted = '/Users/demo/Alice\'s Vault/Q4 Deck.pptx';
-    expect(deliveredFileLinks(`[slides](file://${deck})`)).toEqual([deck]);
-    expect(deliveredFileLinks(`[slides](file://${deck} "Deck Title") and [second](file://${quoted})`)).toEqual([deck, quoted]);
+    const deckInput = '/Users/demo/Obsidian Vault/iPhone 18 系列解析.pptx';
+    const quotedInput = '/Users/demo/Alice\'s Vault/Q4 Deck.pptx';
+    const deck = expectedPath(deckInput), quoted = expectedPath(quotedInput);
+    expect(deliveredFileLinks(`[slides](file://${deckInput})`)).toEqual([deck]);
+    expect(deliveredFileLinks(`[slides](file://${deckInput} "Deck Title") and [second](file://${quotedInput})`)).toEqual([deck, quoted]);
     expect(deliveredFileLinks('[remote](file://example.com/Obsidian Vault/deck.pptx) [junk](file:///tmp/a.pptx "title" extra) '
       + '[slash](file:///tmp/Obsidian Vault/a%2fb.pptx) [null](file:///tmp/Obsidian Vault/a%00.pptx)')).toEqual([]);
   });
@@ -280,30 +281,30 @@ describe('explicit delivered file links', () => {
       '    [indented](/tmp/indented.md)',
       '[last](/tmp/last.md)',
     ].join('\n');
-    expect(deliveredFileLinks(content)).toEqual(['/tmp/real.md', '/tmp/image.png', '/tmp/last.md']);
+    expect(deliveredFileLinks(content)).toEqual([expectedPath('/tmp/real.md'), expectedPath('/tmp/image.png'), expectedPath('/tmp/last.md')]);
   });
   it('fails closed for unclosed fences and code spans', () => {
-    expect(deliveredFileLinks('[real](/tmp/real.md)\n```md\n[fake](/tmp/fake.md)')).toEqual(['/tmp/real.md']);
-    expect(deliveredFileLinks('[real](/tmp/real.md) `[fake](/tmp/fake.md)')).toEqual(['/tmp/real.md']);
+    expect(deliveredFileLinks('[real](/tmp/real.md)\n```md\n[fake](/tmp/fake.md)')).toEqual([expectedPath('/tmp/real.md')]);
+    expect(deliveredFileLinks('[real](/tmp/real.md) `[fake](/tmp/fake.md)')).toEqual([expectedPath('/tmp/real.md')]);
   });
   it('keeps masking until a valid matching fence closes', () => {
     const content = ['````md', '[a](/tmp/a.md)', '```', '[b](/tmp/b.md)',
       '    ````', '[c](/tmp/c.md)', '~~~~', '[d](/tmp/d.md)', '````', '[real](/tmp/real.md)'].join('\n');
-    expect(deliveredFileLinks(content)).toEqual(['/tmp/real.md']);
-    expect(deliveredFileLinks('> ```\n> [fake](/tmp/fake.md)\n> ```\n[real](/tmp/real.md)')).toEqual(['/tmp/real.md']);
-    expect(deliveredFileLinks('- ```\n  [fake](/tmp/fake.md)\n  ```\n[real](/tmp/real.md)')).toEqual(['/tmp/real.md']);
+    expect(deliveredFileLinks(content)).toEqual([expectedPath('/tmp/real.md')]);
+    expect(deliveredFileLinks('> ```\n> [fake](/tmp/fake.md)\n> ```\n[real](/tmp/real.md)')).toEqual([expectedPath('/tmp/real.md')]);
+    expect(deliveredFileLinks('- ```\n  [fake](/tmp/fake.md)\n  ```\n[real](/tmp/real.md)')).toEqual([expectedPath('/tmp/real.md')]);
   });
   it('recognizes allowed local image deliveries and deduplicates their download links', () => {
     const root = directory(), file = path.join(root, '生成的图片.PNG');
     expect(deliveredFileLinks(`![image](${pathToFileURL(file)}) [download](${file})`)).toEqual([file]);
     for (const extension of ['png', 'jpg', 'jpeg', 'webp', 'gif']) {
-      expect(deliveredFileLinks(`![result](</tmp/image with spaces.${extension}>)`)).toEqual([`/tmp/image with spaces.${extension}`]);
+      expect(deliveredFileLinks(`![result](</tmp/image with spaces.${extension}>)`)).toEqual([expectedPath(`/tmp/image with spaces.${extension}`)]);
     }
   });
   it('does not treat remote images, non-image targets, or image examples as local deliveries', () => {
     expect(deliveredFileLinks('![web](https://example.com/image.png) ![data](data:image/png;base64,AAAA) '
       + '![server](file://example.com/image.png) ![svg](/tmp/image.svg) ![active](/tmp/index.html) '
-      + '![not-an-image](/tmp/private.md) ![avif](/tmp/image.avif) ![video](/tmp/movie.mp4)')).toEqual(['/tmp/image.svg', '/tmp/image.avif']);
+      + '![not-an-image](/tmp/private.md) ![avif](/tmp/image.avif) ![video](/tmp/movie.mp4)')).toEqual([expectedPath('/tmp/image.svg'), expectedPath('/tmp/image.avif')]);
     expect(deliveredFileLinks('`![example](/tmp/image.png)`\n```markdown\n![example](/tmp/fenced.jpg)\n```\n'
       + '\\![escaped](/tmp/escaped.png)')).toEqual([]);
   });
@@ -351,26 +352,26 @@ describe('explicit MEDIA declarations', () => {
 
   it('resumes inline delivery after a quoted paragraph or HTML blockquote ends', () => {
     expect(deliveredFileLinks('> Quoted delivery\n已发送。 MEDIA: /tmp/hidden.pdf\n\n已发送。 MEDIA: /tmp/real.pdf'))
-      .toEqual(['/tmp/real.pdf']);
+      .toEqual([expectedPath('/tmp/real.pdf')]);
     expect(deliveredFileLinks('<blockquote>\n已发送。 MEDIA: /tmp/hidden.pdf\n</blockquote>\n已发送。 MEDIA: /tmp/real.pdf'))
-      .toEqual(['/tmp/real.pdf']);
+      .toEqual([expectedPath('/tmp/real.pdf')]);
   });
 
   it('accepts standalone Chinese, space-containing, quoted and local file URL declarations', () => {
-    const first = '/tmp/桌面题目 一.pdf', second = '/tmp/答案 二.pdf';
+    const first = expectedPath('/tmp/桌面题目 一.pdf'), second = expectedPath('/tmp/答案 二.pdf');
     expect(deliveredFileDeclarations(`已经发送。\nMEDIA: ${first}\nMEDIA: \`${second}\`\nMEDIA: ${pathToFileURL(first)}\n后续正文。`)).toEqual([
       { filePath: first, kind: RemoteFileDeliveryKind.Media }, { filePath: second, kind: RemoteFileDeliveryKind.Media },
     ]);
     expect(deliveredFileLinks('MEDIA: "/tmp/quoted.pdf"\nMEDIA: </tmp/angle.pdf>\nMEDIA: file://localhost/tmp/local.pdf'))
-      .toEqual(['/tmp/quoted.pdf', '/tmp/angle.pdf', '/tmp/local.pdf']);
+      .toEqual([expectedPath('/tmp/quoted.pdf'), expectedPath('/tmp/angle.pdf'), expectedPath('/tmp/local.pdf')]);
   });
 
   it('keeps literal percent sequences in paths and prioritizes MEDIA over a duplicate Markdown reference', () => {
     expect(deliveredFileDeclarations('[ref](/tmp/a%20b.pdf)\nMEDIA: /tmp/a b.pdf\nMEDIA: /tmp/a%20b.pdf')).toEqual([
-      { filePath: '/tmp/a b.pdf', kind: RemoteFileDeliveryKind.Media },
-      { filePath: '/tmp/a%20b.pdf', kind: RemoteFileDeliveryKind.Media },
+      { filePath: expectedPath('/tmp/a b.pdf'), kind: RemoteFileDeliveryKind.Media },
+      { filePath: expectedPath('/tmp/a%20b.pdf'), kind: RemoteFileDeliveryKind.Media },
     ]);
-    expect(deliveredFileLinks('MEDIA: file:///tmp/a%20b.pdf\nMEDIA: /tmp/a%GG.pdf')).toEqual(['/tmp/a b.pdf', '/tmp/a%GG.pdf']);
+    expect(deliveredFileLinks('MEDIA: file:///tmp/a%20b.pdf\nMEDIA: /tmp/a%GG.pdf')).toEqual([expectedPath('/tmp/a b.pdf'), expectedPath('/tmp/a%GG.pdf')]);
   });
 
   it.each([
@@ -390,7 +391,7 @@ describe('explicit MEDIA declarations', () => {
 
   it('resumes only after the hidden region has ended and bounds unique MEDIA declarations', () => {
     expect(deliveredFileLinks('<think>\nMEDIA: /tmp/hidden.pdf\n</think>\nMEDIA: /tmp/real.pdf\n'
-      + '<!--\nMEDIA: /tmp/comment.pdf\n-->\nMEDIA: /tmp/last.pdf')).toEqual(['/tmp/real.pdf', '/tmp/last.pdf']);
+      + '<!--\nMEDIA: /tmp/comment.pdf\n-->\nMEDIA: /tmp/last.pdf')).toEqual([expectedPath('/tmp/real.pdf'), expectedPath('/tmp/last.pdf')]);
     expect(deliveredFileLinks(Array.from({ length: 30 }, (_, index) => `MEDIA: /tmp/${index}.pdf`).join('\n'))).toHaveLength(20);
   });
 

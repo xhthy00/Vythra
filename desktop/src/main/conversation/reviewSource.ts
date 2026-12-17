@@ -26,11 +26,14 @@ const decode = (bytes: Buffer): string => {
 export async function readWorktreeFile(root: string, name: string): Promise<string> {
   root = path.resolve(root);
   const absolute = path.resolve(root, name);
-  if (!absolute.startsWith(root + path.sep)) throw new SourceUnavailable(ReviewSourceReason.Unsupported);
   // Validate parent components as well as O_NOFOLLOW on the final component.
   // A replaced directory symlink must not turn a repo-relative lookup into an arbitrary read.
+  const relative = path.relative(root, absolute);
   const parent = await realpath(path.dirname(absolute));
-  if (parent !== root && !parent.startsWith(root + path.sep)) throw new SourceUnavailable(ReviewSourceReason.Unsupported);
+  const parentRelative = path.relative(root, parent);
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+    || parentRelative === '..' || parentRelative.startsWith(`..${path.sep}`) || path.isAbsolute(parentRelative))
+    throw new SourceUnavailable(ReviewSourceReason.Unsupported);
   const info = await lstat(absolute);
   if (info.isSymbolicLink()) return decode(await readlink(absolute, { encoding: 'buffer' }));
   if (!info.isFile()) throw new SourceUnavailable(ReviewSourceReason.Unsupported);

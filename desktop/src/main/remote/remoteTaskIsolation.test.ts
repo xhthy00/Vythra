@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,25 +16,16 @@ import { RemoteNetworkFailure } from './remoteNetworkProtocol';
 import { RemoteStore, type SyncRow } from './remoteStore';
 
 const owner = { userId: 'isolation-owner', scopeKey: 'personal' };
-const dispose: Array<() => void> = [];
-function removeDirectory(directory: string) {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    try {
-      rmSync(directory, { recursive: true, force: true });
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (process.platform !== 'win32' || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(code ?? '')) throw error;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (attempt + 1));
-    }
-  }
-  rmSync(directory, { recursive: true, force: true });
-}
-afterEach(() => { dispose.splice(0).reverse().forEach(fn => fn()); vi.restoreAllMocks(); vi.useRealTimers(); });
+const dispose: Array<() => void | Promise<void>> = [];
+afterEach(async () => {
+  for (const cleanup of dispose.splice(0).reverse()) await cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 const ok = (data: unknown): Response => new Response(JSON.stringify({ code: 0, data }));
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'remote-task-isolation-'));
-  dispose.push(() => removeDirectory(directory));
+  dispose.push(() => fs.rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const db = new Database(join(directory, 'core.sqlite')); dispose.push(() => db.close());
   db.exec(`CREATE TABLE cowork_sessions(id TEXT PRIMARY KEY,title TEXT,created_at INTEGER,updated_at INTEGER,status TEXT);
     CREATE TABLE cowork_messages(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,content TEXT,metadata TEXT,created_at INTEGER,sequence INTEGER);`);

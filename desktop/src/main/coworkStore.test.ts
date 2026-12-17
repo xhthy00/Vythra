@@ -6,6 +6,9 @@
  *
  * Mocks the `electron` module so CoworkStore can be imported outside Electron.
  */
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 import { beforeEach, expect, test, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -1499,10 +1502,11 @@ test('message patches preserve model preset provenance alongside remote attribut
 test('media compaction preserves remote attribution and frozen model provenance when patching messages', () => {
   const sid = 'sess-media-remote';
   insertSession(sid);
+  const imagePath = path.resolve('/tmp/image.png');
   insertMessage('media-remote', sid, 'tool_result', 'partial', JSON.stringify({
     remoteRunId: 'run', remoteCommandId: 'command',
     modelPresetId: ModelPresetId.Balanced, resolvedModelId: 'original-model',
-    toolResultDetails: { mediaType: 'image', assets: [{ filePath: '/tmp/image.png', url: 'data:image/png;base64,AAAA' }] },
+    toolResultDetails: { mediaType: 'image', assets: [{ filePath: imagePath, url: 'data:image/png;base64,AAAA' }] },
   }), 1);
   store.updateMessage(sid, 'media-remote', { metadata: {
     remoteRunId: 'forged', remoteCommandId: 'forged', modelPresetId: ModelPresetId.Ultimate,
@@ -1512,7 +1516,7 @@ test('media compaction preserves remote attribution and frozen model provenance 
   expect(metadata).toMatchObject({
     remoteRunId: 'run', remoteCommandId: 'command',
     modelPresetId: ModelPresetId.Balanced, resolvedModelId: 'original-model',
-    toolResultDetails: { status: 'succeeded', assets: [{ filePath: '/tmp/image.png', url: 'file:///tmp/image.png' }] },
+    toolResultDetails: { status: 'succeeded', assets: [{ filePath: imagePath, url: pathToFileURL(imagePath).href }] },
   });
   expect(JSON.stringify(metadata)).not.toContain('data:image');
 });

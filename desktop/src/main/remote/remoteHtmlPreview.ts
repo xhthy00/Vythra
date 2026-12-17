@@ -5,6 +5,7 @@ import path from 'path';
 import { isWorkspaceEnvFileName } from '../../shared/artifactPreview/textFormats';
 import type { RemoteOwner } from '../../shared/remote/constants';
 import { REMOTE_ARTIFACT_MAX_BYTES, type RemoteFilePolicy, RemoteFileReason } from '../../shared/remote/files';
+import { hasSymlinkComponent } from '../filesystemSafety';
 import { isBlockedStaticPath } from '../libs/htmlShare/htmlSharePackager';
 import { captureRemoteFileSnapshot, type RemoteFileSnapshot, scanRemoteHtmlSnapshot, sealRemoteHtmlBundle } from './remoteFileSnapshots';
 
@@ -51,7 +52,7 @@ async function memberIdentity(root: string, name: string): Promise<string> {
   const file = path.join(root, name);
   try {
     // Reject symlink components, including when a previously absent member becomes available.
-    if (await fs.promises.realpath(file) !== file) return 'unavailable';
+    if (await hasSymlinkComponent(file)) return 'unavailable';
     const stat = await fs.promises.lstat(file);
     return stat.isFile() && stat.nlink === 1 ? [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(':') : 'unavailable';
   } catch (error) {

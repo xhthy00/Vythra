@@ -5,6 +5,7 @@ import path from 'path';
 
 import type { RemoteOwner } from '../../shared/remote/constants';
 import { type DeletionClaim, type DeletionCompletion, type DeletionReceipt, RemoteDeletion } from '../../shared/remote/deletions';
+import { hasSymlinkComponent } from '../filesystemSafety';
 import { payloadHash, sameOwner, stableJson } from './canonical';
 import { type AvailabilityDeletionAck, type AvailabilityDeletionBinding, validAvailabilityDeletionAck } from './remoteAvailabilityDeletion';
 import { hasRemoteDeletionAdoption, isRemoteDeletionSettled, recordRemoteDeletionSyncIntent, remoteDeletionTombstoneForBinding, writeRemoteDeletionTombstone } from './remoteDeletionSyncState';
@@ -434,7 +435,7 @@ export class RemoteLocalGc {
           // Never follow symlinks at any owned path component or remove a directory.
           for (const directory of directories) {
             const stat = await fs.lstat(directory);
-            if (!stat.isDirectory() || stat.isSymbolicLink() || await fs.realpath(directory) !== directory) throw new Error('Unsafe cache directory');
+            if (!stat.isDirectory() || stat.isSymbolicLink() || await hasSymlinkComponent(directory)) throw new Error('Unsafe cache directory');
           }
           const stat = await fs.lstat(value.filePath);
           if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Unsafe cache file');

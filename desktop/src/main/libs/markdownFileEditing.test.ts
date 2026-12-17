@@ -50,7 +50,7 @@ describe('Markdown file editing', () => {
     const request = { filePath, content: '# 新内容\n', expectedVersion: original.version };
     expect((await saveMarkdownFile(request)).success).toBe(true);
     expect(await fs.readFile(filePath, 'utf8')).toBe(request.content);
-    expect((await fs.stat(filePath)).mode & 0o777).toBe(0o640);
+    expect((await fs.stat(filePath)).mode & 0o777).toBe(process.platform === 'win32' ? 0o666 : 0o640);
     expect((await saveMarkdownFile(request)).success).toBe(true);
     const saved = await read(filePath);
     expect((await saveMarkdownFile({ filePath, content: '', expectedVersion: saved.version })).success).toBe(true);
