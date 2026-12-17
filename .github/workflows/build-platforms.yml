@@ -55,6 +55,8 @@ jobs:
     timeout-minutes: 90
     defaults:
       run:
+        # Keep npm's -- separator intact on Windows when forwarding script options.
+        shell: bash
         working-directory: desktop
     steps:
       - uses: actions/checkout@v6
@@ -66,7 +68,7 @@ jobs:
         run: npm run setup:mingit -- --required
       # The platform scripts prepare the matching DSH runtime.
       - name: Build installer
-        run: npm run ${{ matrix.script }} -- --publish never
+        run: npm run ${{ matrix.script }} -- --publish=never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v7
