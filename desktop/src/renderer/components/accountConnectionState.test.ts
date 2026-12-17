@@ -3,7 +3,7 @@ import { AuthSessionStatus } from '@shared/auth/constants';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { i18nService } from '../services/i18n';
 import { type RootState, store } from '../store';
@@ -11,6 +11,11 @@ import { ServerModelLoadStatus } from '../store/slices/modelSlice';
 import { AccountConnectionState, getModelConnectionState } from './accountConnectionState';
 import LoginButton from './LoginButton';
 import ModelSelector from './ModelSelector';
+
+vi.mock('../constants/app', async importOriginal => ({
+  ...await importOriginal<typeof import('../constants/app')>(),
+  ENABLE_PLAN_MODELS: true,
+}));
 
 afterEach(() => i18nService.setLanguage('zh', { persist: false }));
 

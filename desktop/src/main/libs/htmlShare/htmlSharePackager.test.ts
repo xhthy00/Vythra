@@ -104,6 +104,8 @@ describe('htmlSharePackager', () => {
 
   test('keeps missing-resource warnings when access checks are enabled', async () => {
     const root = await createTempRoot();
+    // An ancestor of the temp directory may itself be a project boundary.
+    await writeFile(path.join(root, 'package.json'), '{}');
     const entry = path.join(root, 'index.html');
     await writeFile(entry, '<img src="missing.png">');
     const packaged = await packageHtmlFile(entry, filePath => { fs.realpathSync(filePath); });

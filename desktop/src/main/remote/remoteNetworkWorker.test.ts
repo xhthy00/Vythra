@@ -128,7 +128,9 @@ function expectWorkerTiming(value: any): void {
   expect(Number.isFinite(value.transportMs)).toBe(true); expect(value.transportMs).toBeGreaterThanOrEqual(0);
   expect(value.transportMs).toBeLessThan(24 * 60 * 60 * 1000);
   expect(Number.isSafeInteger(value.sentAtEpochMs)).toBe(true); expect(value.sentAtEpochMs).toBeGreaterThan(0);
-  expect(value.sentAtEpochMs).toBeLessThanOrEqual(Date.now());
+  // The Windows child and parent clocks can differ slightly even on local IPC.
+  const clockSkewMs = process.platform === 'win32' ? 2 : 0;
+  expect(value.sentAtEpochMs).toBeLessThanOrEqual(Date.now() + clockSkewMs);
 }
 it('adds finite child timings to success and fetch errors without changing their response fields', async () => {
   const successful = await request(base + '/v1/capabilities'); expectWorkerTiming(successful.result);

@@ -688,7 +688,7 @@ describe('LobsterMemoryService projectKeys metadata and batch deletion', () => {
     expect(entries[2]).toMatchObject({
       text: 'Inherited project note',
       section: 'Repo Notes',
-      projectKeys: ['path:/Users/dev/demo'],
+      projectKeys: [process.platform === 'win32' ? 'path:/users/dev/demo' : 'path:/Users/dev/demo'],
     });
   });
 

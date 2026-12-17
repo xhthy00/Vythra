@@ -42,7 +42,7 @@ function fixture() {
     metadata: { name: 'Desktop', hostName: 'host', platform: 'macos', appVersion: '1', instanceLabel: 'default' },
     execute: vi.fn(), prepare: vi.fn(), onAccountChange: vi.fn(),
   });
-  dispose.push(() => bridge.stop());
+  dispose.push(() => bridge.dispose());
   vi.spyOn(bridge.displaySnapshot, 'read').mockReturnValue(null);
   bridge.owner = owner; bridge.registration = { deviceId: 'desktop', ...owner, metadataVersion: '1' };
   bridge.generation = '1'; bridge.sameAccountAccess = true;

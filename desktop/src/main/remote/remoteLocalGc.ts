@@ -399,8 +399,10 @@ export class RemoteLocalGc {
   private async referenced(filePath: string): Promise<boolean> {
     const version = this.databaseVersion();
     if (archivedRemoteSyncReferences(this.deps.store).paths.has(filePath)) return true;
+    // Match the serialized representation, including escaped Windows separators.
+    const encodedPath = JSON.stringify(filePath).slice(1, -1);
     for (const prefix of ['desktopAsset:', DESKTOP_INPUT_RUN_PREFIX, 'fileOutput:', 'inputPreparation:'])
-      if (await this.scanReferences(prefix, value => stableJson(value).includes(filePath))) return true;
+      if (await this.scanReferences(prefix, value => stableJson(value).includes(encodedPath))) return true;
     return version !== this.databaseVersion();
   }
   private fileDirectories(value: CacheFile): string[] | null {

@@ -132,12 +132,17 @@ export async function changedDeliveredFile(baseline: DeliveryBaseline, filePath:
       return reportDeliveryRejection(diagnostic, 'FILE_OUTSIDE_CAPTURED_BASELINE');
     const directories: Array<{ path: string; identity: string }> = [];
     let parent = directory.path;
+    // The loops below already lstat each entry from the captured root down.
+    // Walk the ancestors above it once per pass, not once per nested directory.
+    const ancestors = path.dirname(directory.path);
+    if (await hasSymlinkComponent(ancestors) || !active())
+      return reportDeliveryRejection(diagnostic, 'ANCESTOR_CHANGED_OR_CONTEXT_EXPIRED');
     for (let index = 0; index <= parts.length; index++) {
       if (index) parent = path.join(parent, parts[index - 1]);
       const stat = await fs.promises.lstat(parent);
       if (!active() || !stat.isDirectory() || stat.isSymbolicLink()
-        || index === 0 && directoryIdentity(stat) !== directory.identity
-        || await hasSymlinkComponent(parent) || !active()) return reportDeliveryRejection(diagnostic, 'ANCESTOR_CHANGED_OR_CONTEXT_EXPIRED');
+        || index === 0 && directoryIdentity(stat) !== directory.identity)
+        return reportDeliveryRejection(diagnostic, 'ANCESTOR_CHANGED_OR_CONTEXT_EXPIRED');
       directories.push({ path: parent, identity: directoryIdentity(stat) });
     }
     const stat = await fs.promises.lstat(resolved);
@@ -157,13 +162,16 @@ export async function changedDeliveredFile(baseline: DeliveryBaseline, filePath:
     if (directory.path === root && Object.prototype.hasOwnProperty.call(directory.files, name)
       && (directory.files[name] === null || !allowUnchanged && directory.files[name] === identity))
       return reportDeliveryRejection(diagnostic, directory.files[name] === null ? 'BASELINE_FILE_NOT_REGULAR' : 'LINK_FILE_UNCHANGED');
+    if (await hasSymlinkComponent(ancestors) || !active())
+      return reportDeliveryRejection(diagnostic, 'ANCESTOR_RECHECK_FAILED');
     for (const parent of directories) {
       const after = await fs.promises.lstat(parent.path);
       if (!active() || !after.isDirectory() || after.isSymbolicLink() || directoryIdentity(after) !== parent.identity)
         return reportDeliveryRejection(diagnostic, 'ANCESTOR_RECHECK_FAILED');
     }
-    if (await hasSymlinkComponent(resolved) || !active()
-      || fileIdentity(await fs.promises.lstat(resolved)) !== identity || !active()) return reportDeliveryRejection(diagnostic, 'FILE_RECHECK_FAILED');
+    const after = await fs.promises.lstat(resolved);
+    if (!active() || !after.isFile() || after.isSymbolicLink() || fileIdentity(after) !== identity)
+      return reportDeliveryRejection(diagnostic, 'FILE_RECHECK_FAILED');
     return { filePath: resolved, identity, sizeBytes: String(stat.size), directories };
   } catch { return reportDeliveryRejection(diagnostic, 'RECEIPT_IO_FAILED'); }
 }

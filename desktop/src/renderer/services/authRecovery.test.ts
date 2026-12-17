@@ -7,6 +7,11 @@ import { setLoggedOut } from '../store/slices/authSlice';
 import { clearServerModels } from '../store/slices/modelSlice';
 import { authService } from './auth';
 
+vi.mock('../constants/app', async importOriginal => ({
+  ...await importOriginal<typeof import('../constants/app')>(),
+  ENABLE_PLAN_MODELS: true,
+}));
+
 vi.mock('./logReporter', async importOriginal => ({
   ...await importOriginal<typeof import('./logReporter')>(),
   reportYdAnalyzer: vi.fn(),

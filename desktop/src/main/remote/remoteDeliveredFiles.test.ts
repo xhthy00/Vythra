@@ -18,6 +18,13 @@ const identity = (file: string): string => {
   return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
 };
 const expectedPath = (filePath: string): string => path.resolve(filePath);
+// Windows file timestamps can be a fraction of a tick ahead of Date.now().
+function deliveryTime(...paths: string[]): number {
+  return Math.ceil(Math.max(...paths.map(file => {
+    const { mtimeMs, ctimeMs } = fs.statSync(file);
+    return Math.max(mtimeMs, ctimeMs);
+  })));
+}
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -34,7 +41,7 @@ describe('remote delivered file evidence', () => {
     expect(valid.mock.calls.length).toBeLessThan(48);
     const output = path.join(root, 'instant.md');
     fs.writeFileSync(output, 'new');
-    expect(await changedDeliveredFile(baseline, output, Date.now() + 1, current)).toMatchObject({ filePath: output });
+    expect(await changedDeliveredFile(baseline, output, deliveryTime(output), current)).toMatchObject({ filePath: output });
   });
 
   it('a background scan cannot claim a directory or file changed after dispatch as its baseline', async () => {
@@ -52,7 +59,7 @@ describe('remote delivered file evidence', () => {
     expect(baseline.directories).toHaveLength(1);
     const created = path.join(root, '口算题100道.md');
     fs.writeFileSync(created, '100 problems'); fs.writeFileSync(changed, 'new output');
-    const finishedAt = Date.now() + 1;
+    const finishedAt = deliveryTime(old, created, changed);
     expect(await changedDeliveredFile(baseline, old, finishedAt, current)).toBeNull();
     expect(await changedDeliveredFile(baseline, created, finishedAt, current)).toEqual({
       filePath: created, identity: identity(created), sizeBytes: '12',
@@ -131,7 +138,7 @@ describe('remote delivered file evidence', () => {
     const baseline = await captureDeliveryBaseline([root], current);
     expect(baseline.directories.map(item => item.path)).toEqual([root]);
     const output = path.join(root, 'deck.pptx'); fs.writeFileSync(output, 'new output');
-    expect(await changedDeliveredFile(baseline, output, Date.now() + 1, current)).not.toBeNull();
+    expect(await changedDeliveredFile(baseline, output, deliveryTime(output), current)).not.toBeNull();
   });
 
   it('retains the healthy Desktop scan when cwd I/O hangs and ignores its late result', async () => {
@@ -144,7 +151,7 @@ describe('remote delivered file evidence', () => {
     release(fs.statSync(cwd)); await new Promise(resolve => setTimeout(resolve, 10));
     expect(baseline.directories.map(item => item.path)).toEqual([desktop]);
     const output = path.join(desktop, 'new.md'); fs.writeFileSync(output, 'output');
-    expect(await changedDeliveredFile(baseline, output, Date.now() + 1, current)).not.toBeNull();
+    expect(await changedDeliveredFile(baseline, output, deliveryTime(output), current)).not.toBeNull();
   });
 
   it('preserves root priority when the second directory completes first', async () => {
@@ -218,11 +225,12 @@ describe('remote delivered file evidence', () => {
     const root = directory(); let originalEpoch = true;
     const baseline = await captureDeliveryBaseline([root], () => originalEpoch);
     const output = path.join(root, 'out.md'); fs.writeFileSync(output, 'output');
-    const receipt = await changedDeliveredFile(baseline, output, Date.now() + 1, current);
+    const finishedAt = deliveryTime(output);
+    const receipt = await changedDeliveredFile(baseline, output, finishedAt, current);
     expect(receipt).not.toBeNull();
-    expect(await changedDeliveredFile(baseline, output, Date.now() + 1, () => false)).toBeNull();
+    expect(await changedDeliveredFile(baseline, output, finishedAt, () => false)).toBeNull();
     originalEpoch = false;
-    expect(await changedDeliveredFile(baseline, output, Date.now() + 1, current)).toBeNull();
+    expect(await changedDeliveredFile(baseline, output, finishedAt, current)).toBeNull();
     const boundary = Date.now() - 1000;
     const nextBaseline = await captureDeliveryBaseline([root], current);
     fs.writeFileSync(output, 'changed later'); fs.utimesSync(output, boundary / 1000 - 1, boundary / 1000 - 1);
@@ -251,12 +259,12 @@ describe('explicit delivered file links', () => {
   it('accepts and deduplicates decoded absolute Markdown and local file links', () => {
     const root = directory(), file = path.join(root, '口算题100道.md'), spaced = path.join(root, 'with spaces.md');
     expect(deliveredFileLinks(`[file](${pathToFileURL(file)})\n[again](${file})\n[spaces](<${spaced}>)`)).toEqual([file, spaced]);
-    expect(deliveredFileLinks(`[local](file://localhost${file})`)).toEqual([file]);
+    expect(deliveredFileLinks(`[local](file://localhost${pathToFileURL(file).pathname})`)).toEqual([file]);
   });
   it('accepts unescaped spaces in local file URL Markdown links without admitting remote hosts or malformed titles', () => {
-    const deckInput = '/Users/demo/Obsidian Vault/iPhone 18 系列解析.pptx';
-    const quotedInput = '/Users/demo/Alice\'s Vault/Q4 Deck.pptx';
-    const deck = expectedPath(deckInput), quoted = expectedPath(quotedInput);
+    const deck = expectedPath('/Users/demo/Obsidian Vault/iPhone 18 系列解析.pptx');
+    const quoted = expectedPath("/Users/demo/Alice's Vault/Q4 Deck.pptx");
+    const deckInput = decodeURI(pathToFileURL(deck).pathname), quotedInput = decodeURI(pathToFileURL(quoted).pathname);
     expect(deliveredFileLinks(`[slides](file://${deckInput})`)).toEqual([deck]);
     expect(deliveredFileLinks(`[slides](file://${deckInput} "Deck Title") and [second](file://${quotedInput})`)).toEqual([deck, quoted]);
     expect(deliveredFileLinks('[remote](file://example.com/Obsidian Vault/deck.pptx) [junk](file:///tmp/a.pptx "title" extra) '
@@ -326,9 +334,11 @@ describe('explicit MEDIA declarations', () => {
 
   it('recognizes a trailing Windows MEDIA path without treating backslashes or Chinese text as escapes', () => {
     const file = String.raw`D:\agent\主\工作简报.docx`;
-    const isAbsolute = path.isAbsolute, resolve = path.resolve;
-    vi.spyOn(path, 'isAbsolute').mockImplementation(value => /^[A-Za-z]:\\/u.test(value) ? path.win32.isAbsolute(value) : isAbsolute(value));
-    vi.spyOn(path, 'resolve').mockImplementation((...parts) => /^[A-Za-z]:\\/u.test(parts[0] || '') ? path.win32.resolve(...parts) : resolve(...parts));
+    if (process.platform !== 'win32') {
+      const isAbsolute = path.isAbsolute, resolve = path.resolve;
+      vi.spyOn(path, 'isAbsolute').mockImplementation(value => /^[A-Za-z]:\\/u.test(value) ? path.win32.isAbsolute(value) : isAbsolute(value));
+      vi.spyOn(path, 'resolve').mockImplementation((...parts) => /^[A-Za-z]:\\/u.test(parts[0] || '') ? path.win32.resolve(...parts) : resolve(...parts));
+    }
     expect(deliveredFileDeclarations(`文件在下面，点开就能下载。 MEDIA:${file}`)).toEqual([
       { filePath: file, kind: RemoteFileDeliveryKind.Media },
     ]);
@@ -362,7 +372,7 @@ describe('explicit MEDIA declarations', () => {
     expect(deliveredFileDeclarations(`已经发送。\nMEDIA: ${first}\nMEDIA: \`${second}\`\nMEDIA: ${pathToFileURL(first)}\n后续正文。`)).toEqual([
       { filePath: first, kind: RemoteFileDeliveryKind.Media }, { filePath: second, kind: RemoteFileDeliveryKind.Media },
     ]);
-    expect(deliveredFileLinks('MEDIA: "/tmp/quoted.pdf"\nMEDIA: </tmp/angle.pdf>\nMEDIA: file://localhost/tmp/local.pdf'))
+    expect(deliveredFileLinks(`MEDIA: "/tmp/quoted.pdf"\nMEDIA: </tmp/angle.pdf>\nMEDIA: file://localhost${pathToFileURL('/tmp/local.pdf').pathname}`))
       .toEqual([expectedPath('/tmp/quoted.pdf'), expectedPath('/tmp/angle.pdf'), expectedPath('/tmp/local.pdf')]);
   });
 
@@ -371,7 +381,7 @@ describe('explicit MEDIA declarations', () => {
       { filePath: expectedPath('/tmp/a b.pdf'), kind: RemoteFileDeliveryKind.Media },
       { filePath: expectedPath('/tmp/a%20b.pdf'), kind: RemoteFileDeliveryKind.Media },
     ]);
-    expect(deliveredFileLinks('MEDIA: file:///tmp/a%20b.pdf\nMEDIA: /tmp/a%GG.pdf')).toEqual([expectedPath('/tmp/a b.pdf'), expectedPath('/tmp/a%GG.pdf')]);
+    expect(deliveredFileLinks(`MEDIA: ${pathToFileURL('/tmp/a b.pdf')}\nMEDIA: /tmp/a%GG.pdf`)).toEqual([expectedPath('/tmp/a b.pdf'), expectedPath('/tmp/a%GG.pdf')]);
   });
 
   it.each([

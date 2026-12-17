@@ -32,7 +32,7 @@ test('reports staged and unstaged worktree content and includes an applicable un
 
 test('emits a valid new-file patch for unusual names, empty files and missing final newlines', async () => {
   const { cwd, write } = repository();
-  write('a\tb\nquote".txt', 'one\ntwo'); write('empty.txt', '');
+  write(process.platform === 'win32' ? 'a b 中文.txt' : 'a\tb\nquote".txt', 'one\ntwo'); write('empty.txt', '');
   const snapshot = await readEnvironmentSnapshot(cwd);
   expect(snapshot.added).toBe(2); expect(snapshot.removed).toBe(0);
   expect(snapshot.diff).toContain('\\ No newline at end of file\n'); expect(snapshot.diff).toContain('new file mode 100644');
@@ -42,10 +42,11 @@ test('emits a valid new-file patch for unusual names, empty files and missing fi
 
 test('counts a pure rename once with zero changed lines, including paths requiring -z parsing', async () => {
   const { cwd, git } = repository();
-  git('mv', 'file.txt', 'renamed\tnew\nname.txt');
+  const renamed = process.platform === 'win32' ? 'renamed 新 name.txt' : 'renamed\tnew\nname.txt';
+  git('mv', 'file.txt', renamed);
   const snapshot = await readEnvironmentSnapshot(cwd);
   expect(snapshot.totalChangedFiles).toBe(1); expect(snapshot.changedFiles).toHaveLength(1);
-  expect(snapshot.changedFiles[0]).toMatchObject({ path: 'renamed\tnew\nname.txt', added: 0, removed: 0 });
+  expect(snapshot.changedFiles[0]).toMatchObject({ path: renamed, added: 0, removed: 0 });
   expect(snapshot.added).toBe(0); expect(snapshot.removed).toBe(0);
   expect(snapshot.diff).toContain('similarity index 100%'); expect(snapshot.diff).toContain('rename from file.txt');
   expect(snapshot.truncated).toBe(false);

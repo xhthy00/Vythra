@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { ModelPresetId } from '../../shared/modelPresets/constants';
+import { ENABLE_PLAN_MODELS } from '../constants/app';
 import { getProviderIcon, ProviderIconId } from '../providers/uiRegistry';
 import { authService } from '../services/auth';
 import { dshHostService, mapDshPluginModelsToStoreModels } from '../services/dshHost';
@@ -643,11 +644,11 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   const accountConnectionState = getAccountConnectionState(auth);
   const serverModelLoadStatus = useSelector((state: RootState) => state.model.serverModelLoadStatus);
   const availableModels = useSelector((state: RootState) => state.model.availableModels);
-  const connectionState = !availableModels.some(model => model.isServerModel) ? null : getModelConnectionState(
-    auth,
-    serverModelLoadStatus,
-    availableModels.some(model => model.isServerModel),
-  );
+  const hasServerModels = availableModels.some(model => model.isServerModel);
+  // The first catalog request can be pending or fail before any models arrive.
+  const connectionState = ENABLE_PLAN_MODELS || hasServerModels
+    ? getModelConnectionState(auth, serverModelLoadStatus, hasServerModels)
+    : null;
   const selectedValue = controlled ? value ?? null : globalSelectedModel;
   const currentModelMetadata = selectedValue
     ? availableModels.find(model => isSameModelIdentity(model, selectedValue)) : undefined;

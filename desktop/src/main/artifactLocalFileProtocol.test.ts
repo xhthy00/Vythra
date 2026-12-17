@@ -102,7 +102,7 @@ describe('artifact local file protocol', () => {
     const url = `${toLocalFileUrl(filePath)}?access=${encodeURIComponent(JSON.stringify(access))}`;
     const assertAllowed = vi.fn();
     const captureAccess = vi.fn(() => ({ assertAllowed }));
-    expect(getLocalFileProtocolPath(url)).toBe(filePath);
+    expect(path.normalize(getLocalFileProtocolPath(url))).toBe(filePath);
     const response = await createLocalFileProtocolResponse(new Request(url, {
       headers: { Range: 'bytes=2-5' },
     }), { captureAccess });

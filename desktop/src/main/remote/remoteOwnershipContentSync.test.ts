@@ -225,7 +225,8 @@ describe('readonly ownership task content status', () => {
     const f = fixture(); f.activate(); const revision = f.message();
     recordAvailabilityObjectHealth(f.store, f.input.availabilityScope!, 'task-99', 'message:message', String(revision), 'desktop_only');
     const directory = path.dirname(f.input.database);
-    symlinkSync(path.join(process.cwd(), 'node_modules'), path.join(directory, 'node_modules'), 'dir');
+    symlinkSync(path.join(process.cwd(), 'node_modules'), path.join(directory, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir');
     await build({ entryPoints: [path.join(__dirname, 'remoteDisplayHealthWorker.ts')],
       outdir: directory, outExtension: { '.js': '.cjs' }, bundle: true, platform: 'node', format: 'cjs', external: ['better-sqlite3'], logLevel: 'silent' });
     const job = new RemoteHistoryJob(path.join(__dirname, 'remoteHistoryGuardWorker.cjs'));

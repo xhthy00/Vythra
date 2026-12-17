@@ -11,6 +11,11 @@ import type { Agent } from '../types/agent';
 import { agentService } from './agent';
 import { authService } from './auth';
 
+vi.mock('../constants/app', async importOriginal => ({
+  ...await importOriginal<typeof import('../constants/app')>(),
+  ENABLE_PLAN_MODELS: true,
+}));
+
 const custom: Model = { id: 'same-id', name: 'Custom', providerKey: ProviderName.DeepSeek };
 const plan: Model = { id: 'same-id', name: 'Plan', providerKey: ProviderName.LobsteraiServer, isServerModel: true };
 const expert: Agent = {

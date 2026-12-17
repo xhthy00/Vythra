@@ -63,7 +63,7 @@ function bridgeFixture(f = fixture()) {
   });
   bridge.importSnapshots = f.snapshots;
   bridge.owner = owner; bridge.registration = { deviceId: 'desktop', ...owner, metadataVersion: '1' }; bridge.generation = '1';
-  disposals.push(() => bridge.stop()); f.store.setWake(() => {});
+  disposals.push(() => bridge.dispose()); f.store.setWake(() => {});
   f.store.publicationOrigins.confirm(owner, 'https://example.com', null, `legacy:${payloadHash([owner.userId, owner.scopeKey, 'desktop'])}`);
   return { ...f, bridge, request };
 }

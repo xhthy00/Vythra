@@ -2533,7 +2533,7 @@ test('session visibility is applied before pagination, counts, search and recent
     db.prepare("UPDATE cowork_sessions SET cwd='/mine' WHERE id='mine'").run();
     db.prepare("UPDATE cowork_sessions SET cwd='/private' WHERE id='other'").run();
   });
-  expect(store.listRecentCwds(8, owner)).toEqual(['/mine', '/tmp']);
+  expect(store.listRecentCwds(8, owner)).toEqual([path.resolve('/mine'), path.resolve('/tmp')]);
   expect(store.canReadSession('quarantined', owner)).toBe(false);
 });
 

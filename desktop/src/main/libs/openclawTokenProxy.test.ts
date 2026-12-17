@@ -1175,7 +1175,7 @@ test('keeps the Chromium net error name when the upstream request fails before h
     new Error('net::ERR_HTTP2_PING_FAILED'),
   ))).toEqual({
     error: {
-      message: 'LobsterAI proxy upstream request failed: net::ERR_HTTP2_PING_FAILED',
+      message: 'Vythra Desktop proxy upstream request failed: net::ERR_HTTP2_PING_FAILED',
       type: 'upstream_network_error',
       code: 'ERR_HTTP2_PING_FAILED',
     },

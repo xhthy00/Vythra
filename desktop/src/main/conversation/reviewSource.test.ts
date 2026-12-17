@@ -25,6 +25,7 @@ function repo() {
   const git = (...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: 'pipe' });
   const write = (name: string, content: string | Buffer) => writeFileSync(path.join(cwd, name), content);
   git('init', '-b', 'main'); git('config', 'user.email', 'qa@example.invalid'); git('config', 'user.name', 'QA');
+  git('config', 'core.autocrlf', 'false');
   const commit = () => { git('add', '.'); git('commit', '-m', 'fixture'); };
   const request = async (name: string) => {
     const snapshot = await readEnvironmentSnapshot(cwd);
@@ -50,10 +51,11 @@ test('binds both rename extensions and preserves CRLF and BOM exactly', async ()
 });
 test('uses empty absent sides for new and deleted files and does not follow symlinks', async () => {
   const r = repo(); r.write('deleted.txt', 'old\n'); r.commit(); r.git('rm', 'deleted.txt'); r.write('new.html', '<script>window.PWNED=1</script>\n');
-  symlinkSync('/etc/hosts', path.join(r.cwd, 'link'));
+  const target = path.join(__dirname, 'reviewSource.test.ts');
+  symlinkSync(target, path.join(r.cwd, 'link'));
   expect(await r.store.read(await r.request('deleted.txt'))).toMatchObject({ status: ReviewSourceStatus.Ready, oldSource: 'old\n', newSource: '' });
   expect(await r.store.read(await r.request('new.html'))).toMatchObject({ status: ReviewSourceStatus.Ready, oldSource: '', newSource: '<script>window.PWNED=1</script>\n' });
-  expect(await r.store.read(await r.request('link'))).toMatchObject({ status: ReviewSourceStatus.Ready, newSource: '/etc/hosts' });
+  expect(await r.store.read(await r.request('link'))).toMatchObject({ status: ReviewSourceStatus.Ready, newSource: target });
 });
 test('rejects wrong sessions, file IDs and uncached stale revisions; cached data remains the exact old revision', async () => {
   const r = repo(); r.write('a.txt', 'old\n'); r.commit(); r.write('a.txt', 'one\n');
