@@ -28,11 +28,11 @@ const MyAgentSidebarHeader: React.FC<MyAgentSidebarHeaderProps> = ({
   onCreateAgent,
 }) => {
   return (
-    <div className="group sticky top-0 z-30 -mx-2.5 flex h-9 items-center justify-between bg-[var(--lobster-sidebar-bg)] px-2.5">
-      <h2 className="min-w-0 truncate pl-2.5 text-[length:var(--lobster-text-sidebarMeta)] font-medium tracking-[0.01em] text-secondary">
+    <div className="group sticky top-0 z-30 -mx-2 flex h-9 items-center justify-between bg-[var(--lobster-sidebar-bg)] px-2">
+      <h2 className="min-w-0 truncate pl-3 text-[length:var(--lobster-text-sidebarCompact)] font-normal leading-5 text-[color:var(--lobster-sidebar-label-tertiary)]">
         {i18nService.t('myAgents')}
       </h2>
-      <div className="mr-0.5 flex shrink-0 items-center gap-0.5">
+      <div className="mr-0.5 flex shrink-0 items-center gap-1">
         {SIDEBAR_TASK_FILTER_ENABLED && (
           <SidebarTaskFilterButton
             filter={taskFilter}
@@ -53,7 +53,7 @@ const MyAgentSidebarHeader: React.FC<MyAgentSidebarHeaderProps> = ({
           <button
             type="button"
             onClick={onCreateAgent}
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-md text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
             aria-label={i18nService.t('createNewAgent')}
           >
             <SidebarCreateAgentIcon className="h-4 w-4" />

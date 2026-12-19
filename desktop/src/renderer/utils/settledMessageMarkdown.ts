@@ -6,7 +6,6 @@ export interface SettledMarkdownBlock {
   content: string;
   referenceDefinitions: string;
   tree?: Root;
-  hasSpeech?: boolean;
 }
 
 function createDocument(content: string) {
@@ -47,13 +46,6 @@ export function getSettledMessageMarkdown(messageId: string, content: string) {
     totalChars -= oldest[1].content.length;
   }
   return document;
-}
-
-export function getCachedMessageSpeechAvailability(messageId: string, content: string): boolean | undefined {
-  const document = documents.get(messageId);
-  if (!document || document.content !== content) return undefined;
-  if (document.blocks.some(block => block.hasSpeech === true)) return true;
-  return document.blocks.every(block => block.hasSpeech === false) ? false : undefined;
 }
 
 export function clearSettledMessageMarkdown(): void {

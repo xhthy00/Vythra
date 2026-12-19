@@ -293,12 +293,12 @@ const ContextUsageIndicator: React.FC<ContextUsageIndicatorProps> = ({
         aria-haspopup={canOpenPopover ? 'dialog' : undefined}
         aria-expanded={canOpenPopover ? open : undefined}
         className={isInline
-          ? `relative inline-flex h-7 flex-shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] leading-4 whitespace-nowrap transition-colors ${
+          ? `relative inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2 py-px text-[length:var(--composer-meta-size,12px)] leading-[var(--composer-meta-leading,20px)] whitespace-nowrap transition-colors ${
               !canOpenPopover
                 ? 'cursor-default text-secondary/70'
                 : open
                   ? 'bg-surface-raised text-foreground'
-                  : 'text-secondary hover:bg-surface-raised hover:text-foreground'
+                  : 'text-[color:var(--composer-tertiary-ink,var(--lobster-text-secondary))] hover:bg-surface-raised hover:text-foreground'
             }`
           : `relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors ${
               !canOpenPopover

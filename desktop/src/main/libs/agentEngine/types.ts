@@ -70,6 +70,7 @@ export interface CoworkSessionIdleProof {
 }
 
 export interface CoworkRuntimeEvents {
+  sessionDirectory: (dshSessionId: string, cwd: string) => void;
   sessionTodos: (dshSessionId: string, todos: unknown) => void;
   [CoworkRuntimeLifecycleEvent.GatewayReady]: () => void;
   [CoworkRuntimeDiagnosticEvent.RunReconciliationRequired]: (sessionId: string, nativeRequestId: string) => void;

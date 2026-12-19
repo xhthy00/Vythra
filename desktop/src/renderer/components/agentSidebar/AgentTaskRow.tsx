@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { i18nService } from '../../services/i18n';
+import HoverMarqueeText, { useHoverMarquee } from '../common/HoverMarquee';
 import { isForkedSession, splitForkTitleSuffix } from '../cowork/forkDisplay';
 import {
   getIMSessionDisplayTitle,
@@ -122,6 +123,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(editableTitle);
   const rowRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const actionButtonRef = useRef<HTMLButtonElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -129,6 +131,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
   const isHoveringActionsRef = useRef(false);
   const hoverCardId = useId();
   const isMenuOpen = menuPosition !== null;
+  const marquee = useHoverMarquee(titleRef, { hold: isMenuOpen });
   const resolvedVariant: AgentTaskRowVariant = variant
     ?? (contextLabel ? AgentTaskRowVariant.Activity : AgentTaskRowVariant.Nested);
   const isActivityRow = resolvedVariant === AgentTaskRowVariant.Activity;
@@ -407,13 +410,13 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
   // Nested and pinned tasks keep full 14px legibility; hierarchy comes from indentation,
   // icon-less alignment on the agent text rail, and a slightly softer ink step.
   const textSizeClassName = isActivityRow
-    ? 'text-[length:var(--lobster-text-sidebarCompact)]'
-    : 'text-[length:var(--lobster-text-sidebarTask)]';
+    ? 'text-[length:var(--lobster-text-sidebarCompact)] leading-5'
+    : 'text-[length:var(--lobster-text-sidebarTask)] leading-5';
   const leftPaddingClassName = isBatchMode
     ? 'pl-2'
     : isActivityRow || isPinnedRow
-      ? 'pl-2.5'
-      : 'pl-[38px]';
+      ? 'pl-[9px]'
+      : 'pl-[31px]';
 
   const contextMenu = menuPosition ? (
     <div
@@ -497,16 +500,14 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
   return (
     <div
       ref={rowRef}
-      className={`group relative flex w-full items-center gap-2 rounded-[9px] ${
+      className={`group relative flex w-full items-center gap-3 rounded-xl border-x-[3px] border-transparent bg-clip-padding ${
         isActivityRow ? 'min-h-[48px] py-1.5' : 'min-h-[32px] py-1'
       } ${leftPaddingClassName} pr-2 ${textSizeClassName} transition-all duration-150 ${
         isSelectionDisabled
-          ? 'cursor-default font-normal text-foreground/30'
+            ? 'cursor-default font-normal text-foreground/30'
           : task.isSelected && !hasActiveSubagent
-            ? 'cursor-pointer sidebar-item-active bg-[var(--lobster-sidebar-item-hover)] font-medium text-foreground'
-            : `cursor-pointer font-normal hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${
-              isActivityRow ? 'text-foreground' : 'text-foreground/85'
-            }`
+            ? 'cursor-pointer sidebar-item-active bg-[var(--lobster-sidebar-item-hover)] font-normal text-foreground'
+            : 'cursor-pointer font-normal text-foreground hover:bg-[var(--lobster-sidebar-item-hover)]'
       }`}
       onClick={handleRowMouseClick}
       onKeyDown={handleRowKeyDown}
@@ -516,6 +517,8 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
         hideHoverCard();
       }}
       onPointerDown={hideHoverCard}
+      onPointerEnter={marquee.onPointerEnter}
+      onPointerLeave={marquee.onPointerLeave}
       role="treeitem"
       tabIndex={isSelectionDisabled ? -1 : 0}
       aria-level={isActivityRow || isPinnedRow ? 1 : 2}
@@ -556,7 +559,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
         <>
           {task.isScheduledTask && (
             <span
-              className={`inline-flex h-4 w-4 shrink-0 items-center justify-center ${
+              className={`-mr-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center ${
                 isSelectionDisabled ? 'text-foreground/30' : 'text-secondary'
               }`}
               role="img"
@@ -568,7 +571,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
           )}
           {imPlatformLogo && imPlatformLabel && (
             <span
-              className="inline-flex h-4 w-4 shrink-0 items-center justify-center"
+              className="-mr-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center"
               role="img"
               title={imPlatformLabel}
               aria-label={imPlatformLabel}
@@ -583,7 +586,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
           )}
           {showExternalDshIcon && externalDshTaskLabel && (
             <span
-              className={`inline-flex h-4 w-4 shrink-0 items-center justify-center ${
+              className={`-mr-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center ${
                 isSelectionDisabled ? 'text-foreground/30' : 'text-secondary'
               }`}
               role="img"
@@ -599,11 +602,13 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
           >
             {forkTitleParts.forkSuffix ? (
               <span className="flex min-w-0 items-baseline">
-                <span className="min-w-0 truncate">{forkTitleParts.baseTitle}</span>
+                <HoverMarqueeText ref={titleRef} className="min-w-0 truncate">
+                  {forkTitleParts.baseTitle}
+                </HoverMarqueeText>
                 <span className="shrink-0 whitespace-pre">{forkTitleParts.forkSuffix}</span>
               </span>
             ) : (
-              <span className="block truncate">{displayTitle}</span>
+              <HoverMarqueeText ref={titleRef}>{displayTitle}</HoverMarqueeText>
             )}
             {contextLabel && (
               <span className="flex min-w-0 items-center gap-1.5 text-[length:var(--lobster-text-sidebarMeta)] font-normal leading-4 text-secondary">
@@ -657,7 +662,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
                   )}
                   {showRelativeTime && (
                     <span
-                      className="shrink-0 whitespace-nowrap pr-0.5 text-[length:var(--lobster-text-sidebarMeta)] font-normal tabular-nums text-secondary/90"
+                      className="-mr-px shrink-0 whitespace-nowrap text-[10px] font-normal leading-4 tabular-nums text-[color:var(--lobster-sidebar-label-tertiary)]"
                       title={relativeTime.full}
                     >
                       {relativeTime.compact}
@@ -668,7 +673,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
 
               {showRowActions && (
                 <div
-                  className={`flex items-center gap-0.5 ${
+                  className={`flex items-center gap-1 ${
                     isMenuOpen
                       ? 'pointer-events-auto w-auto overflow-visible opacity-100'
                       : 'pointer-events-none w-0 overflow-hidden opacity-0 group-hover:pointer-events-auto group-hover:w-auto group-hover:overflow-visible group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:w-auto group-has-[:focus-visible]:overflow-visible group-has-[:focus-visible]:opacity-100'
@@ -741,6 +746,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
       {showConfirmDelete && (
         <AgentTaskDeleteDialog
           key={task.id}
+          taskTitle={displayTitle}
           onDelete={onDelete}
           onClose={() => setShowConfirmDelete(false)}
           onSubmit={() => onSidebarAction?.('task_delete_submit', analyticsParams)}

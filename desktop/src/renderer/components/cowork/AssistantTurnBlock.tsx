@@ -538,8 +538,7 @@ const AssistantTurnBlock: React.FC<{
   /** The session's start request is still in flight (optimistic temp session). */
   awaitingRunStart?: boolean;
   showCopyButtons?: boolean;
-  enableMessageSpeech?: boolean;
-  /** Keep the reply meta row minimal (copy + speech + overflow popover for time/model/credits). */
+  /** Keep the reply meta row minimal (copy + overflow popover for time/model/credits). */
   compactMeta?: boolean;
   completedGoal?: CoworkGoal | null;
   hiddenSystemMessageId?: string | null;
@@ -574,7 +573,6 @@ const AssistantTurnBlock: React.FC<{
   activityStatusOverride = null,
   awaitingRunStart = false,
   showCopyButtons = true,
-  enableMessageSpeech = false,
   compactMeta = false,
   completedGoal,
   hiddenSystemMessageId,
@@ -1000,7 +998,6 @@ const AssistantTurnBlock: React.FC<{
           resolveLocalFilePath={resolveLocalFilePath}
           mapDisplayText={mapDisplayText}
           showCopyButton={showInlineMeta}
-          enableMessageSpeech={enableMessageSpeech && showInlineMeta && planConfirmationMessageId !== item.message.id}
           compactMeta={compactMeta}
           onFork={showInlineMeta ? onForkMessage : undefined}
           turnMetadata={showInlineMeta
@@ -1181,6 +1178,7 @@ const AssistantTurnBlock: React.FC<{
                   label={processLabel}
                   isExpanded={isProcessExpanded}
                   onToggle={handleProcessToggle}
+                  className="cowork-activity-turn-process"
                   trailing={(
                     <ChevronRightIcon
                       className={`h-[0.9em] w-[0.9em] flex-shrink-0 transition-transform duration-200 ${
@@ -1310,7 +1308,6 @@ const AssistantTurnBlock: React.FC<{
                 )}
                 turnUsageSlot={deferredReplyMetaMessage.id === turnUsageReplyId ? turnUsageSlot : null}
                 onFork={onForkMessage}
-                enableMessageSpeech={enableMessageSpeech && planConfirmationMessageId !== deferredReplyMetaMessage.id}
                 compactMeta={compactMeta}
                 goalCompletionLabel={getGoalCompletionLabel(completedGoal)}
               />

@@ -111,7 +111,7 @@ const CatalogView: React.FC<{ catalog: Catalog; onClose: () => void }> = ({ cata
   </div>
 );
 
-const SnapshotView: React.FC<{ snapshot: Snapshot }> = ({ snapshot }) => (
+export const SnapshotView: React.FC<{ snapshot: Snapshot }> = ({ snapshot }) => (
   <div className="mt-2 space-y-2 px-2">
     <p className="break-all text-[11px] text-secondary">
       {snapshot.dataset} · {t('semanticDataVersion')} {snapshot.version.slice(0, 12)} ·{' '}
@@ -278,6 +278,9 @@ const SemanticDataControl: React.FC<SemanticDataControlProps & {
       // Every action answers with the workspace state; result-only replies must not drop it.
       if (next.datasets || request.action === 'list') {
         setRowName(next.datasets?.find(item => item.id === next.selected)?.name ?? '');
+      }
+      if (['select', 'forget', 'configure', 'task'].includes(request.action)) {
+        window.dispatchEvent(new Event('app:semanticSelectionChanged'));
       }
       setView(current => (next.datasets ? next : { ...current, ...next }));
       return next;

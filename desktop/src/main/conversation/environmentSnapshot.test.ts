@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { afterEach, expect, test } from 'vitest';
 
+import { inspectPanelGit } from '../ipcHandlers/dshHost/sessionEnvironment';
 import { readEnvironmentSnapshot } from './environmentSnapshot';
 
 const directories: string[] = [];
@@ -18,6 +19,22 @@ function repository(commit = true) {
   if (commit) { write('file.txt', 'old\n'); git('add', '.'); git('commit', '-m', 'test'); }
   return { cwd, git, write };
 }
+
+test.each([true, false])('panel matches review with nested new files and HEAD=%s', async committed => {
+  const { cwd, git, write } = repository(committed);
+  if (committed) git('mv', 'file.txt', 'renamed.txt');
+  mkdirSync(path.join(cwd, 'draft'));
+  write('draft/a.txt', 'one\ntwo');
+  write('draft/b.txt', 'three\n');
+  const review = await readEnvironmentSnapshot(cwd);
+  const panel = await inspectPanelGit(cwd, new AbortController().signal);
+  expect(panel).toMatchObject({
+    files: review.totalChangedFiles, additions: review.added, deletions: review.removed,
+    statsIncomplete: review.statsIncomplete,
+  });
+  expect(panel?.additions).toBe(3);
+  expect((await readEnvironmentSnapshot(cwd, { summaryOnly: true })).diff).toBe('');
+});
 
 test('reports staged and unstaged worktree content and includes an applicable untracked patch', async () => {
   const { cwd, git, write } = repository();

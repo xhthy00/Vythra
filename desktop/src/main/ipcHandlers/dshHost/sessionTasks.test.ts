@@ -18,14 +18,54 @@ function mount() {
     await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
   });
   const call = vi.fn(async () => ({ outcome: 'requested' }));
-  const getSessionProjections = vi.fn(async () => ({ values: { todos: [{ content: 'old', status: 'pending' }] } }));
+  const getSessionProjections = vi.fn(async (): Promise<Record<string, unknown> | null> => ({ values: { todos: [{ content: 'old', status: 'pending' }] } }));
   const updates: SessionTaskUpdate[] = [];
   const watch = watchTasks({
     events, nativeId: 'native', active: () => allowed,
     client: { openStream, call, getSessionProjections } as unknown as DshTypertClient,
   }, update => updates.push(update));
-  return { events, openStream, updates, call, watch, revoke: () => { allowed = false; } };
+  return { getSessionProjections, events, openStream, updates, call, watch, revoke: () => { allowed = false; } };
 }
+
+test('keeps the last valid environment across failed polls and pauses while hidden', async () => {
+  vi.useFakeTimers();
+  const { watch, getSessionProjections, updates, events } = mount();
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    getSessionProjections.mockResolvedValueOnce({ values: {
+      workingDirectory: '/current', workingDirectoryHost: { id: 'host' },
+      agentTeam: { enabled: true, tasks: [{ id: '1', subject: 'work', status: 'completed' }] },
+    } }).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(null);
+    await vi.advanceTimersByTimeAsync(15000);
+    const good = updates.at(-1);
+    expect(good).toMatchObject({ cwd: '/current', host: 'host', team: [{ id: '1' }] });
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(updates.at(-1)).toBe(good);
+    watch.setPanelVisible(false);
+    await vi.advanceTimersByTimeAsync(45000);
+    expect(getSessionProjections).toHaveBeenCalledTimes(4);
+    events.emit('sessionTodos', 'native', null);
+    expect(updates.at(-1)).toEqual({ type: 'todos', todos: [] });
+    getSessionProjections.mockResolvedValueOnce({ values: { workingDirectory: null, workingDirectoryHost: null, agentTeam: null } });
+    watch.setPanelVisible(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(updates.at(-1)).toMatchObject({ type: 'environment', cwd: undefined, host: undefined, team: [] });
+  } finally {
+    watch.dispose();
+    vi.useRealTimers();
+  }
+});
+
+test('applies live working directory changes only for the watched session', async () => {
+  const { events, updates, watch } = mount();
+  try {
+    events.emit('sessionDirectory', 'another', '/outside');
+    events.emit('sessionDirectory', 'native', '/current');
+    await vi.waitFor(() => expect(updates).toContainEqual(expect.objectContaining({ type: 'environment', cwd: '/current' })));
+    expect(JSON.stringify(updates)).not.toContain('/outside');
+  } finally { watch.dispose(); }
+  expect(events.listenerCount('sessionDirectory')).toBe(0);
+});
 
 test('restores the projection, clears on a new turn, and detaches from both streams', async () => {
   const { events, openStream, updates, watch } = mount();

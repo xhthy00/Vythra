@@ -1,15 +1,19 @@
-import { CheckIcon, ChevronDownIcon, ListBulletIcon } from '@heroicons/react/24/outline';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { SessionJob, SessionTaskWatch, SessionTodo, SessionTaskUpdate } from '../../../shared/dshEngine/sessionTasks';
-import type { CoworkMessage } from '../../types/cowork';
+import { ChevronDownIcon } from '@heroicons/react/24/outline';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+
+import type { SessionJob, SessionTaskUpdate, SessionTaskWatch, SessionTodo } from '../../../shared/dshEngine/sessionTasks';
 import { i18nService } from '../../services/i18n';
+import type { CoworkMessage } from '../../types/cowork';
+import ChecklistIcon from '../icons/ChecklistIcon';
 import { isPlanToolName, isTodoWriteToolName, parseActivityPlan, parseTodoWriteItems } from './messageDisplayUtils';
+import { OngoingLoader } from './SessionActivityStatusIcon';
 
 type LogUpdate = Extract<SessionTaskUpdate, { type: 'output' | 'outputError' }>;
 interface TaskState {
   sessionId: string;
   watch: SessionTaskWatch;
   jobs: SessionJob[];
+  environment?: Extract<SessionTaskUpdate, { type: 'environment' }>;
   todos?: SessionTodo[];
   subscribeLog: (id: string, listener: (update: LogUpdate) => void) => () => void;
 }
@@ -38,6 +42,8 @@ export function SessionTasksProvider({ sessionId, nativeId, children }: {
           setState(null);
           // New sessions can reach the renderer before the host binds their native ID.
           if (attempts < 6) retry = window.setTimeout(connect, Math.min(4000, 250 * 2 ** attempts++));
+        } else if (update.type === 'environment') {
+          setState(prev => prev?.watch === current ? { ...prev, environment: update } : prev);
         } else if (update.type === 'jobs') {
           attempts = 0;
           setState(prev => prev?.watch === current ? { ...prev, jobs: update.jobs } : prev);
@@ -89,7 +95,7 @@ export function latestTaskSteps(messages: CoworkMessage[], todos?: SessionTodo[]
 }
 
 export function TaskSpinner() {
-  return <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border-[1.5px] border-secondary/30 border-t-secondary motion-safe:animate-spin" />;
+  return <OngoingLoader edge={14} />;
 }
 
 export function SessionTaskDock({ messages }: { messages: CoworkMessage[] }) {
@@ -110,25 +116,31 @@ export function SessionTaskDock({ messages }: { messages: CoworkMessage[] }) {
     return count ? [count + ' ' + labels[status]] : [];
   }).join(' · ');
   return (
-    <section aria-label={title} className="mx-4 mb-1.5 flex flex-col gap-2 overflow-hidden rounded-xl bg-background px-3 py-1.5 text-[13px] text-secondary shadow-sm ring-1 ring-border">
+    <section
+      aria-label={title}
+      className="mx-4 mb-1.5 flex flex-col gap-2 overflow-hidden rounded-2xl bg-surface/70 px-3 py-1.5 text-[13px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.03),0_0_16px_rgba(0,0,0,0.02)] backdrop-blur-[40px] backdrop-saturate-150 dark:shadow-[0_0_0_0.5px_rgba(255,255,255,0.06),0_3px_8px_rgba(0,0,0,0.03),0_0_16px_rgba(0,0,0,0.02)]"
+    >
       <button type="button" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}
-        className="flex h-6 w-full items-center gap-2.5 text-left">
-        <ListBulletIcon className="h-4 w-4 shrink-0" />
-        <span className="shrink-0 font-medium text-foreground">{title}</span>
-        <span aria-live="polite" className="min-w-0 truncate" title={summary}>{summary}</span>
-        <ChevronDownIcon className={`ml-auto h-3.5 w-3.5 shrink-0 ${collapsed ? 'rotate-180' : ''}`} />
+        className="flex h-6 w-full cursor-pointer items-center gap-2.5 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+        <span aria-hidden="true" className="grid h-4 w-4 shrink-0 place-items-center text-muted">
+          <ChecklistIcon />
+        </span>
+        <span className="shrink-0 text-[13px] font-medium leading-6 text-foreground">{title}</span>
+        <span aria-live="polite" className="min-w-0 flex-auto truncate text-[13px] font-normal leading-5 text-muted" title={summary}>{summary}</span>
+        <span aria-hidden="true" className="grid shrink-0 place-items-center text-muted">
+          <ChevronDownIcon className={`h-3.5 w-3.5 ${collapsed ? 'rotate-180' : ''}`} />
+        </span>
       </button>
       {!collapsed && (
         <ul className="flex max-h-[180px] flex-col gap-2 overflow-y-auto overscroll-contain">
           {items.map((item, index) => (
-            <li key={index} className="flex min-w-0 shrink-0 items-center gap-2.5 leading-5">
-              <span className="flex h-5 w-4 shrink-0 items-center justify-center" role="img" aria-label={labels[item.status]}>
-                {item.status === 'completed' ? <CheckIcon className="h-3.5 w-3.5" /> : item.status === 'in_progress'
-                  ? <TaskSpinner /> : <span className="h-1.5 w-1.5 rounded-full bg-secondary/40" />}
+            <li key={index} data-status={item.status} className="flex min-w-0 items-center gap-2.5 text-[13px] leading-5 text-secondary">
+              <span className="grid h-4 w-4 shrink-0 place-items-center" role="img" aria-label={labels[item.status]}>
+                {item.status === 'in_progress'
+                  ? <TaskSpinner />
+                  : <span className={`h-1.5 w-1.5 rounded-full ${item.status === 'completed' ? 'bg-success' : 'bg-secondary/40'}`} />}
               </span>
-              <span title={item.primaryText} className="min-w-0 truncate">
-                {item.primaryText}
-              </span>
+              <span title={item.primaryText} className="min-w-0 truncate">{item.primaryText}</span>
             </li>
           ))}
         </ul>

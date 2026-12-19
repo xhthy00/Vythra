@@ -20,6 +20,7 @@ export interface SemanticView {
   error?: string;
   saved?: boolean;
   selected?: string;
+  executionConfigured?: boolean;
   locked?: string;
   /** Why the last turn could not bind business data, when it went ahead without it. */
   issue?: string;

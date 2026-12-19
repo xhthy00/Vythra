@@ -1,4 +1,5 @@
 import './assistantMessageMeta.css';
+import './assistantMarkdown.css';
 
 import { ClockIcon, EllipsisHorizontalIcon } from '@heroicons/react/24/outline';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
@@ -29,7 +30,6 @@ import {
   getMessageModelLabelParts,
   MEDIA_TOKEN_DISPLAY_RE,
 } from './messageDisplayUtils';
-import MessageSpeechButton from './messageSpeech/MessageSpeechButton';
 import { resolveFixedPopoverPlacement, resolvePopoverBoundaryBounds } from './popoverPlacement';
 import ProposedPlanBlock from './ProposedPlanBlock';
 import { parseProposedPlanBlock } from './proposedPlanParser';
@@ -241,11 +241,10 @@ export const AssistantMessageMeta: React.FC<{
   turnMetadata?: CoworkMessageMetadata | null;
   turnUsageSlot?: React.ReactNode;
   onFork?: (messageId: string) => void;
-  enableMessageSpeech?: boolean;
   compactMeta?: boolean;
   goalCompletionLabel?: string | null;
 }> = ({ message, copyContent, timestamp = message.timestamp, turnMetadata, turnUsageSlot, onFork,
-  enableMessageSpeech = false, compactMeta = false, goalCompletionLabel }) => {
+  compactMeta = false, goalCompletionLabel }) => {
   if (compactMeta) {
     return (
       <div
@@ -267,13 +266,6 @@ export const AssistantMessageMeta: React.FC<{
             },
           })}
         />
-        {enableMessageSpeech && (
-          <MessageSpeechButton
-            messageId={message.id}
-            content={copyContent}
-            className={MESSAGE_META_ACTION_CLASS_NAME}
-          />
-        )}
         <CompactMetaOverflowButton
           timestamp={timestamp}
           turnMetadata={turnMetadata}
@@ -309,7 +301,6 @@ export const AssistantMessageMeta: React.FC<{
             },
           })}
         />
-        {enableMessageSpeech && <MessageSpeechButton messageId={message.id} content={copyContent} className={MESSAGE_META_ACTION_CLASS_NAME} />}
       </div>
     </div>
   );
@@ -339,7 +330,6 @@ const AssistantMessageItemImpl: React.FC<{
   resolveLocalFilePath?: (href: string, text: string) => string | null;
   mapDisplayText?: (value: string) => string;
   showCopyButton?: boolean;
-  enableMessageSpeech?: boolean;
   compactMeta?: boolean;
   onFork?: (messageId: string) => void;
   turnMetadata?: CoworkMessageMetadata | null;
@@ -356,7 +346,6 @@ const AssistantMessageItemImpl: React.FC<{
   resolveLocalFilePath,
   mapDisplayText,
   showCopyButton = false,
-  enableMessageSpeech = false,
   compactMeta = false,
   onFork,
   turnMetadata,
@@ -409,7 +398,6 @@ const AssistantMessageItemImpl: React.FC<{
       turnMetadata={turnMetadata}
       turnUsageSlot={turnUsageSlot}
       onFork={onFork}
-      enableMessageSpeech={enableMessageSpeech}
       compactMeta={compactMeta}
       goalCompletionLabel={goalCompletionLabel}
     />
@@ -428,7 +416,7 @@ const AssistantMessageItemImpl: React.FC<{
             <MarkdownContent
               content={displayContent}
               messageId={message.id}
-              className="prose dark:prose-invert max-w-none"
+              className="cowork-assistant-markdown prose dark:prose-invert max-w-none"
               resolveLocalFilePath={resolveLocalFilePath}
               forceExpanded={forceSearchExpanded}
               isStreaming={isStreaming}

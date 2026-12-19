@@ -108,7 +108,8 @@ test('nested tasks use the sidebarTask token and readable ink while activity row
 
   const nestedTaskHtml = renderTaskRow();
   expect(nestedTaskHtml).toContain('text-[length:var(--lobster-text-sidebarTask)]');
-  expect(nestedTaskHtml).toContain('text-foreground/85');
+  expect(nestedTaskHtml).toContain('font-normal text-foreground');
+  expect(nestedTaskHtml).not.toContain('text-foreground/85');
   expect(nestedTaskHtml).not.toContain('text-[length:var(--lobster-text-sidebarCompact)]');
 
   // Activity rows stand alone with their agent as context, so they keep the agent-level size.
@@ -116,18 +117,36 @@ test('nested tasks use the sidebarTask token and readable ink while activity row
   expect(activityTaskHtml).toContain('text-[length:var(--lobster-text-sidebarCompact)]');
 });
 
-test('only the current agent row gets elevated ink weight, even when another agent stays expanded', () => {
+test('task rows and the show-more row share the same title rail and vertical rhythm', () => {
+  const html = renderAgent(makeAgent({
+    isExpanded: true,
+    tasks: [makeTask()],
+    canExpandTasks: true,
+  }));
+
+  expect(html).toContain('pl-[31px]');
+  expect(html).not.toContain('pl-[38px]');
+  expect(html).toContain('gap-3 rounded-xl border-x-[3px] border-transparent bg-clip-padding');
+  // The show-more row has no painted hover fill, so it keeps the direct DSH
+  // 34px start and adds no paint inset.
+  expect(html).toContain('rounded-xl py-1 pl-[34px] pr-2');
+  expect(html).toContain('text-[length:var(--lobster-text-sidebarTask)] leading-5');
+});
+
+test('the current agent row uses the primary accent on its avatar without changing row weight', () => {
   const inactiveCollapsedHtml = renderAgent(makeAgent());
   expect(inactiveCollapsedHtml).toContain('text-foreground/65');
-  expect(inactiveCollapsedHtml).toContain('font-normal text-foreground/90');
+  expect(inactiveCollapsedHtml).toContain('font-normal text-foreground');
 
   const inactiveExpandedHtml = renderAgent(makeAgent({ isExpanded: true, tasks: [makeTask()] }));
   expect(inactiveExpandedHtml).toContain('text-foreground/65');
-  expect(inactiveExpandedHtml).toContain('font-normal text-foreground/90');
+  expect(inactiveExpandedHtml).toContain('font-normal text-foreground');
   expect(inactiveExpandedHtml).not.toContain('font-medium text-foreground');
 
   const currentHtml = renderAgent(makeAgent(), { isCurrentAgent: true });
-  expect(currentHtml).toContain('font-medium text-foreground');
+  expect(currentHtml).toContain('text-primary');
+  expect(currentHtml).toContain('font-normal text-foreground');
+  expect(currentHtml).not.toContain('font-medium text-foreground');
   expect(currentHtml).not.toContain('text-foreground/65');
 });
 

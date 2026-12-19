@@ -1092,7 +1092,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
                 style={{ minWidth: homePanel.isArtifactPanelExpanded ? 0 : COWORK_DETAIL_MIN_WIDTH }}
               >
                 {centeredHome && (
-                  <header data-skin-home-copy="true" className="mt-auto mb-7 shrink-0 px-4 text-center [container-type:inline-size]">
+                  <header data-skin-home-copy="true" className="mt-auto mb-3 shrink-0 px-4 text-center [container-type:inline-size]">
                     <div className="vythra-slogan">
                       <HomeSkinEmblem className="h-[1.5em] w-[1.5em] shrink-0" />
                       <h2 lang="zh-CN">超越思维之界</h2>

@@ -42,16 +42,18 @@ test('a finished thought with empty content omits the summary preview', () => {
   expect(html).not.toContain('data-activity-step-summary');
 });
 
-test('a thought that is still streaming keeps its name, shimmers, and previews its newest reasoning', () => {
+test('a thought that is still streaming keeps its name, shimmers, and previews the completed first line', () => {
   const html = renderToStaticMarkup(React.createElement(ThinkingBlock, {
-    message: thinkingMessage('Working through the options', true),
+    message: thinkingMessage('Working through the options\nStill streaming this line', true),
     variant: ActivityEntryVariant.Row,
   }));
   expect(html).toContain('深度思考');
   expect(html).toContain('data-activity-label="live"');
-  expect(html).toContain('data-activity-live-detail="reasoning"');
+  expect(html).toContain('data-activity-step-summary');
   expect(html).toContain('Working through the options');
-  expect(html).not.toContain('data-activity-step-summary');
+  expect(html).toContain('cowork-activity-shimmer');
+  expect(html).not.toContain('Still streaming this line');
+  expect(html).not.toContain('data-activity-live-detail');
 });
 
 test('a streaming thought the run no longer treats as live settles its line', () => {
@@ -66,4 +68,17 @@ test('a streaming thought the run no longer treats as live settles its line', ()
   expect(html).toContain('Quiet for a while');
   expect(html).not.toContain('Second line stays hidden');
   expect(html).not.toContain('data-activity-live-detail');
+});
+
+test('an open thought uses the DSH compact Markdown body instead of a bordered panel', () => {
+  const html = renderToStaticMarkup(React.createElement(ThinkingBlock, {
+    message: thinkingMessage('**Check runtime**\nHidden until expanded', true),
+  }));
+  expect(html).toContain('data-expanded="true"');
+  expect(html).toContain('cowork-activity-reasoning-body');
+  expect(html).toContain('cowork-activity-reasoning-markdown');
+  expect(html).toMatch(/<strong[^>]*>Check runtime<\/strong>/);
+  expect(html).toContain('Hidden until expanded');
+  expect(html).not.toContain('data-activity-step-summary');
+  expect(html).not.toContain('rounded-lg border border-border');
 });

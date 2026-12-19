@@ -53,7 +53,8 @@ test('a finished run with multiple tool steps folds into one collapsed summary l
   expect(html).toContain('运行了 2 个命令、读取了 1 个文件');
   expect(html).toContain('aria-expanded="false"');
   expect(html).toContain('data-activity-step-kind="command"');
-  expect(html).toMatch(/运行了 2 个命令、读取了 1 个文件<\/span><svg[^>]*aria-hidden="true"/);
+  expect(html).toContain('cowork-activity-line--group');
+  expect(html).toContain('cowork-activity-leading-chevron');
   expect(html).not.toContain('rotate-90');
   expect(renderedSteps(html)).toEqual([]);
 });
@@ -82,7 +83,8 @@ test('a finished run with file changes shows a fold arrow without redundant acti
     writeEntry(2, '/notes/slide2.html'),
   ]);
   expect(html).toContain('运行了 1 个命令、已修改 2 个文件');
-  expect(html).toMatch(/运行了 1 个命令、已修改 2 个文件<\/span><svg[^>]*aria-hidden="true"/);
+  expect(html).toContain('cowork-activity-line--group');
+  expect(html).toContain('cowork-activity-leading-chevron');
   expect(html).not.toContain('查看修改');
   expect(html).not.toContain('查看详情');
   expect(html).not.toContain('查看原因');

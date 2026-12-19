@@ -40,6 +40,16 @@
         background: #151820;
         border-right: 1px solid rgba(42, 46, 56, 0.6);
       }
+      html[data-platform="darwin"] .boot-shell {
+        background: transparent;
+      }
+      html[data-platform="darwin"] .boot-shell-sidebar {
+        background: color-mix(in srgb, #F9FAFB 40%, transparent);
+        border-right: none;
+      }
+      html.dark[data-platform="darwin"] .boot-shell-sidebar {
+        background: color-mix(in srgb, #1A1D27 50%, transparent);
+      }
       .boot-shell-main {
         flex: 1;
         min-width: 0;
@@ -48,18 +58,29 @@
       html.dark .boot-shell-main {
         background: #0f1117;
       }
+      html[data-platform="darwin"] .boot-shell-main {
+        border-left: 0.5px solid rgba(0, 0, 0, 0.12);
+      }
+      html.dark[data-platform="darwin"] .boot-shell-main {
+        border-left-color: rgba(255, 255, 255, 0.16);
+      }
     </style>
     <script>
       // 在页面加载前预设主题，避免闪烁。
       // 'lobster-theme-appearance' 由 theme-manager.ts 在每次应用主题时写入。
       (function () {
         try {
+          var platform = window.electron && window.electron.platform;
+          if (platform) {
+            document.documentElement.setAttribute('data-platform', platform);
+          }
           var appearance = localStorage.getItem('lobster-theme-appearance');
           if (appearance !== 'dark' && appearance !== 'light') {
             appearance = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
           document.documentElement.classList.add(appearance);
-          document.documentElement.style.backgroundColor = appearance === 'dark' ? '#0F1117' : '#FFFFFF';
+          document.documentElement.style.backgroundColor =
+            platform === 'darwin' ? 'transparent' : appearance === 'dark' ? '#0F1117' : '#FFFFFF';
         } catch (e) {
           console.error('Error applying theme early:', e);
         }

@@ -747,7 +747,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
     ? modelPresetName(selectedModel.presetId)
     : selectedModel?.name ?? defaultLabel ?? i18nService.t('selectModel');
   const triggerTextClassName = compact
-    ? 'font-normal text-[13px] leading-5'
+    ? 'font-normal text-[length:var(--composer-secondary-size,13px)] leading-[var(--composer-secondary-leading,20px)] text-[color:var(--composer-secondary-ink,currentColor)]'
     : 'font-medium text-sm';
   const triggerIconClassName = compact ? 'h-3.5 w-3.5' : 'h-4 w-4';
   const resolveModelIconProviderKey = (model: Model): string => {
@@ -1952,7 +1952,7 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
             </span>
           )}
           <span className={iconOnly ? 'sr-only' : `${triggerTextClassName} min-w-0 truncate`}>{selectedModel?.name ?? defaultLabel ?? ''}</span>
-          {!iconOnly && activeLevel && <span className="shrink-0 text-xs text-secondary">{levelLabel(activeLevel)}</span>}
+          {!iconOnly && activeLevel && <span className="shrink-0 text-[length:var(--composer-secondary-size,13px)] leading-[var(--composer-secondary-leading,20px)] text-[color:var(--composer-caption,var(--lobster-text-secondary))]">{levelLabel(activeLevel)}</span>}
           {isModelAgenticBlocked(selectedModel) && (
             <ClockIcon
               className={`${iconOnly ? 'absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-surface' : 'h-3.5 w-3.5 shrink-0'} text-amber-600 dark:text-amber-300`}

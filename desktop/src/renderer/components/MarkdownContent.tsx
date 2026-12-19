@@ -26,7 +26,6 @@ import { getSettledMessageMarkdown, type SettledMarkdownBlock } from '../utils/s
 import CodeBlock from './CodeBlock';
 import LocalFileContextMenu from './common/LocalFileContextMenu';
 import { MARKDOWN_PREVIEW_IMAGE_ATTR } from './cowork/imagePreviewNavigation';
-import { hasMessageSpeechNode } from './cowork/messageSpeech/text';
 import { type MarkdownLinkOpener, useMarkdownLinkOpener } from './markdownLinkOpener';
 
 const SAFE_URL_PROTOCOLS = new Set(['http', 'https', 'mailto', 'tel', 'file', 'localfile', 'kit']);
@@ -876,12 +875,7 @@ const getMarkdownBlockSource = (content: string, referenceDefinitions: string) =
 function prepareSettledBlock(block: SettledMarkdownBlock) {
   if (!block.tree) {
     const source = getMarkdownBlockSource(block.content, block.referenceDefinitions);
-    block.tree = parseMarkdownTree(source, { urlTransform: safeUrlTransform }, tree => {
-      // Speech uses the original Markdown. Fall back to its own grammar for transformed math and URLs.
-      if (source === block.content || source === `${block.content}\n\n${block.referenceDefinitions}`) {
-        block.hasSpeech = hasMessageSpeechNode(tree);
-      }
-    });
+    block.tree = parseMarkdownTree(source, { urlTransform: safeUrlTransform });
   }
   return block.tree;
 }

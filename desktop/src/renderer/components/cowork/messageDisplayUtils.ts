@@ -1747,6 +1747,14 @@ const stripLeadingThinkingSignature = (text: string): string => {
 
 const THINKING_SUMMARY_MAX_CHARS = 160;
 
+const normalizeThinkingSummaryLine = (line: string): string => (
+  line
+    .replace(/\*\*/g, '')
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+);
+
 /**
  * Single-line preview for a settled, collapsed thinking row (DSH ReasoningRow
  * style): the first non-empty line with bold markers and heading hashes stripped.
@@ -1755,16 +1763,39 @@ export const getThinkingFirstLineSummary = (content: string): string | null => {
   const cleaned = stripLeadingThinkingSignature(content);
   if (!cleaned) return null;
   for (const rawLine of cleaned.split(/\r?\n/)) {
-    const line = rawLine
-      .replace(/\*\*/g, '')
-      .replace(/^#{1,6}\s+/, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const line = normalizeThinkingSummaryLine(rawLine);
     if (line) {
       return truncatePreview(line, THINKING_SUMMARY_MAX_CHARS);
     }
   }
   return null;
+};
+
+/**
+ * DSH's running-reasoning preview: the first line of the latest paragraph
+ * whose first line has completed. It advances with the stream without showing
+ * a half-written line, and stays empty until the first line ends.
+ */
+export const getThinkingLiveSummary = (content: string): string | null => {
+  const cleaned = stripLeadingThinkingSignature(content);
+  if (!cleaned) return null;
+  let summary = '';
+  let paragraphStart = 0;
+  const separator = /\r?\n(?:[\t ]*\r?\n)+/g;
+  while (true) {
+    const nextParagraph = separator.exec(cleaned);
+    const paragraphEnd = nextParagraph === null
+      ? cleaned.length
+      : nextParagraph.index + nextParagraph[0].indexOf('\n');
+    const newline = cleaned.indexOf('\n', paragraphStart);
+    if (newline !== -1 && newline <= paragraphEnd) {
+      const line = normalizeThinkingSummaryLine(cleaned.slice(paragraphStart, newline));
+      if (line) summary = line;
+    }
+    if (nextParagraph === null) break;
+    paragraphStart = nextParagraph.index + nextParagraph[0].length;
+  }
+  return summary ? truncatePreview(summary, THINKING_SUMMARY_MAX_CHARS) : null;
 };
 
 export type ActivityGroupSummary = {

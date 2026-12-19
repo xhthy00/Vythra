@@ -303,8 +303,6 @@ import {
   MEDIA_TOKEN_DISPLAY_RE,
   type ToolGroupItem,
 } from './messageDisplayUtils';
-import { getLastMessageSpeechTurnIndex, isMessageSpeechTurnCompleted } from './messageSpeech/eligibility';
-import MessageSpeechSession from './messageSpeech/MessageSpeechSession';
 import {
   hasPendingConversationSearch,
   takePendingConversationSearch,
@@ -315,8 +313,6 @@ import { buildSelectedKitContextPrompt } from './selectedKitContextPrompt';
 import { buildSelectedSkillRoutingPrompt } from './selectedSkillRoutingPrompt';
 import SelectedTextActionToolbar from './SelectedTextActionToolbar';
 import SessionContextPopover from './SessionContextPopover';
-import { useSessionEnvironment } from './useSessionEnvironment';
-import { SessionTaskDock, SessionTasksProvider } from './SessionTasks';
 import {
   readLiveTelemetryVisible,
   type SessionContextAgent,
@@ -341,6 +337,7 @@ import {
   resolveSessionRecoveryPresentation,
   SESSION_RECOVERY_NOTICE_HIGHLIGHT_EVENT,
 } from './sessionRecoveryPresentation';
+import { SessionTaskDock, SessionTasksProvider } from './SessionTasks';
 import {
   getOpenSideChatTabTitle,
   isDefaultSideChatTitle,
@@ -358,6 +355,7 @@ import { expandCollapsedUserMessage } from './userMessageCollapse';
 import UserMessageContent from './UserMessageContent';
 import UserMessageInlineEditor from './UserMessageInlineEditor';
 import UserMessageItem from './UserMessageItem';
+import { useSessionEnvironment } from './useSessionEnvironment';
 import { resolveTurnKey, useTurnEntryAnimation } from './useTurnEntryAnimation';
 import { useUserMessageEdit } from './useUserMessageEdit';
 import { WecomRecoveryNotice } from './WecomRecoveryNotice';
@@ -1507,23 +1505,6 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   currentSessionRef.current = currentSession;
   const messageOffsetByIdRef = useRef<Map<string, number>>(new Map());
   const viewportSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const conversationScrollbarTimerRef = useRef<number | null>(null);
-  const revealConversationScrollbar = useCallback((container: HTMLElement) => {
-    container.dataset.scrolling = 'true';
-    if (conversationScrollbarTimerRef.current !== null) {
-      window.clearTimeout(conversationScrollbarTimerRef.current);
-    }
-    conversationScrollbarTimerRef.current = window.setTimeout(() => {
-      conversationScrollbarTimerRef.current = null;
-      delete container.dataset.scrolling;
-    }, 900);
-  }, []);
-  useEffect(() => () => {
-    if (conversationScrollbarTimerRef.current !== null) {
-      window.clearTimeout(conversationScrollbarTimerRef.current);
-      conversationScrollbarTimerRef.current = null;
-    }
-  }, []);
   const [selectedTextAction, setSelectedTextAction] = useState<{
     text: string;
     sourceMessageId: string;
@@ -5626,10 +5607,9 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   const handleMessagesWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
     if (event.deltaY === 0) return;
     if (isWheelHandledByNestedScroller(event.target, event.currentTarget, event.deltaY)) return;
-    revealConversationScrollbar(event.currentTarget);
     markConversationSearchViewportAsManual();
     updateWheelFollowIntent(event.currentTarget, event.deltaY, AutoScrollDetachSource.ConversationWheel);
-  }, [markConversationSearchViewportAsManual, revealConversationScrollbar, updateWheelFollowIntent]);
+  }, [markConversationSearchViewportAsManual, updateWheelFollowIntent]);
 
   const handleScrollToBottom = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -7120,6 +7100,12 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
   const environment = useSessionEnvironment({
     sessionId,
     cwd: currentSession?.cwd,
+    fallback: agents.find(agent => agent.id === currentSession?.agentId)?.workingDirectory,
+    agentId: currentSession?.agentId || currentAgentId,
+    streaming: isStreaming,
+    subagents: subagents.filter(run => run.parentSessionId === sessionId),
+    onSubagent: handleSelectSubagent,
+    onChanges: handleNewTabOpenWorkspaceChanges,
     availableWidth: contentRowWidth,
     enabled: !remoteManaged && effectiveSessionViewMode === CoworkSessionViewMode.Chat
       && !isPanelOpen && !shouldRenderArtifactPanel && !isExportingImage,
@@ -7253,7 +7239,6 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
       );
     }
 
-    const lastMessageSpeechTurnIndex = getLastMessageSpeechTurnIndex(turns);
     return turns.map((turn, index) => {
       const isLastTurn = index === turns.length - 1;
       const turnMessageIds = getTurnMessageIds(turn);
@@ -7385,12 +7370,6 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
                 awaitingRunStart={isAwaitingRunStart}
                 showCopyButtons={!isStreaming || !isLastTurn}
                 compactMeta={isArtifactPanelVisible && !isExportingImage}
-                enableMessageSpeech={!remoteManaged && !isExportingImage && isMessageSpeechTurnCompleted(turn, {
-                  isLastTurn: index === lastMessageSpeechTurnIndex,
-                  sessionStatus: currentSession.status,
-                  isStreaming,
-                  hasRunningSubagents: turnHasRunningSubagents,
-                })}
                 hiddenSystemMessageId={enterpriseQuotaPromptMessageId}
                 completedGoal={
                   isLastTurn && currentSession.goal?.status === CoworkGoalStatus.Complete
@@ -7991,7 +7970,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
       )}
 
       {/* Content row: chat + artifact panel */}
-      <div ref={contentRowRef} className="relative flex-1 flex overflow-hidden">
+      <div ref={contentRowRef} style={environment.rowStyle} className="cowork-session-content-row relative flex-1 flex overflow-hidden">
       <div
         ref={detailRootRef}
         data-session-swipe-area="true"
@@ -8284,7 +8263,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
                           ) : (
                             <MarkdownContent
                               content={item.content}
-                              className="prose dark:prose-invert max-w-none text-xs leading-5"
+                              className="cowork-assistant-markdown prose dark:prose-invert max-w-none text-xs leading-5"
                               resolveLocalFilePath={resolveLocalFilePath}
                             />
                           )}
@@ -8530,7 +8509,6 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
       </div>
       </div>
       <ImageStudioHost sessionId={currentSession.id} />
-      <MessageSpeechSession sessionId={currentSession.id} />
       {pendingDeleteSideChatId && (
         <AgentConfirmDialog
           variant={AgentConfirmDialogVariant.Delete}

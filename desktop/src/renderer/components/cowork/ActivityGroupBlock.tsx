@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import { i18nService } from '../../services/i18n';
 import { ActivityDetailDisclosure, ActivityStepLine } from './ActivityStepLine';
@@ -15,6 +15,7 @@ import {
   isActivityItemLive,
   shouldFoldActivityGroup,
 } from './messageDisplayUtils';
+import { useProcessScroll } from './useProcessScroll';
 
 /**
  * One run of consecutive agent work items (tool calls, thinking) between
@@ -36,6 +37,10 @@ const ActivityGroupBlock: React.FC<{
 }> = ({ entries, isLiveRun = false, isTailStalled = false, renderEntry }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isEarlierExpanded, setIsEarlierExpanded] = useState(false);
+  const foldedBodyRef = useRef<HTMLDivElement>(null);
+  const foldedContentRef = useRef<HTMLDivElement>(null);
+  const earlierBodyRef = useRef<HTMLDivElement>(null);
+  const earlierContentRef = useRef<HTMLDivElement>(null);
 
   const liveWindow = useMemo(
     () => (isLiveRun ? getLiveActivityWindow(entries) : null),
@@ -50,6 +55,13 @@ const ActivityGroupBlock: React.FC<{
   const fileSteps = foldedItems.filter((item) => getActivityStepKind(item) === ActivityStepKind.Edit);
   const hasFileError = fileSteps.some((item) => item.type === 'tool_group'
     && Boolean(item.group.toolResult?.metadata?.isError || item.group.toolResult?.metadata?.error));
+  const foldedScroll = useProcessScroll(foldedBodyRef, foldedContentRef, isFolded && isExpanded, true);
+  const earlierScroll = useProcessScroll(
+    earlierBodyRef,
+    earlierContentRef,
+    liveWindow !== null && liveWindow.earlierStepCount > 0 && isEarlierExpanded,
+    true,
+  );
 
   const lastEntry = entries[entries.length - 1];
   // Only the running turn's tail run has live steps; its last step stops
@@ -67,6 +79,7 @@ const ActivityGroupBlock: React.FC<{
 
   const handleToggle = () => {
     const nextExpanded = !isExpanded;
+    if (nextExpanded) foldedScroll.initialize('top');
     reportConversationBlockAction({
       actionType: nextExpanded ? 'activity_group_expand' : 'activity_group_collapse',
       blockType: 'activity_group',
@@ -84,6 +97,7 @@ const ActivityGroupBlock: React.FC<{
     const { earlier, earlierStepCount, recent } = liveWindow;
     const handleEarlierToggle = () => {
       const nextExpanded = !isEarlierExpanded;
+      if (nextExpanded) earlierScroll.initialize('top');
       reportConversationBlockAction({
         actionType: nextExpanded ? 'activity_earlier_expand' : 'activity_earlier_collapse',
         blockType: 'activity_group',
@@ -100,21 +114,28 @@ const ActivityGroupBlock: React.FC<{
       ? (earlierStepCount === 1 ? 'coworkActivityHideEarlierStep' : 'coworkActivityHideEarlierSteps')
       : (earlierStepCount === 1 ? 'coworkActivityShowEarlierStep' : 'coworkActivityShowEarlierSteps');
     return (
-      <div className="space-y-1" data-activity-run="live">
+      <div className="cowork-activity-scope space-y-1" data-activity-run="live">
         {earlierStepCount > 0 && (
           <div data-activity-earlier-steps={earlierStepCount}>
             <ActivityStepLine
               label={i18nService.t(earlierLabelKey).replace('{count}', String(earlierStepCount))}
               isExpanded={isEarlierExpanded}
               onToggle={handleEarlierToggle}
+              groupHeader
               trailing={<ActivityDetailDisclosure isExpanded={isEarlierExpanded} />}
             />
             {isEarlierExpanded && (
               <div
-                className="mt-2 max-h-[min(400px,50vh)] space-y-1 overflow-y-auto overscroll-y-auto text-sm"
+                ref={earlierBodyRef}
+                className="cowork-activity-group-body"
                 data-activity-folded-steps
+                data-scroll-up={earlierScroll.edges.canScrollUp || undefined}
+                data-scroll-down={earlierScroll.edges.canScrollDown || undefined}
+                {...earlierScroll.events}
               >
-                {earlier.map(renderStep)}
+                <div ref={earlierContentRef} className="space-y-1">
+                  {earlier.map(renderStep)}
+                </div>
               </div>
             )}
           </div>
@@ -125,7 +146,7 @@ const ActivityGroupBlock: React.FC<{
   }
 
   return (
-    <div className="space-y-1" data-activity-run="settled">
+    <div className="cowork-activity-scope space-y-1" data-activity-run="settled">
       {folded.length > 0 && (
         <div data-activity-run-summary>
           <ActivityStepLine
@@ -134,14 +155,20 @@ const ActivityGroupBlock: React.FC<{
             hasError={hasFileError}
             isExpanded={isExpanded}
             onToggle={handleToggle}
-            trailing={<ActivityDetailDisclosure isExpanded={isExpanded} />}
+            groupHeader
           />
           {isExpanded && (
             <div
-              className="mt-2 max-h-[min(400px,50vh)] space-y-1 overflow-y-auto overscroll-y-auto text-sm"
+              ref={foldedBodyRef}
+              className="cowork-activity-group-body"
               data-activity-folded-steps
+              data-scroll-up={foldedScroll.edges.canScrollUp || undefined}
+              data-scroll-down={foldedScroll.edges.canScrollDown || undefined}
+              {...foldedScroll.events}
             >
-              {folded.map(renderStep)}
+              <div ref={foldedContentRef} className="space-y-1">
+                {folded.map(renderStep)}
+              </div>
             </div>
           )}
         </div>

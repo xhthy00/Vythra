@@ -7,7 +7,7 @@ export const classicLight: ThemeDefinition = {
     name: '霜白靛蓝',
     description: '霜白侧栏、靛蓝操作按钮与纯白阅读区',
     appearance: 'light',
-    preview: ['#F3F5FC', '#4050DF', '#3458D5', '#19233E'],
+    preview: ['#F9FAFB', '#4050DF', '#3458D5', '#19233E'],
   },
   tokens: {
     ...SHARED_TOKENS,

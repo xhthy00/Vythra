@@ -5,6 +5,8 @@ import type {
   ListWorkspaceDirectoryResponse,
   ProbeGitWorkspaceResponse,
   RenameArtifactFileResponse,
+  SearchWorkspaceFilesRequest,
+  SearchWorkspaceFilesResponse,
   WorkspaceDirectoryEntry,
 } from '../../shared/artifactPreview/blankDocument';
 import type { ArtifactBrowserWindowOpenEvent } from '../../shared/artifactPreview/constants';
@@ -19,6 +21,8 @@ export type {
   ListWorkspaceDirectoryRequest,
   ListWorkspaceDirectoryResponse,
   ProbeGitWorkspaceResponse,
+  SearchWorkspaceFilesRequest,
+  SearchWorkspaceFilesResponse,
   WorkspaceDirectoryEntry,
 };
 
@@ -124,6 +128,23 @@ export async function listWorkspaceDirectory(
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to list workspace directory',
+    };
+  }
+}
+
+export async function searchWorkspaceFiles(
+  options: SearchWorkspaceFilesRequest,
+): Promise<SearchWorkspaceFilesResponse> {
+  const api = window.electron?.artifact?.searchWorkspaceFiles;
+  if (!api) {
+    return { success: false, error: 'Workspace file search API is unavailable' };
+  }
+  try {
+    return await api(options);
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to search workspace files',
     };
   }
 }

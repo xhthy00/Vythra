@@ -15,7 +15,7 @@ import {
 } from '../../shared/browserWebAccess/constants';
 import { CoworkTempDirKind } from '../../shared/cowork/constants';
 import { DEFAULT_DESKTOP_COMPANION_PREFERENCES } from '../../shared/desktopCompanion/constants';
-import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../../shared/featureFlags';
+import { ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC, ENABLE_VOICE_INPUT } from '../../shared/featureFlags';
 import {
   normalizeNotificationSettings,
   TaskCompletionNotificationMode,
@@ -675,7 +675,9 @@ const SHORTCUT_COMMAND_GROUPS: Array<{
     commands: [
       { key: ShortcutAction.NewChat, labelKey: 'newChat', descriptionKey: 'shortcutDescNewChat' },
       { key: ShortcutAction.FocusPrompt, labelKey: 'shortcutFocusPrompt', descriptionKey: 'shortcutDescFocusPrompt' },
-      { key: ShortcutAction.VoiceInput, labelKey: 'shortcutVoiceInput', descriptionKey: 'shortcutDescVoiceInput' },
+      ...(ENABLE_VOICE_INPUT
+        ? [{ key: ShortcutAction.VoiceInput, labelKey: 'shortcutVoiceInput', descriptionKey: 'shortcutDescVoiceInput' }]
+        : []),
       { key: ShortcutAction.StopCurrentTask, labelKey: 'shortcutStopCurrentTask', descriptionKey: 'shortcutDescStopCurrentTask' },
       { key: ShortcutAction.Search, labelKey: 'search', descriptionKey: 'shortcutDescSearch' },
       { key: ShortcutAction.ConversationSearch, labelKey: 'shortcutConversationSearch', descriptionKey: 'shortcutDescConversationSearch' },

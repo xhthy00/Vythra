@@ -1,5 +1,5 @@
-import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
+import { localThinkingMetadata } from '@shared/providers/modelThinking';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch,useSelector } from 'react-redux';
 
@@ -56,6 +56,7 @@ import LegacyHistorySyncModal from './components/ownership/LegacyHistorySyncModa
 import OwnershipHost from './components/ownership/OwnershipHost';
 import { ScheduledTasksView } from './components/scheduledTasks';
 import Settings, { type SettingsOpenOptions } from './components/Settings';
+import { hasProviderAuthConfigured, type ProviderType } from './components/settings/modelProviderUtils';
 import { SettingsTabId } from './components/settings/settingsTabs';
 import Sidebar from './components/Sidebar';
 import { SkillsAndConnectorsView, SkillsConnectorsSection } from './components/skillsAndConnectors';
@@ -82,9 +83,8 @@ import { resolveWhatsNewInfo } from './components/update/appUpdateStageModel';
 import AppUpdateWhatsNewDialog from './components/update/AppUpdateWhatsNewDialog';
 import WindowsAppTitleBar from './components/window/WindowsAppTitleBar';
 import { defaultConfig, getProviderDisplayName, ShortcutAction } from './config';
-import { SkinProvider } from './providers/SkinProvider';
-import { hasProviderAuthConfigured, type ProviderType } from './components/settings/modelProviderUtils';
 import { LocalModelSettings } from './providers/LocalModelSettings';
+import { SkinProvider } from './providers/SkinProvider';
 import { agentService } from './services/agent';
 import { apiService } from './services/api';
 import { applyAppConfigToStore } from './services/appConfigModels';
@@ -147,6 +147,12 @@ import { setActiveKitIds } from './store/slices/kitSlice';
 import { setAvailableModels, setDshPluginModels } from './store/slices/modelSlice';
 import { clearSelection } from './store/slices/quickActionSlice';
 import { setActiveSkillIds } from './store/slices/skillSlice';
+import {
+  getAppMainSurfaceClassName,
+  getAppMainSurfaceEdgeClassName,
+  getAppShellBackgroundClassName,
+  getSidebarSurfaceClassName,
+} from './theme/frameSurface';
 import type { Agent } from './types/agent';
 import { CoworkCollaborationMode, type CoworkPermissionResult } from './types/cowork';
 import { MainView } from './types/navigation';
@@ -257,7 +263,7 @@ const App: React.FC = () => {
   const [, forceLanguageRefresh] = useState(0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [taskFilter, setTaskFilter] = useState<SidebarTaskFilter>(DEFAULT_SIDEBAR_TASK_FILTER);
-  const [sidebarWidth, setSidebarWidth] = useState(260);
+  const [sidebarWidth, setSidebarWidth] = useState(280);
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateRuntimeState>({
     status: AppUpdateStatus.Idle,
     source: null,
@@ -304,7 +310,9 @@ const App: React.FC = () => {
   const authIsLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
   const authSessionStatus = useSelector((state: RootState) => state.auth.sessionStatus);
   const authAccessState = useSelector((state: RootState) => state.auth.accessState);
-  const isWindows = window.electron.platform === 'win32';
+  const platform = window.electron.platform;
+  const isWindows = platform === 'win32';
+  const appShellBackgroundClassName = getAppShellBackgroundClassName(platform);
   const [minimizedPermissionIds, setMinimizedPermissionIds] = useState<string[]>([]);
   const isPendingPermissionMinimized = pendingPermission
     ? minimizedPermissionIds.includes(pendingPermission.requestId)
@@ -2164,7 +2172,6 @@ const App: React.FC = () => {
       isOverlayActive={isOverlayActive}
       isSidebarCollapsed={isSidebarCollapsed}
       sidebarWidth={sidebarWidth}
-      sidebarColumnVisible={isInitialized && !initError && !isSidebarCollapsed && !isAuthGateRestricted}
       onToggleSidebar={canUseWindowsTopBarActions ? handleToggleSidebar : undefined}
       onSearch={canUseWindowsTopBarActions && !isSidebarCollapsed
         ? handleOpenTaskSearch
@@ -2181,16 +2188,16 @@ const App: React.FC = () => {
     // Matches index.html's static two-plane boot shell so startup transitions
     // directly into the main workspace or forced-login gate with no flash.
     return (
-      <div className="h-screen overflow-hidden flex flex-col bg-[var(--lobster-sidebar-bg)]">
+      <div className={`h-screen overflow-hidden flex flex-col ${appShellBackgroundClassName}`}>
         {windowsStandaloneTitleBar}
         <div className="flex flex-1 min-h-0 overflow-hidden">
           {!isSidebarCollapsed && (
             <div
-              className="shrink-0 border-r border-border/80 bg-[var(--lobster-sidebar-bg)]"
+              className={`shrink-0 ${getSidebarSurfaceClassName(platform, isSidebarCollapsed)}`}
               style={{ width: sidebarWidth }}
             />
           )}
-          <div className="flex-1 min-w-0 bg-background" />
+          <div className={`flex-1 min-w-0 bg-background ${getAppMainSurfaceEdgeClassName(platform, isSidebarCollapsed)}`} />
         </div>
       </div>
     );
@@ -2309,7 +2316,7 @@ const App: React.FC = () => {
       }>
       <SkinPresentationScope
         enabled
-        className="h-screen overflow-hidden flex flex-col bg-[var(--lobster-sidebar-bg)]"
+        className={`h-screen overflow-hidden flex flex-col ${appShellBackgroundClassName}`}
       >
       {toastMessage && (
         <Toast
@@ -2370,13 +2377,13 @@ const App: React.FC = () => {
           hideLogin={enterpriseConfig?.ui?.login === 'hide'}
         />
         <div className="flex-1 min-w-0">
-          {/* The main area meets the sidebar edge to edge (no inset card
-              border or corner), so the gray sidebar and white canvas read as
-              two flat planes. */}
+          {/* DSH-style two-plane split: the white reading surface meets the
+              sidebar edge-to-edge and only its top-left corner rounds up
+              beneath the Windows title strip. */}
           <div
             data-skin-cowork-frame={mainView === MainView.Cowork ? 'true' : undefined}
             data-skin-management-frame={mainView !== MainView.Cowork ? 'true' : undefined}
-            className="relative h-full min-h-0 bg-background overflow-hidden"
+            className={getAppMainSurfaceClassName(platform, isSidebarCollapsed)}
           >
             {mainView !== MainView.Cowork && (
               <SkinBackdrop variant={SkinBackdropVariant.Management} />

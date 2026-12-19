@@ -20,7 +20,6 @@ const renderTurn = (
   options: {
     activityStartedAt?: number;
     artifacts?: Artifact[];
-    enableMessageSpeech?: boolean;
     showCopyButtons?: boolean;
     compactMeta?: boolean;
   } = {},
@@ -41,7 +40,6 @@ const renderTurn = (
       showActivityIndicator,
       activityStartedAt: options.activityStartedAt,
       artifacts: options.artifacts,
-      enableMessageSpeech: options.enableMessageSpeech,
       showCopyButtons: options.showCopyButtons,
       compactMeta: options.compactMeta,
       onForkMessage: () => {},
@@ -298,12 +296,13 @@ test('a running step line carries no timer of its own; the status line owns the 
   ], true);
   expect(writing).toContain('正在写入文件');
   expect(writing).not.toContain('data-diff-stats');
-  expect(writing).toMatch(/正在写入文件<\/span><svg[^>]*aria-hidden="true"/);
+  expect(writing).toContain('data-activity-label="live"');
+  expect(writing).toContain('cowork-activity-leading-chevron');
   expect(writing).not.toContain('查看详情');
   expect(writing).not.toContain('查看修改');
   expect(writing).not.toMatch(/ · \d+s/);
-  // The write line leads with the app's compose icon (34×34 artboard).
-  expect(writing).toMatch(/data-activity-step-kind="edit"[^]*?viewBox="0 0 34 34"/);
+  // The write line leads with DSH's edit glyph.
+  expect(writing).toMatch(/data-activity-step-kind="edit"[^]*?viewBox="0 0 16 16"/);
 
   const written = renderTurn([
     ...process,
@@ -313,7 +312,7 @@ test('a running step line carries no timer of its own; the status line owns the 
     },
     { id: 'write-done-result', type: 'tool_result', content: 'ok', timestamp: startedAt + 500, metadata: { toolUseId: 'write-done' } },
   ], true);
-  expect(written).toMatch(/已写入 slide4\.html<\/span><svg[^>]*aria-hidden="true"/);
+  expect(written).toContain('已写入 slide4.html');
   expect(written).not.toContain('查看修改');
   expect(written).not.toContain('查看详情');
 
@@ -456,14 +455,14 @@ test('places result file cards above the reply time, model, credits, and actions
       timestamp: 55_000,
       metadata: { model: 'deepseek-flash', modelPresetId: ModelPresetId.Balanced },
     },
-  ], false, false, { artifacts: [artifact], enableMessageSpeech: true });
+  ], false, false, { artifacts: [artifact] });
 
   expect(html.match(/class="cowork-message-meta /g)).toHaveLength(1);
   expect(html.match(/12\.5 积分/g)).toHaveLength(1);
   expect(html).toContain('report.md');
   expect(html).toContain(`aria-label="${i18nService.t('coworkForkFromMessage')}"`);
   expect(html).toContain(`aria-label="${i18nService.t('copyToClipboard')}"`);
-  expect(html).toContain(`aria-label="${i18nService.t('coworkReadAloud')}"`);
+  expect(html).not.toContain('aria-label="朗读"');
 
   const replyIndex = html.indexOf('Report is ready.');
   const cardIndex = html.indexOf('artifact-preview-card-group');

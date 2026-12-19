@@ -25,6 +25,7 @@ import {
   type CoworkSideChatPermissionResult,
   CoworkSideChatStatus,
 } from '../../../shared/cowork/sideChat';
+import { ENABLE_VOICE_INPUT } from '../../../shared/featureFlags';
 import {
   type AttachmentIntakeError,
   formatAttachmentIntakeError,
@@ -602,7 +603,6 @@ const SideChatPanelContent: React.FC<SideChatPanelContentProps> = ({
             scrollContainerRef={scrollContainerRef}
             isStreaming={isRunning}
             readOnly
-            enableMessageSpeech
             compactMeta
             resolveLocalFilePath={resolveLocalFilePath}
             onLocateSelectedText={onLocateSelectedText}
@@ -765,16 +765,18 @@ const SideChatPanelContent: React.FC<SideChatPanelContentProps> = ({
                 />
               )}
 
-              <VoiceInputButton
-                buttonClassName="inline-flex h-7 w-7 shrink-0 items-center justify-center"
-                iconClassName="h-4 w-4"
-                isLoggedIn={isLoggedIn}
-                disabled={isRunning || !sideChat}
-                isQuotaExhausted={isAsrQuotaExhaustedToday}
-                isRecording={isVoiceRecording}
-                isRecognizing={isVoiceRecognizing}
-                onClick={handleVoiceButtonClick}
-              />
+              {ENABLE_VOICE_INPUT && (
+                <VoiceInputButton
+                  buttonClassName="inline-flex h-7 w-7 shrink-0 items-center justify-center"
+                  iconClassName="h-4 w-4"
+                  isLoggedIn={isLoggedIn}
+                  disabled={isRunning || !sideChat}
+                  isQuotaExhausted={isAsrQuotaExhaustedToday}
+                  isRecording={isVoiceRecording}
+                  isRecognizing={isVoiceRecognizing}
+                  onClick={handleVoiceButtonClick}
+                />
+              )}
 
               <button
                 type="button"

@@ -12,6 +12,7 @@ export const ArtifactWorkspaceIpc = {
   ProbeGitWorkspace: 'artifact:probeGitWorkspace',
   RenameFile: 'artifact:renameFile',
   ListDirectory: 'artifact:listWorkspaceDirectory',
+  SearchWorkspaceFiles: 'artifact:searchWorkspaceFiles',
 } as const;
 
 export type ArtifactWorkspaceIpc = typeof ArtifactWorkspaceIpc[keyof typeof ArtifactWorkspaceIpc];
@@ -50,6 +51,32 @@ export type ListWorkspaceDirectoryResponse =
       success: false;
       rootPath?: string;
       directoryPath?: string;
+      error: string;
+    };
+
+export interface SearchWorkspaceFilesRequest {
+  sessionId?: string;
+  cwd?: string;
+  query: string;
+  limit?: number;
+}
+
+export interface WorkspaceFileMatch {
+  relativePath: string;
+  name: string;
+  kind: WorkspaceDirectoryEntryKind;
+}
+
+export type SearchWorkspaceFilesResponse =
+  | {
+      success: true;
+      rootPath: string;
+      entries: WorkspaceFileMatch[];
+      truncated: boolean;
+    }
+  | {
+      success: false;
+      rootPath?: string;
       error: string;
     };
 

@@ -89,8 +89,8 @@ const AgentSidebarFilteredView: React.FC<AgentSidebarFilteredViewProps> = ({
 
   return (
     <div className="pb-3" role="tree" aria-label={i18nService.t('sidebarFilterResults')}>
-      <div className="sticky top-9 z-20 -mx-2.5 flex h-7 items-center gap-2 bg-[var(--lobster-sidebar-bg)] px-2.5">
-        <span className="min-w-0 flex-1 truncate pl-2.5 text-[11.5px] text-secondary/85">
+      <div className="sticky top-9 z-20 -mx-2 flex h-7 items-center gap-2 bg-[var(--lobster-sidebar-bg)] px-2">
+        <span className="min-w-0 flex-1 truncate pl-3 text-[11.5px] text-secondary/85">
           {i18nService.t('sidebarFilterActiveLabel')}
           <span className="font-medium text-foreground/85">{getSidebarTaskFilterSummary(filter)}</span>
           {showResultCount && (

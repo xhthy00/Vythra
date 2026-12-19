@@ -9,6 +9,14 @@ import WindowZoomIndicator from './components/window/WindowZoomIndicator';
 import { installCleanRichTextCopy } from './services/clipboardRichText';
 import { store } from './store';
 
+const platform = window.electron?.platform;
+if (platform) {
+  document.documentElement.dataset.platform = platform;
+  if (platform === 'darwin') {
+    document.documentElement.style.backgroundColor = 'transparent';
+  }
+}
+
 installCleanRichTextCopy(document);
 
 const rootElement = document.getElementById('root');

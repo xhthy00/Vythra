@@ -1,4 +1,4 @@
-import { ExclamationTriangleIcon, PuzzlePieceIcon } from '@heroicons/react/24/outline';
+import { PuzzlePieceIcon } from '@heroicons/react/24/outline';
 import { AgentId } from '@shared/agent';
 import { ENABLE_EXPERT_PLAZA_UI, ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '@shared/featureFlags';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,10 +25,12 @@ import {
   selectCoworkSessions,
   selectCurrentSessionId,
 } from '../store/selectors/coworkSelectors';
+import { getSidebarSurfaceClassName } from '../theme/frameSurface';
 import type { CoworkSessionSummary } from '../types/cowork';
 import { MainView } from '../types/navigation';
 import { getAgentDisplayNameById } from '../utils/agentDisplay';
 import { getAccountConnectionState } from './accountConnectionState';
+import BatchDeleteConfirmDialog from './agentSidebar/BatchDeleteConfirmDialog';
 import {
   type AgentSidebarBatchItem,
   AgentSidebarBatchItemKind,
@@ -42,13 +44,13 @@ import {
 import SidebarTaskSearchButton from './agentSidebar/SidebarTaskSearchButton';
 import { DEFAULT_SIDEBAR_TASK_FILTER, type SidebarTaskFilter } from './agentSidebar/taskFilter';
 import { useShortcutHint } from './agentSidebar/useShortcutHint';
-import Modal from './common/Modal';
 import {
   type CoworkTaskSearchRequestEventDetail,
   CoworkTaskSearchRequestSource,
   CoworkUiEvent,
 } from './cowork/constants';
 import CoworkSearchModal from './cowork/CoworkSearchModal';
+import SemanticDataControl from './cowork/SemanticDataControl';
 import {
   getDshPluginPanelKey,
   getSidebarPluginPanels,
@@ -61,7 +63,6 @@ import ComposeIcon from './icons/ComposeIcon';
 import SidebarAutomationIcon from './icons/SidebarAutomationIcon';
 import SidebarExpertIcon from './icons/SidebarExpertIcon';
 import SidebarLibraryIcon from './icons/SidebarLibraryIcon';
-import SemanticDataControl from './cowork/SemanticDataControl';
 import SidebarToggleIcon from './icons/SidebarToggleIcon';
 import TrashIcon from './icons/TrashIcon';
 import LoginButton from './LoginButton';
@@ -110,24 +111,31 @@ interface SidebarProps {
   hideLogin?: boolean;
 }
 
-const DEFAULT_SIDEBAR_WIDTH = 260;
-const MIN_SIDEBAR_WIDTH = 220;
+const DEFAULT_SIDEBAR_WIDTH = 280;
+const MIN_SIDEBAR_WIDTH = 264;
 const MAX_SIDEBAR_WIDTH = 420;
 const SIDEBAR_COLLAPSE_TRANSITION_MS = 200;
 const SIDEBAR_LOGIN_PROMO_TIP_DURATION_MS = 5000;
 
 const normalizeAgentId = (agentId?: string | null) => agentId?.trim() || AgentId.Main;
+// DSH sidebar geometry: 32px panel rows with 12px rounding, a 16px leading
+// glyph and a 6px label gap. The 8px inline inset keeps the glyph column at
+// x=20, level with DSH's panel list.
 const sidebarNavItemBaseClassName =
-  'group w-full inline-flex min-h-[34px] py-1 items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[length:var(--lobster-text-sidebarCompact)] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35';
+  'group w-full inline-flex min-h-8 items-center gap-1.5 rounded-xl border-x-[3px] border-transparent bg-clip-padding px-[9px] py-[5px] text-left text-[length:var(--lobster-text-sidebarCompact)] leading-[22px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35';
 const sidebarNavItemClassName =
-  `${sidebarNavItemBaseClassName} font-normal text-foreground/90 hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground`;
+  `${sidebarNavItemBaseClassName} font-normal text-foreground hover:bg-[var(--lobster-sidebar-item-hover)]`;
 const activeSidebarNavItemClassName =
-  `${sidebarNavItemBaseClassName} sidebar-item-active font-medium text-foreground bg-[var(--lobster-sidebar-item-hover)]`;
+  `${sidebarNavItemBaseClassName} sidebar-item-active font-normal text-foreground bg-[var(--lobster-sidebar-item-hover)]`;
 const sidebarNavIconClassName =
-  'h-[17px] w-[17px] shrink-0 text-foreground/65 transition-colors group-hover:text-foreground';
-const activeSidebarNavIconClassName = 'h-[17px] w-[17px] shrink-0 text-current';
+  'h-4 w-4 shrink-0 text-current transition-colors';
+const activeSidebarNavIconClassName = 'h-4 w-4 shrink-0 text-current';
+// DSH's New Session bar: 38px tall, bordered white elevated fill, 12px radius,
+// and a centered icon + label. Panel rows below stay on the 32px rhythm.
+const sidebarNewSessionClassName =
+  'group relative flex h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border-[0.5px] border-foreground/12 bg-surface px-3 py-2 text-[length:var(--lobster-text-sidebarCompact)] font-medium leading-[22px] text-foreground transition-colors duration-150 hover:bg-[var(--lobster-sidebar-item-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35';
 const sidebarBottomIconButtonClassName =
-  `inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`;
+  `inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`;
 
 type SidebarAnalyticsSource = 'home_sidebar' | 'home_agent_sidebar';
 
@@ -279,8 +287,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   const resizeStartWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH);
   const previousBodyCursorRef = useRef('');
   const agentScrollContainerRef = useRef<HTMLDivElement>(null);
-  const isWindows = window.electron.platform === 'win32';
-  const isMac = window.electron.platform === 'darwin';
+  const platform = window.electron.platform;
+  const isWindows = platform === 'win32';
+  const isMac = platform === 'darwin';
   const showHeaderRow = !isWindows;
   const isWindowFullscreen = useIsWindowFullscreen();
   const toggleSidebarShortcutHint = useShortcutHint(ShortcutAction.ToggleSidebar);
@@ -688,6 +697,15 @@ const Sidebar: React.FC<SidebarProps> = ({
     setShowBatchDeleteConfirm(true);
   }, [batchAgentId, getBatchSelectionSummary, selectedKeys.size]);
 
+  const handleBatchDeleteCancel = useCallback(() => {
+    reportSidebarAction('batch_delete_cancel', {
+      source: 'home_agent_sidebar',
+      agentType: batchAgentId === AgentId.Main ? 'main' : 'custom',
+      ...getBatchSelectionSummary(),
+    });
+    setShowBatchDeleteConfirm(false);
+  }, [batchAgentId, getBatchSelectionSummary]);
+
   const handleBatchDelete = useCallback(async () => {
     if (selectedKeys.size === 0) return;
     const items = Array.from(selectedKeys)
@@ -725,7 +743,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         selectedSubagentCount: 0,
         selectableCount: batchSelectableItems.length,
       });
-      return;
+      throw new Error(i18nService.t('deleteTaskFailed'));
     }
     reportSidebarAction('batch_delete_success', {
       source: 'home_agent_sidebar',
@@ -822,9 +840,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       data-skin-sidebar="true"
-      className={`relative h-full shrink-0 bg-[var(--lobster-sidebar-bg)] ${
-        isCollapsed ? '' : 'border-r border-border'
-      } ${isResizing ? '' : 'sidebar-transition'}`}
+      data-window-fullscreen={isMac && isWindowFullscreen ? '' : undefined}
+      className={`relative h-full shrink-0 ${getSidebarSurfaceClassName(platform, isCollapsed)} ${
+        isResizing ? '' : 'sidebar-transition'
+      }`}
       style={{ width: isCollapsed ? 0 : sidebarWidth }}
     >
       <div className="h-full w-full overflow-hidden">
@@ -837,13 +856,13 @@ const Sidebar: React.FC<SidebarProps> = ({
           transitionDuration: `${SIDEBAR_COLLAPSE_TRANSITION_MS}ms`,
         }}
       >
-      <div className="pt-2.5 pb-2.5">
+      <div className={showHeaderRow ? 'pt-2.5' : ''}>
         {showHeaderRow && (
           <div
             // When left-aligned, 13px (not 12px) puts the toggle icon's drawn edge in line
             // with the nav icons below, whose artwork sits about 1.6px further in.
             className={`draggable sidebar-header-drag h-8 flex items-center ${
-              alignHeaderStart ? 'justify-start gap-0.5 pl-[13px] pr-2.5' : 'justify-end gap-0.5 px-2.5'
+              alignHeaderStart ? 'justify-start gap-1 pl-3 pr-2' : 'justify-end gap-1 px-2'
             }`}
           >
             {!isWindows && (
@@ -864,10 +883,10 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     type="button"
                     onClick={onToggleCollapse}
-                    className={`non-draggable h-8 w-8 inline-flex items-center justify-center rounded-lg text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground transition-colors ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
+                    className={`non-draggable h-7 w-7 inline-flex items-center justify-center rounded-lg text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground transition-colors ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
                     aria-label={toggleSidebarLabel}
                   >
-                    <SidebarToggleIcon className="h-[18px] w-[18px]" isCollapsed={isCollapsed} />
+                    <SidebarToggleIcon className="h-4 w-4" isCollapsed={isCollapsed} />
                   </button>
                 </Tooltip>
                 {!isCollapsed && (
@@ -886,30 +905,32 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
         {/* Keep the highlighted nav item clear of the icon row above it; Windows has no row here. */}
-        <div className={`${showHeaderRow ? 'mt-2.5' : 'mt-[6px]'} space-y-0.5 px-2.5`}>
-          <button
-            type="button"
-            data-onboarding-target="new-task"
-            onClick={() => {
-              reportSidebarAction('new_task', { activeView, isCollapsed });
-              onNewChat();
-            }}
-            className={isNewTaskViewActive
-              ? activeSidebarNavItemClassName
-              : `${sidebarNavItemBaseClassName} font-medium text-foreground/90 hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground`}
-            aria-current={isNewTaskViewActive ? 'page' : undefined}
-          >
-            <ComposeIcon className={isNewTaskViewActive ? activeSidebarNavIconClassName : sidebarNavIconClassName} />
-            <span className="min-w-0 flex-1 truncate">{i18nService.t('newChat')}</span>
-            {newChatShortcutHint && (
-              <span
-                aria-hidden="true"
-                className="shrink-0 text-[11px] font-normal tracking-wide text-secondary/80 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-              >
-                {newChatShortcutHint}
+        <div className={`${showHeaderRow ? 'mt-2.5' : 'mt-[6px]'} space-y-0.5 px-2`}>
+          <div className="mb-1 px-1">
+            <button
+              type="button"
+              data-onboarding-target="new-task"
+              onClick={() => {
+                reportSidebarAction('new_task', { activeView, isCollapsed });
+                onNewChat();
+              }}
+              className={sidebarNewSessionClassName}
+              aria-current={isNewTaskViewActive ? 'page' : undefined}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <ComposeIcon className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 truncate">{i18nService.t('newChat')}</span>
               </span>
-            )}
-          </button>
+              {newChatShortcutHint && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 shrink-0 text-[11px] font-normal tracking-wide text-secondary/80 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                >
+                  {newChatShortcutHint}
+                </span>
+              )}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -1033,11 +1054,10 @@ const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
       </div>
-      <div className="mx-3 shrink-0 border-t border-border" role="separator" />
-      <div className="relative min-h-0 flex-1">
+      <div className="relative mt-2.5 min-h-0 flex-1">
         <div
           ref={agentScrollContainerRef}
-          className="scrollbar-hidden h-full overflow-y-auto px-2.5 pb-10"
+          className="scrollbar-hidden h-full overflow-y-auto px-2 pb-10"
           onScroll={handleAgentScroll}
         >
           <MyAgentSidebarTree
@@ -1083,9 +1103,9 @@ const Sidebar: React.FC<SidebarProps> = ({
         currentSessionId={currentSessionId}
         onSelectSession={handleSelectSession}
       />
-      {!isBatchMode && updateNotice && <div className="non-draggable px-2.5 pb-1.5 pt-1">{updateNotice}</div>}
+      {!isBatchMode && updateNotice && <div className="non-draggable px-2 pb-1.5 pt-1">{updateNotice}</div>}
       {isBatchMode ? (
-        <div className="border-t border-border px-2.5 pb-2.5 pt-2">
+        <div className="px-2 pb-2.5 pt-2">
           <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
             <span className="min-w-0 truncate text-xs text-secondary">
               {i18nService
@@ -1128,7 +1148,8 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
       ) : (
-        <div className="border-t border-border px-2.5 py-2">
+        <div className="px-2 py-1">
+          {(!hideLogin || ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC) && (
           <div className="flex items-center justify-between gap-2">
             {!hideLogin && (
               <div className="min-w-0 shrink-0">
@@ -1160,31 +1181,33 @@ const Sidebar: React.FC<SidebarProps> = ({
                   }}
                 />
               )}
-              <Tooltip
-                className="shrink-0"
-                position={TooltipPosition.Top}
-                align={TooltipAlign.End}
-                bubbleClassName={SIDEBAR_HEADER_TOOLTIP_BUBBLE_CLASS_NAME}
-                content={(
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>{i18nService.t('settings')}</span>
-                    {settingsShortcutHint && (
-                      <span className="text-white/55">{settingsShortcutHint}</span>
-                    )}
-                  </span>
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => onShowSettings()}
-                  className={sidebarBottomIconButtonClassName}
-                  aria-label={i18nService.t('settings')}
-                >
-                  <Cog6ToothIcon className="h-[17px] w-[17px] shrink-0" />
-                </button>
-              </Tooltip>
             </div>
           </div>
+          )}
+          <Tooltip
+            className="w-full min-w-0"
+            position={TooltipPosition.Top}
+            align={TooltipAlign.Start}
+            bubbleClassName={SIDEBAR_HEADER_TOOLTIP_BUBBLE_CLASS_NAME}
+            content={(
+              <span className="inline-flex items-center gap-1.5">
+                <span>{i18nService.t('settings')}</span>
+                {settingsShortcutHint && (
+                  <span className="text-white/55">{settingsShortcutHint}</span>
+                )}
+              </span>
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onShowSettings()}
+              className={`flex h-[42px] w-full min-w-0 items-center gap-1.5 rounded-xl border-x-[3px] border-transparent bg-clip-padding px-[9px] text-left text-[length:var(--lobster-text-sidebarCompact)] leading-[22px] text-foreground transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
+              aria-label={i18nService.t('settings')}
+            >
+              <Cog6ToothIcon className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{i18nService.t('settings')}</span>
+            </button>
+          </Tooltip>
         </div>
       )}
       {remoteOpen && <RemoteControlPopover anchorRef={remoteControlButton} onClose={closeRemote}
@@ -1192,54 +1215,12 @@ const Sidebar: React.FC<SidebarProps> = ({
         onOpenDeviceManagement={hideDeviceManagement ? undefined : () => onShowSettings({ initialTab: SettingsTabId.RemoteDevices })} />}
       {/* Batch Delete Confirmation Modal */}
       {showBatchDeleteConfirm && (
-        <Modal
-          onClose={() => {
-            reportSidebarAction('batch_delete_cancel', {
-              source: 'home_agent_sidebar',
-              agentType: batchAgentId === AgentId.Main ? 'main' : 'custom',
-              ...getBatchSelectionSummary(),
-            });
-            setShowBatchDeleteConfirm(false);
-          }}
-          className="w-full max-w-sm mx-4 bg-surface rounded-2xl shadow-xl overflow-hidden"
-        >
-          <div className="flex items-center gap-3 px-5 py-4">
-            <div className="p-2 rounded-full bg-red-100 dark:bg-red-900/30">
-              <ExclamationTriangleIcon className="h-5 w-5 text-red-600 dark:text-red-500" />
-            </div>
-            <h2 className="text-base font-semibold text-foreground">
-              {i18nService.t('batchDeleteConfirmTitle')}
-            </h2>
-          </div>
-          <div className="px-5 pb-4">
-            <p className="text-sm text-secondary">
-              {i18nService
-                .t('batchDeleteConfirmMessage')
-                .replace('{count}', String(selectedKeys.size))}
-            </p>
-          </div>
-          <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-border">
-            <button
-              onClick={() => {
-                reportSidebarAction('batch_delete_cancel', {
-                  source: 'home_agent_sidebar',
-                  agentType: batchAgentId === AgentId.Main ? 'main' : 'custom',
-                  ...getBatchSelectionSummary(),
-                });
-                setShowBatchDeleteConfirm(false);
-              }}
-              className="px-4 py-2 text-sm font-medium rounded-lg text-secondary hover:bg-surface-raised transition-colors"
-            >
-              {i18nService.t('cancel')}
-            </button>
-            <button
-              onClick={handleBatchDelete}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors"
-            >
-              {i18nService.t('batchDelete')} ({selectedKeys.size})
-            </button>
-          </div>
-        </Modal>
+        <BatchDeleteConfirmDialog
+          count={selectedKeys.size}
+          onDelete={handleBatchDelete}
+          onClose={() => setShowBatchDeleteConfirm(false)}
+          onCancel={handleBatchDeleteCancel}
+        />
       )}
       </div>
       </div>

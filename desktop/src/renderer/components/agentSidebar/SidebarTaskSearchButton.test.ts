@@ -19,8 +19,8 @@ describe('SidebarTaskSearchButton', () => {
       // The styled Tooltip (label + shortcut) replaces the native title, which macOS hides here.
       expect(html).not.toContain('title=');
       expect(html).toContain('sidebar-search-icon-flip');
-      expect(html).toContain('h-8 w-8');
-      expect(html).toContain('h-[18px] w-[18px]');
+      expect(html).toContain('h-7 w-7');
+      expect(html).toContain('h-4 w-4');
       expect(html).toContain('aria-hidden="true"');
       expect(html).toContain('non-draggable');
       expect(html).not.toContain(`>${label}<`);

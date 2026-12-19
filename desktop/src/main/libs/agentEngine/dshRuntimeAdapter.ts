@@ -5303,6 +5303,9 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
       const data = publicDshEventData(evType, ev.data, turn.privateSettingsCalls);
       const eventTurnNumber = typeof data.turn === 'number' ? data.turn : null;
 
+      if (evType === 'workspace-root/change' && typeof data.cwd === 'string') {
+        this.emit('sessionDirectory', turn.dshSessionId, data.cwd);
+      }
       if (evType === 'turn/start' || evType === 'todo/write') {
         this.emit('sessionTodos', turn.dshSessionId, evType === 'turn/start' ? null : data.todos);
       }

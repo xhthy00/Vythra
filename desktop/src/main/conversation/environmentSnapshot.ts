@@ -64,7 +64,13 @@ function quotePatchPath(value: string): string {
   return JSON.stringify(value).replace(/\\u00([0-9a-f]{2})/gi, (_match, hex: string) => `\\${parseInt(hex, 16).toString(8).padStart(3, '0')}`);
 }
 
-function newFilePatch(name: string, data: Buffer, mode: string): { counts: LineCounts; diff: string } {
+function newFilePatch(name: string, data: Buffer, mode: string, summaryOnly: boolean): { counts: LineCounts; diff: string } {
+  if (summaryOnly) {
+    if (data.includes(0)) return { counts: { added: null, removed: null }, diff: '' };
+    let added = data.length && data[data.length - 1] !== 10 ? 1 : 0;
+    for (const byte of data) if (byte === 10) added++;
+    return { counts: { added, removed: 0 }, diff: '' };
+  }
   const before = quotePatchPath(`a/${name}`);
   const after = quotePatchPath(`b/${name}`);
   const header = `diff --git ${before} ${after}\nnew file mode ${mode}\n`;
@@ -79,7 +85,7 @@ function newFilePatch(name: string, data: Buffer, mode: string): { counts: LineC
   return { counts: { added: lines.length, removed: 0 }, diff };
 }
 
-export async function inspectNewFile(root: string, entry: StatusEntry): Promise<{ counts: LineCounts; diff: string } | null> {
+export async function inspectNewFile(root: string, entry: StatusEntry, summaryOnly = false): Promise<{ counts: LineCounts; diff: string } | null> {
   // Git returns forward slashes on Windows; normalize before the containment check.
   root = path.resolve(root);
   const file = path.resolve(root, entry.path);
@@ -93,7 +99,7 @@ export async function inspectNewFile(root: string, entry: StatusEntry): Promise<
   if (!info) return null;
   if (info.isSymbolicLink()) {
     const target = await readlink(file, { encoding: 'buffer' }).catch((): null => null);
-    return target ? newFilePatch(entry.path, target, '120000') : null;
+    return target ? newFilePatch(entry.path, target, '120000', summaryOnly) : null;
   }
   if (!info.isFile() || info.size > MAX_NEW_FILE_BYTES) return null;
   // Do not follow a symlink if the file is replaced between lstat and opening it.
@@ -109,13 +115,13 @@ export async function inspectNewFile(root: string, entry: StatusEntry): Promise<
       if (!bytesRead) break;
       length += bytesRead;
     }
-    return length > MAX_NEW_FILE_BYTES ? null : newFilePatch(entry.path, buffer.subarray(0, length), info.mode & 0o111 ? '100755' : '100644');
+    return length > MAX_NEW_FILE_BYTES ? null : newFilePatch(entry.path, buffer.subarray(0, length), info.mode & 0o111 ? '100755' : '100644', summaryOnly);
   } catch { return null; } finally { await handle.close(); }
 }
 
-export async function readEnvironmentSnapshot(cwd: string): Promise<EnvironmentSnapshot> {
+export async function readEnvironmentSnapshot(cwd: string, options: { summaryOnly?: boolean; signal?: AbortSignal } = {}): Promise<EnvironmentSnapshot> {
   const empty: EnvironmentSnapshot = { isGitRepository: false, cwd, branch: null, added: 0, removed: 0, changedFiles: [], totalChangedFiles: 0, statsIncomplete: false, diff: '', truncated: false };
-  const git = async (...args: string[]) => (await exec('git', ['--no-optional-locks', '-C', cwd, ...args], { timeout: 5000, maxBuffer: 2 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' } })).stdout;
+  const git = async (...args: string[]) => (await exec('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', cwd, ...args], { signal: options.signal, windowsHide: true, timeout: 5000, maxBuffer: 2 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' } })).stdout;
   try { if ((await git('rev-parse', '--is-inside-work-tree')).trim() !== 'true') return empty; } catch { return empty; }
   const root = (await git('rev-parse', '--show-toplevel')).trim();
   const branch = (await git('rev-parse', '--abbrev-ref', 'HEAD').catch(() => git('symbolic-ref', '--short', 'HEAD'))).trim();
@@ -125,7 +131,7 @@ export async function readEnvironmentSnapshot(cwd: string): Promise<EnvironmentS
   const [statusText, numstat, trackedDiff] = await Promise.all([
     git('status', '--porcelain=v1', '-z', '--untracked-files=all', '--find-renames'),
     baseRevision ? git('diff', '--no-ext-diff', '--no-textconv', '--find-renames', '--numstat', '-z', baseRevision) : '',
-    baseRevision ? git('diff', '--no-ext-diff', '--no-textconv', '--find-renames', baseRevision).catch((error: unknown) => {
+    baseRevision && !options.summaryOnly ? git('diff', '--no-ext-diff', '--no-textconv', '--find-renames', baseRevision).catch((error: unknown) => {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && 'stdout' in error && typeof error.stdout === 'string') {
         truncated = true;
         return error.stdout;
@@ -146,6 +152,7 @@ export async function readEnvironmentSnapshot(cwd: string): Promise<EnvironmentS
   const changedFiles: EnvironmentSnapshot['changedFiles'] = [];
   let statsIncomplete = false;
   for (const entry of entries) {
+    options.signal?.throwIfAborted();
     const needsWorktreeRead = !hasHead || entry.status === '??';
     if (changedFiles.length >= MAX_FILES) {
       truncated = true;
@@ -156,7 +163,7 @@ export async function readEnvironmentSnapshot(cwd: string): Promise<EnvironmentS
     if (needsWorktreeRead) {
       // Without HEAD all current files are additions against an empty baseline. Reading
       // them directly includes unstaged edits without writing an alternate index/tree.
-      const inspected = await inspectNewFile(root, entry);
+      const inspected = await inspectNewFile(root, entry, options.summaryOnly);
       if (inspected) {
         item = inspected.counts;
         added += item.added ?? 0; removed += item.removed ?? 0;

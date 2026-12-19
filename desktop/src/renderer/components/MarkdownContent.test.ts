@@ -6,7 +6,7 @@ import { getLocalFileProtocolPath } from '../../main/artifactLocalFileProtocol';
 import {
   MARKDOWN_DEFERRED_HYDRATION_CHAR_THRESHOLD,
 } from '../utils/markdownBlocks';
-import { clearSettledMessageMarkdown, getCachedMessageSpeechAvailability, getSettledMessageMarkdown } from '../utils/settledMessageMarkdown';
+import { clearSettledMessageMarkdown, getSettledMessageMarkdown } from '../utils/settledMessageMarkdown';
 import { parseUserMessageForDisplay } from '../utils/userMessageDisplay';
 import MarkdownContent, {
   convertLatexMathDelimiters,
@@ -40,12 +40,9 @@ test('history preparation and remount share sanitized syntax, including across c
   expect(render(source)).toBe(renderMarkdown(source));
   expect(render(source)).toContain('href="https://example.com/old"');
   doc.blocks.forEach((block, index) => expect(block.tree).toBe(trees[index]));
-  expect(getCachedMessageSpeechAvailability(messageId, source)).toBe(true);
 
   const edited = '![only an image](https://example.com/img.png)';
   expect(render(edited)).not.toContain('example.com/old');
-  expect(getCachedMessageSpeechAvailability(messageId, edited)).toBe(false);
-  expect(getCachedMessageSpeechAvailability(messageId, source)).toBeUndefined();
   clearSettledMessageMarkdown();
 });
 
@@ -55,7 +52,6 @@ test('the history cache evicts older syntax and leaves live tails and oversized 
   expect(getSettledMessageMarkdown('old', 'x'.repeat(30_000))).not.toBe(first);
   expect(getSettledMessageMarkdown('giant', 'x'.repeat(100_000))).toBeUndefined();
   renderToStaticMarkup(React.createElement(MarkdownContent, { content: 'still streaming', messageId: 'live', isStreaming: true }));
-  expect(getCachedMessageSpeechAvailability('live', 'still streaming')).toBeUndefined();
   clearSettledMessageMarkdown();
 });
 

@@ -39,6 +39,7 @@ import {
   getShellCommandDescription,
   getStreamingTextSignature,
   getThinkingFirstLineSummary,
+  getThinkingLiveSummary,
   getThinkingPhaseLabels,
   getToolDisplayName,
   getToolInputSummary,
@@ -704,6 +705,15 @@ test('thinking first-line summary strips signatures, bold markers, and heading p
   expect(getThinkingFirstLineSummary('<signature>unclosed')).toBeNull();
   expect(getThinkingFirstLineSummary('   \n\t  ')).toBeNull();
   expect(getThinkingFirstLineSummary('x'.repeat(200))).toHaveLength(160);
+});
+
+test('live thinking preview follows the latest paragraph whose first line completed', () => {
+  expect(getThinkingLiveSummary('first line\nstill going')).toBe('first line');
+  expect(getThinkingLiveSummary('first line\nstill going\n\nNext paragraph first line\nmore'))
+    .toBe('Next paragraph first line');
+  expect(getThinkingLiveSummary('first line\n\nnext line still streaming')).toBe('first line');
+  expect(getThinkingLiveSummary('no newline yet')).toBeNull();
+  expect(getThinkingLiveSummary('<signature>abc</signature>\n**Plan**\nmore')).toBe('Plan');
 });
 
 test('activity header label summarizes commands, reads, and edits in natural language', () => {

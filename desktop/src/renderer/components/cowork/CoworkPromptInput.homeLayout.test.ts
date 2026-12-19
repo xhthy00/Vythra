@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { configureStore } from '@reduxjs/toolkit';
 import { AgentSource } from '@shared/agent/constants';
 import { AuthSessionStatus } from '@shared/auth/constants';
@@ -170,8 +172,15 @@ function renderPrompt(options: {
   );
 }
 
-describe('CoworkPromptInput unified top-cap home layout', () => {
-  test('wraps folder and agent in a top-cap shell above the nested home card and moves permission inside the card', () => {
+describe('CoworkPromptInput home layout', () => {
+  test('keeps the DSH home headline-to-workspace-row cluster gap', () => {
+    const view = fs.readFileSync(path.join(__dirname, 'CoworkView.tsx'), 'utf8');
+    // DSH's hero stack: 12px under the headline + 8px stack gap + 4px row
+    // margin-top. The prompt then sits 8px under the workspace row.
+    expect(view).toContain('mt-auto mb-3 shrink-0 px-4 text-center [container-type:inline-size]');
+  });
+
+  test('puts folder and agent in a context row above the DSH-style home card and keeps permission inside the card', () => {
     const html = renderPrompt();
     const trayIndex = html.indexOf('data-prompt-context-tray');
     const cardIndex = html.indexOf('data-onboarding-target="home-prompt"');
@@ -181,9 +190,17 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     expect(trayIndex).toBeGreaterThan(-1);
     expect(cardIndex).toBeGreaterThan(trayIndex);
     expect(permissionIndex).toBeGreaterThan(cardIndex);
-    // Unified outer top-cap shell replaces the old bottom gray tray.
-    expect(html).toContain('rounded-[24px]');
-    expect(html).toContain('rounded-[23px]');
+    // DSH's hero puts the workspace row above the panel; the card owns the
+    // 28px radius and elevation, with no filled outer top-cap.
+    expect(html).toContain('flex flex-col gap-2 rounded-[28px]');
+    // DSH's hero rows: the workspace row is inset 20/16px, 2px between chips,
+    // and 4px below the 8px composer-stack gap.
+    expect(html).toContain('mt-1 flex h-7 items-center gap-0.5 pl-5 pr-4');
+    expect(html).toContain('h-3.5 w-3.5 shrink-0 text-[color:var(--composer-caption)]');
+    expect(html).toContain('opacity="0.16"');
+    expect(html).toContain('cowork-composer-card');
+    expect(html).not.toContain('rounded-[23px]');
+    expect(html).not.toContain('bg-surface-raised shadow-composer');
     expect(html).not.toContain('bg-black/[0.035]');
     expect(html).not.toContain('-mt-6');
     // Folder and agent appear in the top-cap strip before the nested white card.
@@ -267,7 +284,7 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     expect(footerStart).toBeGreaterThan(-1);
     const footerHtml = html.slice(footerStart);
     expect(footerHtml).toContain('mt-1.5 flex min-h-4 items-center justify-center px-4');
-    expect(footerHtml).toContain(`text-[11px] leading-4 text-muted opacity-85">${disclaimer}</span>`);
+    expect(footerHtml).toContain(`text-[length:var(--composer-meta-size)] leading-[var(--composer-meta-leading)] text-muted opacity-85">${disclaimer}</span>`);
     expect(footerHtml).not.toContain('ai-toolbox');
     expect(footerHtml).not.toContain('网站开发');
     expect(footerHtml).not.toContain('data-session-telemetry-bar="true"');
@@ -318,5 +335,39 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     expect(footerHtml).not.toContain('241 tok/s');
     expect(footerHtml).not.toContain('ai-toolbox');
     expect(footerHtml).not.toContain('网站开发');
+  });
+
+  test('uses the DSH composer type scale for the draft, toolbar and footer', () => {
+    const sessionHtml = renderPrompt({
+      session: activeSession,
+      readOnlyContextTrailingText: i18nService.t('aiGeneratedDisclaimer'),
+    });
+
+    // Draft: 14px / 24px at the default UI type preference, one-line docked floor.
+    expect(sessionHtml).toContain('text-[length:var(--composer-body-size)] leading-[var(--composer-body-leading)]');
+    expect(sessionHtml).toMatch(/<textarea[^>]*rows="1"/);
+    expect(sessionHtml).not.toContain('lobster-text-promptLarge');
+    // Toolbar chips: 13px / 20px; footer caption: 12px / 20px.
+    expect(sessionHtml).toContain('text-[length:var(--composer-secondary-size,13px)]');
+    expect(sessionHtml).toContain('text-[length:var(--composer-meta-size)] leading-[var(--composer-meta-leading)]');
+    // DSH input surface: 28px panel, caption placeholder and soft elevation.
+    for (const html of [renderPrompt(), sessionHtml]) {
+      expect(html).toContain('cowork-composer-card');
+      expect(html).toContain('text-[color:var(--composer-ink)]');
+      expect(html).toContain('placeholder:text-[color:var(--composer-caption)]');
+      expect(html).not.toContain('shadow-composer');
+    }
+  });
+
+  test('hides the voice input entry while the voice input feature is disabled', () => {
+    const voiceLabel = i18nService.t('voiceInput');
+    for (const html of [
+      renderPrompt(),
+      renderPrompt({ session: activeSession }),
+      renderPrompt({ narrow: true, showFolderSelector: false }),
+    ]) {
+      expect(html).not.toContain(`aria-label="${voiceLabel}"`);
+      expect(html).not.toContain(`title="${voiceLabel}"`);
+    }
   });
 });

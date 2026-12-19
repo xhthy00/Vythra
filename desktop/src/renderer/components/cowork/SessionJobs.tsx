@@ -1,10 +1,12 @@
-import { CheckIcon, ChevronDownIcon, StopIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import { ChevronDownIcon, StopIcon } from '@heroicons/react/24/solid';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
 import { JOB_LOG_LIMIT, type JobChunk, type SessionJob } from '../../../shared/dshEngine/sessionTasks';
 import { copyTextToClipboard } from '../../services/clipboard';
 import { i18nService } from '../../services/i18n';
 import { formatElapsedDuration } from './messageDisplayUtils';
-import { TaskSpinner, useSessionTasks } from './SessionTasks';
+import { type ActivityStatus, ActivityStatusIcon } from './SessionActivityStatusIcon';
+import { useSessionTasks } from './SessionTasks';
 
 interface LogState {
   chunks: JobChunk[];
@@ -28,6 +30,20 @@ export function appendLog(previous: LogState, more: JobChunk[], truncated: boole
 }
 
 type Notify = { onNotify: (message: string) => void };
+
+function jobActivityStatus(job: SessionJob): ActivityStatus {
+  switch (job.status) {
+    case 'running':
+    case 'stopping':
+      return 'running';
+    case 'completed':
+      return 'done';
+    case 'failed':
+      return 'failed';
+    case 'killed':
+      return 'canceled';
+  }
+}
 
 function JobOutput({ job, onNotify }: Notify & { job: SessionJob }) {
   const subscribe = useSessionTasks()?.subscribeLog;
@@ -69,6 +85,12 @@ function JobOutput({ job, onNotify }: Notify & { job: SessionJob }) {
 
 function JobRow({ job, expanded, toggle, onNotify }: Notify & { job: SessionJob; expanded: boolean; toggle: () => void }) {
   const watch = useSessionTasks()?.watch;
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
   const [busy, setBusy] = useState(false);
   const live = job.status === 'running' || job.status === 'stopping';
   const [now, setNow] = useState(Date.now);
@@ -79,6 +101,8 @@ function JobRow({ job, expanded, toggle, onNotify }: Notify & { job: SessionJob;
   }, [live]);
   const stop = async () => {
     if (busy || !watch) return;
+    if (!armed) { setArmed(true); return; }
+    setArmed(false);
     setBusy(true);
     try {
       if (!await watch.stopJob(job.id)) onNotify(i18nService.t('coworkJobStopError'));
@@ -96,18 +120,20 @@ function JobRow({ job, expanded, toggle, onNotify }: Notify & { job: SessionJob;
   return (
     <div>
       <div className="flex items-center gap-1">
-        <button type="button" className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left hover:bg-surface-raised"
+        <button type="button" className="session-panel-row flex-1"
           aria-expanded={expanded} onClick={toggle} title={[job.label, status, job.progress || job.detail].filter(Boolean).join('\n')}>
-          {live ? <TaskSpinner /> : job.status === 'completed' ? <CheckIcon className="h-3.5 w-3.5 shrink-0 text-secondary" />
-            : <XMarkIcon className="h-3.5 w-3.5 shrink-0 text-secondary" />}
+          <span className="session-panel-row-status">
+            <ActivityStatusIcon status={jobActivityStatus(job)} />
+          </span>
           <span className="min-w-0 flex-1 truncate text-foreground">{job.label}</span>
           <span className="shrink-0 text-xs text-secondary">{job.status === 'running' ? elapsed : status}</span>
           <ChevronDownIcon className={`h-3.5 w-3.5 shrink-0 text-secondary ${expanded ? 'rotate-180' : ''}`} />
         </button>
         {expanded && job.status === 'running' && (
           <button type="button" disabled={busy} aria-label={i18nService.t('stop') + ' ' + job.label} title={i18nService.t('stop')}
-            onClick={stop} className="rounded-md p-1.5 text-secondary hover:bg-surface-raised hover:text-foreground disabled:opacity-40">
-            <StopIcon className="h-3.5 w-3.5" />
+            onBlur={() => setArmed(false)} onClick={stop} className="rounded-md p-1.5 text-secondary hover:bg-surface-raised hover:text-foreground disabled:opacity-40">
+            {armed ? <span className="text-xs text-danger">{i18nService.getLanguage?.() !== 'en' ? '确认停止' : 'Confirm stop'}</span>
+              : <StopIcon className="h-3.5 w-3.5" />}
           </button>
         )}
       </div>
@@ -116,20 +142,8 @@ function JobRow({ job, expanded, toggle, onNotify }: Notify & { job: SessionJob;
   );
 }
 
-export function SessionJobs({ onNotify }: Notify) {
-  const jobs = useSessionTasks()?.jobs;
+export function SessionJobs({ jobs, onNotify }: Notify & { jobs: SessionJob[] }) {
   const [selected, setSelected] = useState<string | null>(null);
-  if (!jobs?.length) return null;
-  const title = i18nService.t('coworkBackgroundJobs');
-  return (
-    <section aria-label={title} className="mt-2 border-t border-border pt-2 text-[13px]">
-      <h3 className="mb-0.5 flex items-center gap-1.5 px-1 text-secondary">
-        {title}<span className="rounded-full bg-surface-raised px-1.5 text-[11px] font-medium">{jobs.length}</span>
-      </h3>
-      <div className="max-h-[min(60vh,480px)] overflow-y-auto overscroll-contain">
-        {jobs.map(job => <JobRow key={job.id} job={job} expanded={selected === job.id}
-          toggle={() => setSelected(selected === job.id ? null : job.id)} onNotify={onNotify} />)}
-      </div>
-    </section>
-  );
+  return <>{jobs.map(job => <JobRow key={job.id} job={job} expanded={selected === job.id}
+    toggle={() => setSelected(selected === job.id ? null : job.id)} onNotify={onNotify} />)}</>;
 }

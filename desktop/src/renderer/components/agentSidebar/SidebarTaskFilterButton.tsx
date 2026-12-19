@@ -250,7 +250,7 @@ const SidebarTaskFilterButton: React.FC<SidebarTaskFilterButtonProps> = ({
             }
           }}
           // Matches the size, colour, and hover of the sibling Create Agent button.
-          className={`sidebar-filter-button relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors ${
+                className={`sidebar-filter-button relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
             isActive
               ? 'bg-primary/10 text-primary'
               : isOpen

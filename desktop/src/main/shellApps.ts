@@ -576,7 +576,7 @@ JSON.stringify(result);`;
 
 // ── Windows: PowerShell registry query ───────────────────────────
 
-async function getApps_windows(ext: string): Promise<AppInfo[]> {
+export async function getApps_windows(ext: string): Promise<AppInfo[]> {
   if (!ext.startsWith('.')) ext = '.' + ext;
 
   const psScript = `
@@ -623,9 +623,23 @@ if ($regApps) {
 }
 
 $defaultProgId = ""
+# Windows 11 25H2 writes the current selection to UserChoiceLatest\ProgId and
+# may leave the legacy UserChoice stale (or an empty key). Prefer the latest record.
+$ucLatestKey = "Registry::HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\$ext\\UserChoiceLatest\\ProgId"
+if (Test-Path $ucLatestKey) {
+  $latestChoice = Get-ItemProperty $ucLatestKey -ErrorAction SilentlyContinue
+  if ($latestChoice) {
+    $defaultProgId = $latestChoice.ProgId
+    if (-not $defaultProgId) { $defaultProgId = $latestChoice.'(default)' }
+  }
+}
 $ucKey = "Registry::HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\$ext\\UserChoice"
-if (Test-Path $ucKey) {
+if (-not $defaultProgId -and (Test-Path $ucKey)) {
   $defaultProgId = (Get-ItemProperty $ucKey -ErrorAction SilentlyContinue).ProgId
+}
+if (-not $defaultProgId) {
+  # No per-user selection: fall back to the classic class association.
+  $defaultProgId = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\\$ext" -ErrorAction SilentlyContinue).'(default)'
 }
 
 $result = @()

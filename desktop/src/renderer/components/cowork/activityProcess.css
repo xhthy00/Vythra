@@ -1,0 +1,401 @@
+/* DSH Desktop activity presentation: DisclosureRow, ReasoningRow, ToolRow and
+   ChatGroupSeat geometry/type, scoped to Vythra's process runs. Palette values
+   are DSH's light/dark design-platform tokens; Vythra's font preference sets
+   the scale, resolving to DSH's 14px body and 13px secondary tier by default. */
+.cowork-activity-scope,
+.cowork-activity-reasoning,
+.cowork-activity-line {
+  --activity-tertiary: rgb(129 133 140);
+  --activity-secondary: rgb(97 102 107);
+  --activity-caption: rgb(173 178 184);
+  --activity-line: rgb(0 0 0 / 10%);
+  --activity-shimmer: rgb(15 17 21 / 30%);
+  --activity-code-bg: #fafafa;
+  --activity-code-border: rgb(0 0 0 / 4%);
+  --activity-secondary-size: clamp(10px, calc(var(--lobster-text-markdown, 15px) - 2px), 20px);
+  --activity-primary-size: clamp(10px, calc(var(--lobster-text-markdown, 15px) - 1px), 22px);
+  --activity-secondary-leading: calc(var(--activity-secondary-size) + 7px);
+  --activity-leading: calc(var(--activity-secondary-size) + 11px);
+  --activity-font-delta: calc(var(--activity-primary-size) - 14px);
+  --activity-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --activity-code-font: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', Menlo,
+    Courier, 'PingFang SC', 'Microsoft YaHei';
+  min-width: 0;
+}
+
+.dark .cowork-activity-scope,
+.dark .cowork-activity-reasoning,
+.dark .cowork-activity-line {
+  --activity-tertiary: rgb(173 178 184);
+  --activity-secondary: rgb(207 211 214);
+  --activity-caption: rgb(129 133 140);
+  --activity-line: rgb(255 255 255 / 12%);
+  --activity-shimmer: rgb(255 255 255 / 45%);
+  --activity-code-bg: #292929;
+  --activity-code-border: rgb(255 255 255 / 6%);
+}
+
+/* DisclosureRow: [16px leading] gap 6 [13/24 title] [2x2 dot] gap 8 [summary]. */
+.cowork-activity-line {
+  box-sizing: border-box;
+  display: flex;
+  position: relative;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  height: var(--activity-leading);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--activity-tertiary);
+  font-family: var(--activity-font);
+  font-size: var(--activity-secondary-size);
+  font-weight: 400;
+  line-height: var(--activity-leading);
+  text-align: left;
+  cursor: pointer;
+  transition: color 100ms ease;
+}
+
+.cowork-activity-line--group {
+  font-size: var(--activity-primary-size);
+}
+
+/* ChatGroupSeat gives an open group header 8px bottom clearance; ordinary
+   ReasoningRow/ToolRow headers keep the plain 24px row. */
+.cowork-activity-line--group[aria-expanded='true'] {
+  height: auto;
+  padding-bottom: 8px;
+}
+
+/* TurnProcessNodeView: settled-turn duration line above the process, with a
+   hairline rule and a trailing disclosure chevron. */
+.cowork-activity-line.cowork-activity-turn-process {
+  height: calc(var(--activity-leading) + 9px);
+  padding: 0 0 8px;
+  border-bottom: 0.5px solid var(--activity-line);
+  font-size: var(--activity-primary-size);
+}
+
+.cowork-activity-turn-process > svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 100ms ease;
+}
+
+.cowork-activity-line > svg {
+  flex: none;
+  margin-left: 4px;
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .cowork-activity-line:hover {
+    color: var(--activity-secondary);
+  }
+}
+
+.cowork-activity-leading {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(16px + var(--activity-font-delta));
+  height: calc(16px + var(--activity-font-delta));
+  margin-right: 6px;
+  color: inherit;
+}
+
+.cowork-activity-leading-icon,
+.cowork-activity-leading-chevron {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 100ms ease;
+}
+
+.cowork-activity-leading-icon svg,
+.cowork-activity-leading-chevron svg {
+  display: block;
+  width: calc(14px + var(--activity-font-delta));
+  height: calc(14px + var(--activity-font-delta));
+}
+
+.cowork-activity-leading-chevron {
+  opacity: 0;
+}
+
+/* DSH swaps the activity glyph for a downward chevron on hover/focus; an open
+   disclosure keeps the upward chevron. */
+.cowork-activity-line:is(:hover, :focus-visible) .cowork-activity-leading-icon,
+.cowork-activity-line[aria-expanded='true'] .cowork-activity-leading-icon {
+  opacity: 0;
+}
+
+.cowork-activity-line:is(:hover, :focus-visible) .cowork-activity-leading-chevron,
+.cowork-activity-line[aria-expanded='true'] .cowork-activity-leading-chevron {
+  opacity: 1;
+}
+
+.cowork-activity-line[aria-expanded='true'] .cowork-activity-leading-chevron {
+  transform: rotate(180deg);
+}
+
+.cowork-activity-title {
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  color: inherit;
+}
+
+.cowork-activity-separator {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 1px;
+  background: var(--activity-caption);
+}
+
+.cowork-activity-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--activity-secondary-size);
+  line-height: var(--activity-secondary-leading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+
+/* ReasoningRow keeps its glyph fixed on the leading edge while a thought runs. */
+.cowork-activity-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    var(--activity-tertiary) 0%,
+    var(--activity-tertiary) 42%,
+    var(--activity-shimmer) 50%,
+    var(--activity-tertiary) 58%,
+    var(--activity-tertiary) 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: cowork-activity-shimmer-sweep 1.5s steps(48, end) 0.3s infinite;
+}
+
+@keyframes cowork-activity-shimmer-sweep {
+  0% { background-position: 175% 0; }
+  66.6667%, 100% { background-position: -75% 0; }
+}
+
+/* ReasoningRow: collapsed rows are a fixed 24px; opening reveals compact
+   secondary Markdown indented to the title edge with the header kept sticky. */
+.cowork-activity-reasoning {
+  display: flex;
+  flex-direction: column;
+}
+
+.cowork-activity-reasoning[data-expanded] > .cowork-activity-line {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--lobster-background, #fff);
+}
+
+.cowork-activity-reasoning-body {
+  min-width: 0;
+  padding: 4px 0 4px calc(22px + var(--activity-font-delta));
+}
+
+.cowork-activity-reasoning .cowork-assistant-markdown.cowork-activity-reasoning-markdown.markdown-content {
+  --answer-ink: var(--activity-tertiary);
+  --answer-secondary: var(--activity-secondary);
+  --answer-tertiary: var(--activity-tertiary);
+  --answer-link: var(--activity-tertiary);
+  --answer-line: var(--activity-line);
+  --answer-inline-code-bg: var(--activity-code-bg);
+  --answer-inline-code-border: var(--activity-code-border);
+  --answer-code-bg: var(--activity-code-bg);
+  --answer-code-size: var(--activity-secondary-size);
+  --answer-code-leading: var(--activity-secondary-leading);
+  color: var(--activity-tertiary);
+  font-family: var(--activity-font);
+  font-size: var(--activity-secondary-size);
+  line-height: var(--activity-secondary-leading);
+}
+
+.dark .cowork-activity-reasoning .cowork-assistant-markdown.cowork-activity-reasoning-markdown.markdown-content {
+  --answer-ink: var(--activity-tertiary);
+  --answer-secondary: var(--activity-secondary);
+  --answer-tertiary: var(--activity-tertiary);
+  --answer-link: var(--activity-tertiary);
+  --answer-line: var(--activity-line);
+  --answer-inline-code-bg: var(--activity-code-bg);
+  --answer-inline-code-border: var(--activity-code-border);
+  --answer-code-bg: var(--activity-code-bg);
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 8px 0 4px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown :is(p, ul, ol, blockquote) {
+  margin: 4px 0;
+  color: inherit;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown :is(ul, ol) {
+  padding-left: 18px;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown :is(ul, ol) :is(ul, ol) {
+  margin-top: 2px;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown li:not(:first-child) {
+  margin-top: 2px;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown li > p {
+  margin: 4px 0;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown li::marker {
+  color: inherit;
+  line-height: inherit;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown blockquote {
+  padding-left: 8px;
+  border-left: 2px solid var(--activity-caption);
+  border-radius: 0;
+  background: transparent;
+  font-style: normal;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown blockquote p::before,
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown blockquote p::after {
+  content: none;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown hr {
+  height: 0.5px;
+  margin: 8px 0;
+  border: 0;
+  background: var(--activity-line);
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.cowork-activity-reasoning .cowork-activity-reasoning-markdown code:not([data-code-block='true']) {
+  display: inline;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-family: var(--activity-code-font);
+  font-size: 1em;
+  font-weight: inherit;
+  line-height: inherit;
+  box-decoration-break: clone;
+}
+
+/* ChatGroupSeat body: members sit 4px apart inside the capped scroll region. */
+.cowork-activity-group-body {
+  max-height: min(400px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* ChatGroupSeat scroll edges: the fades appear only when the capped body can
+   actually scroll further in that direction. */
+.cowork-activity-group-body[data-scroll-up] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 100%);
+}
+
+.cowork-activity-group-body[data-scroll-down] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
+
+.cowork-activity-group-body[data-scroll-up][data-scroll-down] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent 100%
+  );
+}
+
+/* Vythra's live tool-output preview keeps the same secondary tier and aligns
+   to the title edge under the 16px glyph + 6px gap. */
+.cowork-activity-live-detail {
+  max-width: 100%;
+  margin-top: 2px;
+  color: var(--activity-tertiary);
+  font-family: var(--activity-font);
+  font-size: var(--activity-secondary-size);
+  line-height: var(--activity-secondary-leading);
+}
+
+.cowork-activity-live-detail--indent {
+  padding-left: calc(22px + var(--activity-font-delta));
+}
+
+.cowork-activity-live-detail--reasoning {
+  display: -webkit-box;
+  overflow: hidden;
+  font-style: italic;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cowork-activity-live-detail--output {
+  overflow: hidden;
+  font-family: var(--activity-code-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cowork-activity-line,
+  .cowork-activity-leading-icon,
+  .cowork-activity-leading-chevron {
+    transition: none;
+  }
+
+  .cowork-activity-shimmer {
+    animation: none;
+    background-image: none;
+    background-clip: border-box;
+    -webkit-background-clip: border-box;
+    color: inherit;
+  }
+}

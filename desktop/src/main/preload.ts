@@ -262,7 +262,6 @@ import type {
   SkinSetBackdropVisibilityResponse,
 } from '../shared/skin/types';
 import { SubscriptionTrialIpc } from '../shared/subscriptionTrial/constants';
-import { createMessageSpeechBridge } from './conversation/messageSpeechPreload';
 import { createLanguageToolsBridge } from './desktopCompanion/languageToolsPreload';
 import { createImageEditingBridge } from './imageEditingPreload';
 import { NimQrLoginIpc } from './ipcHandlers/nimQrLogin';
@@ -282,7 +281,6 @@ ipcRenderer.on(WindowIpcChannel.ApplyZoom, (_event, zoomFactor: unknown) => {
 
 // 暴露安全的 API 到渲染进程
 contextBridge.exposeInMainWorld('electron', {
-  messageSpeech: createMessageSpeechBridge(),
   desktopCompanion: {
     reportAnalytics: event => ipcRenderer.invoke(DesktopCompanionIpc.ReportAnalytics, event),
     startLogin: request => ipcRenderer.invoke(DesktopCompanionIpc.LoginStart, request),
@@ -2110,6 +2108,7 @@ contextBridge.exposeInMainWorld('electron', {
       ipcRenderer.on(DshHostIpc.SessionTaskUpdate, receive);
       ipcRenderer.send(DshHostIpc.WatchSessionTasks, key, sessionId);
       return {
+        setPanelVisible: visible => ipcRenderer.send(DshHostIpc.SetSessionPanelVisible, key, visible),
         selectJob: jobId => ipcRenderer.send(DshHostIpc.SelectSessionJob, key, jobId),
         stopJob: jobId => ipcRenderer.invoke(DshHostIpc.StopSessionJob, key, jobId),
         dispose: () => {

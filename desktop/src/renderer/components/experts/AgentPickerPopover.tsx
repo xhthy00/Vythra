@@ -39,6 +39,8 @@ const POPOVER_MARGIN = 12;
 const DESKTOP_POPOVER_WIDTH = 320;
 const NARROW_POPOVER_WIDTH = 224;
 const PREFERRED_MIN_HEIGHT = 260;
+const MENU_ROW_HOVER_CLASS =
+  'hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] dark:hover:bg-foreground/[0.08] dark:focus-visible:bg-foreground/[0.08]';
 
 const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
   isOpen,
@@ -74,13 +76,17 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
     const spaceAbove = Math.max(0, rect.top - POPOVER_MARGIN - 6);
     const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - POPOVER_MARGIN - 6);
 
-    const openUpward = narrow
-      || (preferredPlacement === 'top'
+    const openUpward =
+      narrow ||
+      (preferredPlacement === 'top'
         ? spaceAbove >= PREFERRED_MIN_HEIGHT || spaceAbove >= spaceBelow
         : spaceBelow < PREFERRED_MIN_HEIGHT && spaceAbove > spaceBelow);
     const availableHeight = openUpward ? spaceAbove : spaceBelow;
-    const chromeHeight = (shouldShowSearch ? 50 : 8) + (shouldShowExplore ? 52 : 8);
-    const nextListHeight = Math.max(120, Math.min(narrow ? 220 : 280, availableHeight - chromeHeight));
+    const chromeHeight = 8 + (shouldShowSearch ? 42 : 0) + (shouldShowExplore ? 41 : 0);
+    const nextListHeight = Math.max(
+      120,
+      Math.min(narrow ? 220 : 268, availableHeight - chromeHeight),
+    );
 
     setMaxListHeight(nextListHeight);
     setPopoverStyle({
@@ -153,11 +159,11 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
 
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matching = normalizedQuery
-    ? agents.filter((agent) => (
-      `${getAgentDisplayName(agent)} ${agent.description ?? ''}`
-        .toLocaleLowerCase()
-        .includes(normalizedQuery)
-    ))
+    ? agents.filter(agent =>
+        `${getAgentDisplayName(agent)} ${agent.description ?? ''}`
+          .toLocaleLowerCase()
+          .includes(normalizedQuery),
+      )
     : agents;
 
   return createPortal(
@@ -166,42 +172,37 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
       role="menu"
       aria-label={t('coworkSelectAgent')}
       style={popoverStyle}
-      className={`flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-popover ${
-        narrow ? 'p-1' : ''
+      className={`dsh-menu-surface flex flex-col overflow-hidden p-1 ${
+        narrow ? 'rounded-xl' : 'rounded-2xl'
       }`}
     >
       {shouldShowSearch && (
-        <div className="shrink-0 border-b border-border px-3 py-2">
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/80" />
-            <input
-              ref={searchRef}
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              aria-label={t('expertSearchInstalled')}
-              placeholder={t('expertSearchInstalled')}
-              className="w-full rounded-lg bg-transparent py-1.5 pl-8 pr-2 text-[13px] font-normal leading-5 text-foreground placeholder-secondary/80 transition-colors focus:bg-surface-raised/70 focus:outline-none"
-            />
-          </div>
+        <div className="mb-[3px] flex h-[38px] shrink-0 items-center gap-1.5 border-b-[0.5px] border-foreground/10 px-2 pb-[3px]">
+          <SearchIcon className="pointer-events-none h-3.5 w-3.5 shrink-0 text-foreground/70" />
+          <input
+            ref={searchRef}
+            type="text"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            aria-label={t('expertSearchInstalled')}
+            placeholder={t('expertSearchInstalled')}
+            className="min-w-0 flex-1 bg-transparent p-0 text-[13px] font-normal leading-5 text-foreground outline-none placeholder:text-foreground/55"
+          />
         </div>
       )}
 
-      <div
-        className={`min-h-0 overflow-y-auto space-y-0.5 ${narrow ? '' : 'px-2 py-1.5'}`}
-        style={{ maxHeight: maxListHeight }}
-      >
+      <div className="min-h-0 overflow-y-auto" style={{ maxHeight: maxListHeight }}>
         {!narrow && (
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium tracking-[0.01em] text-secondary/80">
+          <p className="px-[7px] pb-0.5 pt-1 text-[11px] font-medium leading-4 text-foreground/55">
             {t('expertInstalled')}
           </p>
         )}
         {matching.length === 0 ? (
-          <p className="px-3 py-5 text-center text-[13px] font-normal leading-5 text-secondary">
+          <p className="px-2 py-2 text-[13px] font-normal leading-5 text-foreground/45">
             {t('expertInstalledEmpty')}
           </p>
         ) : (
-          matching.map((agent) => {
+          matching.map(agent => {
             const isSelected = agent.id === currentAgentId;
             const displayName = getAgentDisplayName(agent);
             const hasDescription = Boolean(agent.description?.trim());
@@ -213,60 +214,39 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
                 aria-checked={isSelected}
                 onClick={() => onSelect(agent.id)}
                 title={displayName}
-                className={`group flex w-full text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 ${
-                  narrow
-                    ? `items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 ${
-                      isSelected
-                        ? 'bg-primary/[0.06] font-medium text-foreground'
-                        : 'font-normal text-foreground/80 hover:bg-surface-raised hover:text-foreground focus-visible:bg-surface-raised focus-visible:text-foreground'
-                    }`
-                    : `${hasDescription ? 'items-start py-2' : 'items-center py-1.5'} gap-2.5 rounded-lg px-2.5 focus-visible:bg-surface-raised ${
-                      isSelected
-                        ? 'bg-surface-raised text-foreground'
-                        : 'text-foreground/80 hover:bg-surface-raised hover:text-foreground focus-visible:text-foreground'
-                    }`
+                className={`group flex min-h-[34px] w-full items-center gap-1.5 px-2 py-1.5 text-left transition-colors focus:outline-none ${MENU_ROW_HOVER_CLASS} ${
+                  narrow ? 'rounded-lg' : 'rounded-xl'
                 }`}
               >
                 <AgentAvatarIcon
                   value={agent.icon}
                   expertFallback={usesManagedPresetAvatar(agent)}
-                  className={
-                    narrow
-                      ? `h-3.5 w-3.5 shrink-0 transition-colors ${
-                        isSelected ? 'text-foreground' : 'text-secondary group-hover:text-foreground/80 group-focus-visible:text-foreground/80'
-                      }`
-                      : `${hasDescription ? 'mt-[1px]' : ''} h-[22px] w-[22px] shrink-0 transition-colors ${
-                        isSelected ? 'text-foreground' : 'text-foreground/55 group-hover:text-foreground/80 group-focus-visible:text-foreground/80'
-                      }`
-                  }
-                  iconClassName={narrow ? 'h-3.5 w-3.5' : 'h-4 w-4'}
+                  className="h-4 w-4 shrink-0 text-foreground/70"
+                  iconClassName="h-3.5 w-3.5"
                   inheritColor
                 />
                 {narrow ? (
-                  <span className="min-w-0 flex-1 truncate">{displayName}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-normal leading-5 text-foreground">
+                    {displayName}
+                  </span>
                 ) : (
                   <div className="min-w-0 flex-1">
-                    <div
-                      className={`truncate text-[13px] leading-5 transition-colors ${
-                        isSelected
-                          ? 'font-medium text-foreground'
-                          : 'font-normal text-foreground/80 group-hover:text-foreground group-focus-visible:text-foreground'
-                      }`}
-                    >
+                    <div className="truncate text-[13px] font-normal leading-5 text-foreground">
                       {displayName}
                     </div>
                     {hasDescription && (
-                      <p className="mt-0.5 truncate text-[12px] font-normal leading-4 text-secondary/85" title={agent.description}>
+                      <p
+                        className="mt-0.5 truncate text-[12px] font-normal leading-4 text-foreground/45"
+                        title={agent.description}
+                      >
                         {agent.description}
                       </p>
                     )}
                   </div>
                 )}
-                {isSelected && (
-                  <CheckIcon
-                    className={`${narrow ? 'h-3.5 w-3.5' : `${hasDescription ? 'mt-[3px]' : ''} h-3.5 w-3.5`} shrink-0 text-primary`}
-                  />
-                )}
+                <span className="grid h-3.5 w-3.5 shrink-0 place-items-center text-foreground">
+                  {isSelected && <CheckIcon className="h-3.5 w-3.5" />}
+                </span>
               </button>
             );
           })
@@ -274,7 +254,7 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
       </div>
 
       {shouldShowExplore && (
-        <div className="shrink-0 border-t border-border px-2 py-1.5">
+        <div className="mt-[3px] shrink-0 border-t-[0.5px] border-foreground/10 pt-[3px]">
           <button
             type="button"
             role="menuitem"
@@ -283,17 +263,15 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
               onClose();
               window.dispatchEvent(new Event(ExpertUiEvent.OpenPlaza));
             }}
-            className="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-surface-raised focus:outline-none focus-visible:bg-surface-raised focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30"
+            className={`group flex min-h-[34px] w-full items-center gap-1.5 rounded-xl px-2 py-1.5 text-left transition-colors focus:outline-none ${MENU_ROW_HOVER_CLASS}`}
           >
-            <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-dashed border-border text-secondary transition-colors group-hover:border-primary/60 group-hover:text-primary group-focus-visible:border-primary/60 group-focus-visible:text-primary">
-              <PlusIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-normal leading-5 text-foreground/80 transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
+            <PlusIcon className="h-3.5 w-3.5 shrink-0 text-foreground/70" strokeWidth={1.75} />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-normal leading-5 text-foreground">
               {t('expertExploreMore')}
             </span>
-            <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-normal leading-4 text-secondary/85 transition-colors group-hover:text-foreground group-focus-visible:text-foreground">
+            <span className="flex shrink-0 items-center gap-0.5 text-[11px] font-normal leading-4 text-foreground/45">
               {t('expertPlaza')}
-              <ChevronRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-focus-visible:translate-x-0.5" />
+              <ChevronRightIcon className="h-3.5 w-3.5" />
             </span>
           </button>
         </div>

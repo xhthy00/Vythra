@@ -275,15 +275,15 @@ const PinnedTasksSection: React.FC<PinnedTasksSectionProps> = ({
       className="group/pinned-section"
       aria-label={i18nService.t('myAgentSidebarPinned')}
     >
-      <div className="group/pinned-header sticky top-0 z-30 -mx-2.5 h-9 bg-[var(--lobster-sidebar-bg)] px-2.5">
-        <div className="flex h-full items-center justify-between gap-1 pl-2.5 pr-2">
+      <div className="group/pinned-header sticky top-0 z-30 -mx-2 h-9 bg-[var(--lobster-sidebar-bg)] px-2">
+        <div className="flex h-full items-center justify-between gap-1 pl-3 pr-2">
           <button
             type="button"
             onClick={onToggleCollapsed}
             className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-md py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/35"
             aria-expanded={!isCollapsed}
           >
-            <span className="truncate text-[length:var(--lobster-text-sidebarMeta)] font-medium tracking-[0.01em] text-secondary transition-colors group-hover/pinned-header:text-foreground">
+            <span className="truncate text-[length:var(--lobster-text-sidebarCompact)] font-normal leading-5 text-[color:var(--lobster-sidebar-label-tertiary)] transition-colors group-hover/pinned-header:text-foreground">
               {i18nService.t('myAgentSidebarPinned')}
             </span>
             {isCollapsed && (
@@ -356,7 +356,7 @@ const PinnedTasksSection: React.FC<PinnedTasksSectionProps> = ({
             <button
               type="button"
               onClick={() => setIsExpandedAll((previous) => !previous)}
-              className="flex min-h-[28px] py-1 w-full items-center rounded-[9px] pl-2.5 pr-2 text-left text-[length:var(--lobster-text-sidebarMeta)] text-secondary/80 transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground"
+              className="flex min-h-[28px] w-full items-center rounded-xl py-1 pl-3 pr-2 text-left text-[length:var(--lobster-text-sidebarMeta)] text-[color:var(--lobster-sidebar-label-tertiary)] transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground"
             >
               {isExpandedAll
                 ? i18nService.t('myAgentSidebarCollapse')
@@ -368,9 +368,7 @@ const PinnedTasksSection: React.FC<PinnedTasksSectionProps> = ({
 
       {sortMenu && (typeof document !== 'undefined' ? createPortal(sortMenu, document.body) : sortMenu)}
 
-      <div className={isCollapsed ? 'pb-0.5' : 'pb-0.5 pt-2'}>
-        <div className="mx-0.5 border-t border-border/60" role="separator" />
-      </div>
+      <div className={isCollapsed ? 'pb-0.5' : 'pb-0.5 pt-2'} />
     </section>
   );
 };

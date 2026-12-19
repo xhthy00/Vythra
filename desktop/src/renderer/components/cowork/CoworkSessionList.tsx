@@ -15,7 +15,7 @@ interface CoworkSessionListProps {
   selectedIds: Set<string>;
   showBatchOption?: boolean;
   onSelectSession: (sessionId: string) => void;
-  onDeleteSession: (sessionId: string) => void;
+  onDeleteSession: (sessionId: string) => Promise<void>;
   onTogglePin: (sessionId: string, pinned: boolean) => void;
   onRenameSession: (sessionId: string, title: string) => void;
   onToggleSelection: (sessionId: string) => void;

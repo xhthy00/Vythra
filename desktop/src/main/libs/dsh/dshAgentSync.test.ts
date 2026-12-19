@@ -215,6 +215,19 @@ describe('buildDshHostAgentSpecs', () => {
 });
 
 describe('resolveSelectedSkillIdsForTurn', () => {
+  test.each(['/semantic', '请 /semantic 查看均分', '/semantic\n标准差'])('selects semantic once for %j', message => {
+    expect(resolveSelectedSkillIdsForTurn(message)).toEqual([CoreSkillId.Semantic]);
+    const picked = [CoreSkillId.Docx, CoreSkillId.Semantic];
+    expect(resolveSelectedSkillIdsForTurn(message, picked)).toEqual(picked);
+  });
+
+  test.each(['继续', '/semantic-query', '/semantic/foo', 'https://example.com/semantic', '语义查询'])(
+    'requires the semantic picker for %j', message => {
+      expect(resolveSelectedSkillIdsForTurn(message)).toEqual([]);
+      expect(resolveSelectedSkillIdsForTurn(message, [CoreSkillId.Semantic])).toEqual([CoreSkillId.Semantic]);
+    },
+  );
+
   test.each(['/skill-creator', '  /skill-creator 帮我创建技能', '/skill-creator\n新建技能'])(
     'combines a leading command with the picker selection for %j',
     message => {

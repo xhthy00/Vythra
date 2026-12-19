@@ -645,6 +645,13 @@ export function discoverLobsterSkills(rootDirs, policy, allowedSkillIds, options
   const scannedRoots = new Set();
 
   const pushCandidate = (skillName, meta, skillDir, skillFile, invocation) => {
+    // DSH scans the augmented user message, including excerpts and replayed history.
+    // Only the built-in selected from raw input or the picker may accept this gesture.
+    if (skillName === 'semantic') {
+      if (!bundledDir || skillDir !== join(bundledDir, 'semantic')) return;
+      const enabled = selectedSkillIds?.has('semantic') === true && invocation.userInvocable;
+      invocation = { modelInvocable: enabled, userInvocable: enabled };
+    }
     const description = (meta.description || meta.name || '').trim() || `Vythra skill: ${skillName}`;
     seen.add(skillName);
     candidates.push({

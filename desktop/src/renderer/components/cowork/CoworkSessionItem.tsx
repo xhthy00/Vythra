@@ -1,11 +1,10 @@
-import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { stripGoalCommandPrefixForDisplay } from '../../../common/sessionTitle';
 import { type CoworkGoal, CoworkGoalStatus } from '../../../shared/cowork/goal';
 import { i18nService } from '../../services/i18n';
 import type { CoworkSessionStatus, CoworkSessionSummary } from '../../types/cowork';
-import Modal from '../common/Modal';
+import AgentTaskDeleteDialog from '../agentSidebar/AgentTaskDeleteDialog';
 import EllipsisHorizontalIcon from '../icons/EllipsisHorizontalIcon';
 import GoalIcon from '../icons/GoalIcon';
 import ListChecksIcon from '../icons/ListChecksIcon';
@@ -27,7 +26,7 @@ interface CoworkSessionItemProps {
   isSelected: boolean;
   showBatchOption?: boolean;
   onSelect: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void>;
   onTogglePin: (pinned: boolean) => void;
   onRename: (title: string) => void;
   onToggleSelection: () => void;
@@ -198,11 +197,6 @@ const CoworkSessionItem: React.FC<CoworkSessionItemProps> = ({
     setShowConfirmDelete(true);
     setMenuPosition(null);
   }, []);
-
-  const handleConfirmDelete = () => {
-    onDelete();
-    setShowConfirmDelete(false);
-  };
 
   const handleCancelDelete = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -462,40 +456,12 @@ const CoworkSessionItem: React.FC<CoworkSessionItemProps> = ({
 
       {/* Delete Confirmation Modal */}
       {showConfirmDelete && (
-        <Modal onClose={handleCancelDelete} className="w-full max-w-sm mx-4 bg-surface rounded-2xl shadow-xl overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center gap-3 px-5 py-4">
-              <div className="p-2 rounded-full bg-red-100 dark:bg-red-900/30">
-                <ExclamationTriangleIcon className="h-5 w-5 text-red-600 dark:text-red-500" />
-              </div>
-              <h2 className="text-base font-semibold text-foreground">
-                {i18nService.t('deleteTaskConfirmTitle')}
-              </h2>
-            </div>
-
-            {/* Content */}
-            <div className="px-5 pb-4">
-              <p className="text-sm text-secondary">
-                {i18nService.t('deleteTaskConfirmMessage')}
-              </p>
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-border">
-              <button
-                onClick={handleCancelDelete}
-                className="px-4 py-2 text-sm font-medium rounded-lg text-secondary hover:bg-surface-raised transition-colors"
-              >
-                {i18nService.t('cancel')}
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors"
-              >
-                {i18nService.t('deleteSession')}
-              </button>
-            </div>
-        </Modal>
+        <AgentTaskDeleteDialog
+          key={session.id}
+          taskTitle={displayTitle}
+          onDelete={onDelete}
+          onClose={handleCancelDelete}
+        />
       )}
     </div>
   );

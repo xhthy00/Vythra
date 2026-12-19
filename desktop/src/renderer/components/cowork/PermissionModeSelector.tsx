@@ -168,9 +168,9 @@ const PermissionModeSelector: React.FC<PermissionModeSelectorProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         className={`flex items-center gap-1 rounded-lg transition-colors ${
           compact
-            ? 'h-8 w-8 justify-center hover:bg-surface-raised'
-            : 'h-8 px-2 hover:bg-surface-raised'
-        } text-[13px] ${currentOption.accentClass} hover:text-foreground disabled:opacity-50 ${
+            ? 'h-7 w-7 justify-center hover:bg-surface-raised'
+            : 'h-7 pl-3 pr-1 hover:bg-surface-raised'
+        } text-[length:var(--composer-secondary-size,13px)] leading-[var(--composer-secondary-leading,20px)] ${currentOption.accentClass} hover:text-foreground disabled:opacity-50 ${
           open ? 'bg-surface-raised text-foreground' : ''
         }`}
         aria-label={`${i18nService.t('coworkPermissionModeLabel')}: ${i18nService.t(currentOption.labelKey)}`}
@@ -180,7 +180,7 @@ const PermissionModeSelector: React.FC<PermissionModeSelectorProps> = ({
         <CurrentIcon className="h-4 w-4 shrink-0" />
         {!compact && (
           <>
-            <span className="max-w-[96px] truncate text-xs">
+            <span className="max-w-[96px] truncate text-[length:var(--composer-secondary-size,13px)] font-medium leading-[var(--composer-secondary-leading,20px)]">
               {i18nService.t(currentOption.shortLabelKey)}
             </span>
             <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" />

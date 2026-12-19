@@ -18,7 +18,23 @@ export interface JobChunk {
   stderr: boolean;
 }
 
+export interface PanelTeamTask {
+  id: string;
+  subject: string;
+  owner?: string;
+  description?: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'blocked' | 'attention';
+}
+export interface PanelGit {
+  branch: string;
+  worktree: boolean;
+  files: number;
+  additions: number;
+  deletions: number;
+  statsIncomplete?: boolean;
+}
 export type SessionTaskUpdate =
+  | { type: 'environment'; cwd?: string; host?: string; team: PanelTeamTask[]; git?: PanelGit }
   | { type: 'todos'; todos: SessionTodo[] }
   | { type: 'jobs'; jobs: SessionJob[] }
   | { type: 'output'; jobId: string; chunks: JobChunk[]; truncated: boolean }
@@ -26,6 +42,7 @@ export type SessionTaskUpdate =
   | { type: 'disconnected' };
 
 export interface SessionTaskWatch {
+  setPanelVisible: (visible: boolean) => void;
   selectJob: (jobId: string | null) => void;
   stopJob: (jobId: string) => Promise<boolean>;
   dispose: () => void;

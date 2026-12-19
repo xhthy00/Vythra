@@ -93,7 +93,8 @@ test('IM task rows show platform icons and hide matching title prefixes', () => 
 test('selected task rows reuse the sidebar hover fill without an elevated pill ring or shadow', () => {
   const html = renderTask(false, { isSelected: true });
   expect(html).toContain('bg-[var(--lobster-sidebar-item-hover)]');
-  expect(html).toContain('font-medium text-foreground');
+  expect(html).toContain('font-normal text-foreground');
+  expect(html).not.toContain('font-medium text-foreground');
   expect(html).not.toContain('--lobster-sidebar-item-active-bg');
   expect(html).not.toContain('ring-1');
 });
@@ -153,7 +154,7 @@ test('pin action renders on the right action slot instead of the left indent gut
     }),
   );
   expect(pinnedHtml).not.toContain('left-[9px]');
-  expect(pinnedHtml).toContain('pl-2.5');
+  expect(pinnedHtml).toContain('pl-[9px]');
   expect(pinnedHtml).toContain('aria-level="1"');
   expect(pinnedHtml).toContain('aria-pressed="true"');
   expect(pinnedHtml).toContain('fill="currentColor"');
@@ -170,6 +171,15 @@ test('forked task rows omit fork icons and preserve trailing numbered suffixes o
 
   expect(html).not.toContain('role="img"');
   expect(html).not.toContain('分叉自');
-  expect(html).toContain('<span class="min-w-0 truncate">嗯，出的时候吧，然后随着大模型能力的那个突破</span>');
+  expect(html).toContain(
+    '<span class="lobster-hover-marquee min-w-0 truncate"><span class="lobster-hover-marquee__travel">嗯，出的时候吧，然后随着大模型能力的那个突破</span></span>',
+  );
   expect(html).toContain('<span class="shrink-0 whitespace-pre"> (1)</span>');
+});
+
+test('task titles render inside the shared hover-marquee text wrapper', () => {
+  const html = renderTask(false);
+  expect(html).toContain(
+    '<span class="lobster-hover-marquee"><span class="lobster-hover-marquee__travel">Regular task</span></span>',
+  );
 });

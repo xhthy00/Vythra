@@ -14,7 +14,7 @@ export const MainWindowZoomAction = {
 export type MainWindowZoomAction = typeof MainWindowZoomAction[keyof typeof MainWindowZoomAction];
 
 /** Where the macOS traffic lights sit at 100%. */
-export const MAC_TRAFFIC_LIGHT_POSITION: Point = { x: 12, y: 20 };
+export const MAC_TRAFFIC_LIGHT_POSITION: Point = { x: 16, y: 18 };
 /** Half the height of the traffic light buttons, to keep their center on the zoomed title bar's center. */
 const MAC_TRAFFIC_LIGHT_HALF_HEIGHT = 7;
 

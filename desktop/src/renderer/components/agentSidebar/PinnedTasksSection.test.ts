@@ -121,7 +121,7 @@ test('PinnedTasksSection sticks its header at the top like MyAgentSidebarHeader'
   const html = renderSection([makeItem(1), makeItem(2)]);
 
   expect(html).toContain(
-    'group/pinned-header sticky top-0 z-30 -mx-2.5 h-9 bg-[var(--lobster-sidebar-bg)] px-2.5',
+    'group/pinned-header sticky top-0 z-30 -mx-2 h-9 bg-[var(--lobster-sidebar-bg)] px-2',
   );
 });
 

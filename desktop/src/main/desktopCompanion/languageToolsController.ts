@@ -25,7 +25,6 @@ interface Host {
   abortFollowUp(id: number): void;
   /** A screenshot shortcut is waiting for its shot; the card keeps showing when it loses focus to it. */
   isCapturing(): boolean;
-  beforeSpeech?(): void;
 }
 
 /** How often a card that lost focus to a screenshot checks whether the shot is done. */
@@ -76,7 +75,6 @@ export class CompanionLanguageToolsController {
       }) ?? { success: false, code: LanguageToolCode.Unavailable };
       if (result.success && request.tool === LanguageTool.Tts) {
         this.speechRequestId = request.requestId;
-        this.host.beforeSpeech?.();
       }
       return result;
     }, true);

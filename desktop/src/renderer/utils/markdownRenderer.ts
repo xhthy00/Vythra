@@ -98,13 +98,11 @@ const sanitizeHastTree = (
 export const parseMarkdownTree = (
   source: string,
   options: Omit<RenderMarkdownOptions, 'components'>,
-  onParsed?: (tree: ReturnType<typeof FULL_MARKDOWN_PROCESSOR.parse>) => void,
 ): Root => {
   const processor = options.deferMath || !mightContainMath(source)
     ? NO_MATH_MARKDOWN_PROCESSOR
     : FULL_MARKDOWN_PROCESSOR;
   const mdast = processor.parse(source);
-  onParsed?.(mdast);
   const hast = processor.runSync(mdast) as Root;
   sanitizeHastTree(hast, options.urlTransform);
   return hast;

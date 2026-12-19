@@ -1,0 +1,54 @@
+/* DSH Desktop InputBar typography and surface, scoped to the prompt composer.
+   A draft reads at DSH's 14px / 24px body tier; the toolbar chips, model
+   trigger and permission trigger sit at 13px / 20px; the context meter and
+   composer statistics use the 12px / 20px caption tier. The calc() anchors
+   keep these tiers in step with Vythra's UI type preference (15px default). */
+[data-skin-prompt-input] {
+  --composer-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --composer-body-size: clamp(10px, calc(var(--lobster-text-markdown, 15px) - 1px), 22px);
+  --composer-body-leading: calc(var(--composer-body-size) + 10px);
+  --composer-secondary-size: min(
+    calc(var(--composer-body-size) - 1px),
+    max(13px, calc(var(--composer-body-size) - 2px))
+  );
+  --composer-secondary-leading: calc(var(--composer-secondary-size) + 7px);
+  --composer-meta-size: calc(var(--composer-secondary-size) - 1px);
+  --composer-meta-leading: var(--composer-secondary-leading);
+  /* DSH design-platform aliases used by InputBar in the light theme. */
+  --composer-ink: rgb(15 17 21);
+  --composer-secondary-ink: rgb(97 102 107);
+  --composer-tertiary-ink: rgb(129 133 140);
+  --composer-caption: rgb(173 178 184);
+  --composer-surface: rgb(255 255 255);
+  --composer-stroke: rgb(0 0 0 / 10%);
+  --composer-selector-bg: rgb(245 246 247);
+  --composer-selector-bg-hover: rgb(241 243 245);
+  --composer-action: rgb(65 118 230);
+  --composer-action-hover: rgb(122 170 255);
+  font-family: var(--composer-font);
+}
+
+.dark [data-skin-prompt-input] {
+  --composer-ink: rgb(249 250 251);
+  --composer-secondary-ink: rgb(207 211 214);
+  --composer-tertiary-ink: rgb(173 178 184);
+  --composer-caption: rgb(129 133 140);
+  --composer-surface: rgb(44 44 46);
+  --composer-stroke: rgb(255 255 255 / 12%);
+  --composer-selector-bg: rgb(53 54 56);
+  --composer-selector-bg-hover: rgb(53 54 56);
+  --composer-action: rgb(122 170 255);
+  --composer-action-hover: rgb(65 118 230);
+}
+
+/* DSH InputBar .card: a 28px panel with a half-pixel elevation stroke and
+   the soft two-layer halo, instead of a drawn 1px border. */
+.cowork-composer-card {
+  border: 0;
+  background-color: var(--composer-surface);
+  box-shadow:
+    0 0 0 0.5px var(--composer-stroke),
+    0 4px 16px rgb(0 0 0 / 3.14%),
+    0 0 24px rgb(0 0 0 / 3.14%);
+}

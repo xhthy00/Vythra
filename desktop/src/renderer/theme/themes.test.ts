@@ -30,6 +30,7 @@ describe('theme tokens and generated CSS', () => {
     expect(light?.tokens['chat-user']).toBe('#EDF1FF');
     expect(light?.tokens['action']).toBe('#4050DF');
     expect(light?.tokens['action-foreground']).toBe('#FFFFFF');
+    expect(light?.meta.preview[0]).toBe('#F9FAFB');
 
     expect(dark?.tokens['primary']).toBe('#3B82F6');
     expect(dark?.tokens['action']).toBe('#F4F4F5');
@@ -40,6 +41,21 @@ describe('theme tokens and generated CSS', () => {
     const cssPath = resolve(__dirname, 'css', 'themes.css');
     const diskCSS = readFileSync(cssPath, 'utf-8');
     expect(diskCSS).toBe(generateAllThemesCSS(allThemes));
+  });
+
+  test('classic light keeps the DSH-style quiet sidebar and neutral selection fill', () => {
+    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf-8');
+    expect(css).toMatch(/\[data-theme="classic-light"\]\s*\{[^}]*--lobster-sidebar-bg:\s*#F9FAFB/);
+    expect(css).toMatch(/--lobster-sidebar-item-hover:\s*rgba\(38,\s*49,\s*72,\s*0\.06\)/);
+  });
+
+  test('uses DSH sidebar tertiary ink and text stack', () => {
+    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf-8');
+    expect(css).toContain('--lobster-sidebar-label-tertiary: #81858c;');
+    expect(css).toContain('--lobster-sidebar-label-tertiary: #adb2b8;');
+    expect(css).toMatch(
+      /\[data-skin-sidebar='true'\]\s*\{[^}]*font-family:[^;]*'Microsoft YaHei'[^;]*;/,
+    );
   });
 
   test('tailwind plugin emits bare var() for opaque theme colors and color-mix() only for fractional opacity modifiers', async () => {

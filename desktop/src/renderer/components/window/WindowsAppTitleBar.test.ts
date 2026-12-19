@@ -57,6 +57,11 @@ describe('WindowsAppTitleBar', () => {
     expect(html).toContain('class="flex min-w-0 items-center gap-2 overflow-hidden"');
   });
 
+  test('starts from DSH’s 280px sidebar width when no width is supplied', () => {
+    const html = renderTitleBar('win32');
+    expect(html).toContain('style="width:256px"');
+  });
+
   test.each(['darwin', 'linux'])('does not render on %s', (platform) => {
     expect(renderTitleBar(platform)).toBe('');
   });
@@ -93,14 +98,14 @@ describe('WindowsAppTitleBar', () => {
     expect(html).toContain('aria-label="Minimize"');
     expect(html).toContain('aria-label="Maximize"');
     expect(html).toContain('aria-label="Close"');
-    expect(html).toContain('bg-background pl-3');
+    expect(html).toContain('bg-[var(--lobster-sidebar-bg)] pl-3');
   });
 
-  test('paints the strip above the sidebar only while the sidebar column is shown', () => {
-    const withSidebar = renderTitleBar('win32', { sidebarColumnVisible: true, sidebarWidth: 260 });
-    expect(withSidebar).toContain('var(--lobster-sidebar-bg) 260px, transparent 260px');
-
-    const withoutSidebar = renderTitleBar('win32', { sidebarColumnVisible: false, sidebarWidth: 260 });
-    expect(withoutSidebar).not.toContain('--lobster-sidebar-bg');
+  test('paints the full Windows title strip with the sidebar fill instead of a split gradient', () => {
+    const html = renderTitleBar('win32', { sidebarWidth: 260 });
+    expect(html).toContain('bg-[var(--lobster-sidebar-bg)] pl-3');
+    expect(html).toContain('h-10 shrink-0 items-center justify-between');
+    expect(html).not.toContain('background-image');
+    expect(html).not.toContain('linear-gradient');
   });
 });

@@ -1,55 +1,37 @@
-import {
-  ChevronRightIcon,
-  ClipboardDocumentListIcon,
-  ClockIcon,
-  CommandLineIcon,
-  DocumentTextIcon,
-  GlobeAltIcon,
-  LightBulbIcon,
-  MagnifyingGlassIcon,
-  PhotoIcon,
-  WrenchScrewdriverIcon,
-} from '@heroicons/react/24/outline';
+import './activityProcess.css';
+
+import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import React from 'react';
 
-import ComposeIcon from '../icons/ComposeIcon';
-import SubagentIcon from '../icons/SubagentIcon';
+import ActivityGlyph, { type ActivityGlyphName } from './ActivityGlyph';
 import { ActivityStepKind } from './constants';
 import type { ActivityLiveDetail } from './messageDisplayUtils';
 
-const STEP_ICONS: Record<
-  ActivityStepKind,
-  React.ComponentType<{ className?: string }>
-> = {
-  [ActivityStepKind.Thinking]: LightBulbIcon,
-  [ActivityStepKind.Command]: CommandLineIcon,
-  [ActivityStepKind.Read]: DocumentTextIcon,
-  // The app's own compose icon (new task / new agent), so writing a file
-  // looks like creating anything else in LobsterAI.
-  [ActivityStepKind.Edit]: ComposeIcon,
-  [ActivityStepKind.Search]: MagnifyingGlassIcon,
-  [ActivityStepKind.Web]: GlobeAltIcon,
-  [ActivityStepKind.Media]: PhotoIcon,
-  // The subagent panel's icon, so spawning and waiting on a subagent match it.
-  [ActivityStepKind.Agent]: SubagentIcon,
-  [ActivityStepKind.Todo]: ClipboardDocumentListIcon,
-  [ActivityStepKind.Schedule]: ClockIcon,
-  [ActivityStepKind.Tool]: WrenchScrewdriverIcon,
+/** DSH's ChatGroupSeat / process-row glyph mapping. */
+const STEP_GLYPHS: Record<ActivityStepKind, ActivityGlyphName> = {
+  [ActivityStepKind.Thinking]: 'think-outline',
+  [ActivityStepKind.Command]: 'api-outline',
+  [ActivityStepKind.Read]: 'browse-outline',
+  [ActivityStepKind.Edit]: 'edit-outline',
+  [ActivityStepKind.Search]: 'search-outline',
+  [ActivityStepKind.Web]: 'globe-outline',
+  [ActivityStepKind.Media]: 'browse-outline',
+  [ActivityStepKind.Agent]: 'agents-outline',
+  [ActivityStepKind.Todo]: 'plan-outline',
+  [ActivityStepKind.Schedule]: 'alarm-clock-outline',
+  [ActivityStepKind.Tool]: 'sparkle',
 };
-
-// Icons are sized in em so they follow the user's UI font size; a line's
-// text starts past its icon (1em of text-sm) and the 0.375rem gap.
-const ICON_TEXT_INDENT_CLASS = 'pl-[calc(var(--lobster-text-sm)+0.375rem)]';
 
 const hasStepIcon = (kind: ActivityStepKind | undefined): kind is ActivityStepKind => (
   kind !== undefined
 );
 
 /**
- * One line of agent activity: a light gray icon and phrase that darkens on
- * hover. The whole line toggles its detail; expandable disclosures (thinking
- * rows, folded runs, file changes) carry a fold arrow. Non-step lines (such as
- * the turn's duration line) carry no leading icon.
+ * One line of agent activity following DSH's DisclosureRow: a 16px leading
+ * glyph swaps to a chevron on hover/focus, the secondary-tier title and
+ * dot-separated summary stay on a 24px line, and the whole row toggles its
+ * detail. Non-step lines (such as the turn's duration line) carry no leading
+ * icon.
  */
 export const ActivityStepLine: React.FC<{
   kind?: ActivityStepKind;
@@ -62,46 +44,56 @@ export const ActivityStepLine: React.FC<{
   onToggle: () => void;
   /** Right after the label/summary: a fold arrow. */
   trailing?: React.ReactNode;
-}> = ({ kind, label, summary, isLive = false, hasError = false, isExpanded, onToggle, trailing }) => {
-  const Icon = hasStepIcon(kind) ? STEP_ICONS[kind] : null;
+  /** DSH's ChatGroupSeat header tier: 14px rather than the 13px step tier. */
+  groupHeader?: boolean;
+  className?: string;
+}> = ({ kind, label, summary, isLive = false, hasError = false, isExpanded, onToggle, trailing,
+  groupHeader = false, className }) => {
+  const glyph = hasStepIcon(kind) ? STEP_GLYPHS[kind] : null;
   const hasSummary = Boolean(summary);
   const labelTruncateClass = hasSummary ? 'flex-shrink-0' : 'min-w-0 truncate';
+  const liveClass = isLive ? 'cowork-activity-shimmer' : '';
+  const lineClassName = [
+    'cowork-activity-line',
+    groupHeader ? 'cowork-activity-line--group' : '',
+    className ?? '',
+  ].filter(Boolean).join(' ');
   return (
     <button
       type="button"
       onClick={onToggle}
-      className="flex max-w-full items-center gap-1.5 py-0.5 text-left text-sm text-muted transition-colors hover:text-secondary"
+      className={lineClassName}
       aria-expanded={isExpanded}
       data-activity-step-kind={kind}
     >
-      {Icon && (
-        <span
-          className={`flex flex-shrink-0 ${hasError ? 'text-red-500/80' : ''}`}
-          aria-hidden="true"
-          data-activity-step-error={hasError ? 'true' : undefined}
-        >
-          <Icon className="h-[1em] w-[1em]" />
+      {glyph && (
+        <span className="cowork-activity-leading" aria-hidden="true">
+          <span
+            className={`cowork-activity-leading-icon ${hasError ? 'text-red-500/80' : ''}`}
+            data-activity-step-error={hasError ? 'true' : undefined}
+          >
+            <ActivityGlyph name={glyph} />
+          </span>
+          <ActivityGlyph name="chevron-down-outline" className="cowork-activity-leading-chevron" />
         </span>
       )}
       {/* Live and settled labels are separate elements. Toggling the shimmer
           class on one span made its text color transition from transparent,
           so every step that finished blinked for 150ms. */}
       {isLive ? (
-        <span key="live" data-activity-label="live" className={`shimmer-text ${labelTruncateClass}`}>
+        <span key="live" data-activity-label="live"
+          className={`cowork-activity-title ${labelTruncateClass} ${liveClass}`}>
           {label}
         </span>
       ) : (
-        <span key="settled" data-activity-label="settled" className={labelTruncateClass}>
+        <span key="settled" data-activity-label="settled" className={`cowork-activity-title ${labelTruncateClass}`}>
           {label}
         </span>
       )}
       {hasSummary && (
         <>
-          <span
-            className="h-[2px] w-[2px] flex-shrink-0 rounded-full bg-current opacity-50"
-            aria-hidden="true"
-          />
-          <span className="min-w-0 truncate opacity-75" data-activity-step-summary>
+          <span className="cowork-activity-separator" aria-hidden="true" />
+          <span className={`cowork-activity-summary ${liveClass}`} data-activity-step-summary>
             {summary}
           </span>
         </>
@@ -117,7 +109,7 @@ export const ActivityDetailDisclosure: React.FC<{ isExpanded: boolean; className
   className = '',
 }) => (
   <ChevronRightIcon
-    className={`h-[0.9em] w-[0.9em] flex-shrink-0 transition-transform duration-200 ${
+    className={`h-3.5 w-3.5 flex-shrink-0 transition-transform duration-200 ${
       isExpanded ? 'rotate-90' : ''
     } ${className}`.trim()}
     aria-hidden="true"
@@ -131,14 +123,17 @@ export const ActivityDetailDisclosure: React.FC<{ isExpanded: boolean; className
 export const ActivityLiveDetailLine: React.FC<{
   detail: ActivityLiveDetail;
   kind?: ActivityStepKind;
-}> = ({ detail, kind }) => (
-  <div
-    className={`mt-0.5 max-w-full text-xs leading-5 text-muted ${hasStepIcon(kind) ? ICON_TEXT_INDENT_CLASS : ''} ${
-      detail.kind === 'reasoning' ? 'line-clamp-2 italic' : 'truncate font-mono'
-    }`}
-    aria-live="polite"
-    data-activity-live-detail={detail.kind}
-  >
-    {detail.text}
-  </div>
-);
+}> = ({ detail, kind }) => {
+  const detailClassName = detail.kind === 'reasoning'
+    ? 'cowork-activity-live-detail--reasoning'
+    : 'cowork-activity-live-detail--output';
+  return (
+    <div
+      className={`cowork-activity-live-detail ${detailClassName} ${hasStepIcon(kind) ? 'cowork-activity-live-detail--indent' : ''}`}
+      aria-live="polite"
+      data-activity-live-detail={detail.kind}
+    >
+      {detail.text}
+    </div>
+  );
+};

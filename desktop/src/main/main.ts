@@ -259,6 +259,7 @@ import {
   selectableContextWindows,
   userContextWindowSelection,
 } from '../shared/providers/modelContextWindow';
+import { parseLocalReasoning } from '../shared/providers/modelThinking';
 import { CloudSyncDefaultPolicy, RemoteCommandKind, RemoteHistoryRestore, RemoteInitializationFailure, RemoteIpc, type RemoteOwner, type RemoteSettingsState, RemoteSyncStatus } from '../shared/remote/constants';
 import {
   ShareDeploymentCandidateSource,
@@ -294,7 +295,6 @@ import { BrowserCredentialService } from './browserCredentials/browserCredential
 import { CapabilityUsageStore } from './contextCleanup/capabilityUsageStore';
 import { ContextCleanupService } from './contextCleanup/contextCleanupService';
 import { readEnvironmentSnapshot } from './conversation/environmentSnapshot';
-import { MessageSpeechController } from './conversation/messageSpeechController';
 import { WorkspaceReviewSourceStore } from './conversation/reviewSource';
 import { isScopedReview, ScopedReviewStore } from './conversation/scopedReview';
 import { bindCoworkTurnOutcomes } from './conversation/turnOutcomes';
@@ -534,12 +534,12 @@ import { performPendingDataMigrationRestoreSync } from './libs/dataMigration/dat
 import { isDecisionModelActive } from './libs/decisionModelConfig';
 import { DesktopNotificationManager } from './libs/desktopNotificationManager';
 import { clearLegacyDevelopmentServerHttpCache } from './libs/developmentHttpCache';
-import { SemanticError } from './libs/dsh/dataSemantic';
 import {
   buildDevelopmentProtocolArgs,
   DevelopmentProtocolSwitch,
   resolveDevelopmentLaunchContext,
 } from './libs/developmentProtocolContext';
+import { SemanticError } from './libs/dsh/dataSemantic';
 import { createDshAgentRulesProvider } from './libs/dsh/dshAgentRulesTool';
 import {
   buildDshHostAgentSpecs,
@@ -559,7 +559,6 @@ import { createDshDecisionToolProvider } from './libs/dsh/dshDecisionTool';
 import { createDshHtmlRenderProvider } from './libs/dsh/dshHtmlRenderTool';
 import { buildDshImChannelInstances } from './libs/dsh/dshImConfigTranslator';
 import { createDshMediaGenerationProvider } from './libs/dsh/dshMediaGenerationTool';
-import { parseLocalReasoning } from '../shared/providers/modelThinking';
 import { resolveEffectiveDshReasoningEffort } from './libs/dsh/dshModelSelection';
 import {
   findDshPluginModel,
@@ -641,13 +640,14 @@ import {
 import { createScreenScaleThumbnail, LocalImageThumbnails } from './libs/localImageThumbnails';
 import { exportLogsZip } from './libs/logExport';
 import { getLogExportEntries } from './libs/logExportEntries';
+import { getMacWindowChromeOptions, getMainWindowBackgroundColor } from './libs/macWindowChrome';
 import type { MainLogReporter } from './libs/mainLogReporter';
 import {
   createDevelopmentMainWindowLoadRecovery,
   type DevelopmentMainWindowLoadRecovery,
   MainWindowLoadErrorCode,
 } from './libs/mainWindowLoadRecovery';
-import { installMainWindowZoom, MAC_TRAFFIC_LIGHT_POSITION, scaleRendererCoordinates } from './libs/mainWindowZoom';
+import { installMainWindowZoom, scaleRendererCoordinates } from './libs/mainWindowZoom';
 import { formatPersistedImageLink, inferImageMimeTypeFromDataUrl, type PersistedGeneratedImageAsset, persistGeneratedImageAssets, type PersistGeneratedImageAssetsResult, persistGeneratedVideoAssets, type RemoteGeneratedMediaAsset } from './libs/mediaAssetPersistence';
 import { mediaConfirmationQuote } from './libs/mediaConfirmationRequests';
 import { MediaDownloadCoordinator } from './libs/mediaDownloadCoordinator';
@@ -4567,7 +4567,6 @@ let mainWindow: BrowserWindow | null = null;
 const dataMigrationRestoreProgressWindow = createRestoreProgressWindowController();
 let desktopNotificationManager: DesktopNotificationManager | null = null;
 let desktopCompanionManager: DesktopCompanionManager | null = null;
-let messageSpeechController: MessageSpeechController | null = null;
 let ensureMainWindowForReason: ((reason: string) => BrowserWindow | null) | null = null;
 let isOpenSessionFromNotificationReady = false;
 let pendingOpenSessionFromNotificationId: string | null = null;
@@ -5173,7 +5172,7 @@ const updateTitleBarOverlay = () => {
   // Also update the window background color to match the theme
   const config = getStore().get<AppConfigSettings>('app_config');
   const theme = resolveThemeFromConfig(config);
-  mainWindow.setBackgroundColor(theme === 'dark' ? '#0F1117' : '#FFFFFF');
+  mainWindow.setBackgroundColor(getMainWindowBackgroundColor(process.platform, theme === 'dark'));
 };
 
 const applyProxyPreference = async (useSystemProxy: boolean): Promise<void> => {
@@ -6160,7 +6159,6 @@ if (!gotTheLock) {
   };
 
   const emitAuthSessionChanged = (event: AuthSessionChangedEvent, excludedWebContentsId?: number): void => {
-    messageSpeechController?.stop();
     desktopCompanionManager?.resetLanguageTools();
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.isDestroyed() && window.webContents.id !== excludedWebContentsId) {
@@ -9231,7 +9229,6 @@ if (!gotTheLock) {
       const previousAccountScope = getCurrentMediaAccountScope();
       activeAuthExchangeIntent = null;
       authAccountGeneration += 1;
-      messageSpeechController?.stop();
       desktopCompanionManager?.resetLanguageTools();
       const exchangeAccountGeneration = authAccountGeneration;
       clearServerModelMetadata();
@@ -11208,7 +11205,7 @@ if (!gotTheLock) {
     if (!nativeId || !hostManager.isReady()) return null;
     const client = hostManager.getClient();
     return {
-      nativeId, client, events: runtimeAdapter,
+      nativeId, client, events: runtimeAdapter, cwd: getCoworkStore().getSession(id, 0)?.cwd,
       active: () => allowed() && hostManager.isReady() && hostManager.getClient() === client
         && runtimeAdapter.resolveExistingDshSessionId(id) === nativeId,
     };
@@ -15748,16 +15745,6 @@ if (!gotTheLock) {
     fetchWithAuth, fetchAnonymous: (url, options) => net.fetch(url, options),
     getInstallationId: getOrCreateInstallationId, getServerApiBaseUrl, getSessionKey: getAuthSessionKey,
   });
-  messageSpeechController = new MessageSpeechController({
-    getMainWindow: () => mainWindow,
-    beforeStart: () => desktopCompanionManager?.stopSpeech(),
-    client: new CompanionLanguageClient({
-      reportAnalytics: event => getMainLogReporter().report(event),
-      analyticsSource: CompanionAnalyticsSource.MainChat,
-      fetchWithAuth, fetchAnonymous: (url, options) => net.fetch(url, options),
-      getInstallationId: getOrCreateInstallationId, getServerApiBaseUrl, getSessionKey: getAuthSessionKey,
-    }),
-  });
 
   registerSiteIpcHandlers({
     fetchWithAuth: (url, options) => {
@@ -16331,10 +16318,7 @@ if (!gotTheLock) {
       title: APP_NAME,
       icon: getAppIconPath(),
       ...(isMac
-        ? {
-            titleBarStyle: 'hiddenInset' as const,
-            trafficLightPosition: MAC_TRAFFIC_LIGHT_POSITION,
-          }
+        ? getMacWindowChromeOptions()
         : isWindows
           ? {
               frame: false,
@@ -16359,7 +16343,7 @@ if (!gotTheLock) {
         disableDialogs: true,
         navigateOnDragDrop: false,
       },
-      backgroundColor: getInitialTheme() === 'dark' ? '#0F1117' : '#FFFFFF',
+      backgroundColor: getMainWindowBackgroundColor(process.platform, getInitialTheme() === 'dark'),
       show: false,
       autoHideMenuBar: true,
       enableLargerThanScreen: false,
@@ -16795,8 +16779,6 @@ if (!gotTheLock) {
     // so nothing re-shows a window that hideAppWindowsForQuit() just hid.
     desktopCompanionManager?.dispose();
     desktopCompanionManager = null;
-    messageSpeechController?.dispose();
-    messageSpeechController = null;
     skillManager?.stopWatching();
     cancelAllMcpOAuthLogins();
     void neteaseMailDesktop.connection.cancelAuthorization();
@@ -17575,7 +17557,6 @@ if (!gotTheLock) {
       },
       services: {
         languageClient: desktopLanguageClient,
-        beforeSpeech: () => messageSpeechController?.stop(),
         quickAnswer: new CompanionQuickAnswerService({ getSessionKey: getAuthSessionKey,
           getProxyToken: () => getOpenClawLoopbackState().proxyToken,
           getProxyBaseUrl: getModelAuthProxyUrl,

@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect } from 'react';
 
+import {
+  WINDOWS_TITLE_BAR_HEIGHT_CLASS_NAME,
+  WINDOWS_TITLE_BAR_SURFACE_CLASS_NAME,
+} from '../../theme/frameSurface';
 import { SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME } from '../agentSidebar/sidebarHeaderTooltip';
 import SidebarTaskSearchButton from '../agentSidebar/SidebarTaskSearchButton';
 import ComposeIcon from '../icons/ComposeIcon';
@@ -10,9 +14,6 @@ interface WindowsAppTitleBarProps {
   isOverlayActive?: boolean;
   isSidebarCollapsed?: boolean;
   sidebarWidth?: number;
-  /** Paint the strip above the sidebar in the sidebar color so the gray
-   * sidebar and the white canvas both run up to the window's top edge. */
-  sidebarColumnVisible?: boolean;
   onToggleSidebar?: () => void;
   onSearch?: () => void;
   onNewChat?: () => void;
@@ -25,8 +26,7 @@ interface WindowsAppTitleBarProps {
 const WindowsAppTitleBar: React.FC<WindowsAppTitleBarProps> = ({
   isOverlayActive = false,
   isSidebarCollapsed = false,
-  sidebarWidth = 244,
-  sidebarColumnVisible = false,
+  sidebarWidth = 280,
   onToggleSidebar,
   onSearch,
   onNewChat,
@@ -65,10 +65,7 @@ const WindowsAppTitleBar: React.FC<WindowsAppTitleBarProps> = ({
   return (
     <div
       data-skin-app-titlebar="true"
-      className="draggable flex h-9 shrink-0 items-center justify-between bg-background pl-3"
-      style={sidebarColumnVisible
-        ? { backgroundImage: `linear-gradient(to right, var(--lobster-sidebar-bg) ${sidebarWidth}px, transparent ${sidebarWidth}px)` }
-        : undefined}
+      className={`draggable flex ${WINDOWS_TITLE_BAR_HEIGHT_CLASS_NAME} shrink-0 items-center justify-between ${WINDOWS_TITLE_BAR_SURFACE_CLASS_NAME} pl-3`}
     >
       <div
         className={`flex h-full shrink-0 items-center ${isSidebarCollapsed ? 'gap-1' : 'justify-between'}`}
@@ -90,7 +87,7 @@ const WindowsAppTitleBar: React.FC<WindowsAppTitleBarProps> = ({
               <button
                 type="button"
                 onClick={onToggleSidebar}
-                className={`h-8 w-8 inline-flex items-center justify-center rounded-lg text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground transition-colors ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
+                className={`h-7 w-7 inline-flex items-center justify-center rounded-lg text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground transition-colors ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
                 aria-label={sidebarToggleLabel}
                 title={sidebarToggleLabel}
               >
@@ -107,7 +104,7 @@ const WindowsAppTitleBar: React.FC<WindowsAppTitleBarProps> = ({
               <button
                 type="button"
                 onClick={handleNewChatClick}
-                className={`h-8 w-8 inline-flex items-center justify-center rounded-lg text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground transition-colors ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
+                className={`h-7 w-7 inline-flex items-center justify-center rounded-lg text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground transition-colors ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`}
                 aria-label={newChatLabel}
                 title={newChatLabel}
               >

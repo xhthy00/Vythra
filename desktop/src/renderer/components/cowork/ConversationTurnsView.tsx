@@ -6,7 +6,7 @@ import React, { useMemo } from 'react';
 
 import type { Artifact } from '../../types/artifact';
 import { isConversationPreview } from '../../types/artifact';
-import { type CoworkMessage, CoworkSessionStatusValue } from '../../types/cowork';
+import { type CoworkMessage } from '../../types/cowork';
 import type { MarketplaceKit } from '../../types/kit';
 import type { Skill } from '../../types/skill';
 import AssistantTurnBlock from './AssistantTurnBlock';
@@ -16,10 +16,6 @@ import {
   buildConversationTurns,
   buildDisplayItems,
 } from './messageDisplayUtils';
-import {
-  getLastMessageSpeechTurnIndex,
-  isMessageSpeechTurnCompleted,
-} from './messageSpeech/eligibility';
 import { getDisplayableConversationTurnUsage } from './turnUsageDisplay';
 import UserMessageItem from './UserMessageItem';
 
@@ -36,8 +32,6 @@ export interface ConversationTurnsViewProps {
   onOpenLocalService?: (artifact: Artifact) => void;
   onReEdit?: (message: CoworkMessage) => void;
   onLocateSelectedText?: (sourceMessageId: string) => void;
-  /** When true, enables the read-aloud speaker button on completed assistant turns */
-  enableMessageSpeech?: boolean;
   /** When true, folds time/model/credits into a compact overflow popover on assistant replies */
   compactMeta?: boolean;
   /** When true, hides re-edit buttons and other interactive elements */
@@ -69,7 +63,6 @@ const ConversationTurnsView: React.FC<ConversationTurnsViewProps> = ({
   onOpenLocalService,
   onReEdit,
   onLocateSelectedText,
-  enableMessageSpeech = false,
   compactMeta = false,
   readOnly = false,
   className,
@@ -78,7 +71,6 @@ const ConversationTurnsView: React.FC<ConversationTurnsViewProps> = ({
   const displayItems = useMemo(() => buildDisplayItems(messages), [messages]);
   const turns = useMemo(() => buildConversationTurns(displayItems), [displayItems]);
   const mediaTaskPresentations = useMemo(() => buildMediaTaskPresentations(turns), [turns]);
-  const lastMessageSpeechTurnIndex = useMemo(() => getLastMessageSpeechTurnIndex(turns), [turns]);
 
   if (turns.length === 0) {
     if (!isStreaming) return null;
@@ -153,14 +145,6 @@ const ConversationTurnsView: React.FC<ConversationTurnsViewProps> = ({
                   showCopyButtons={!isStreaming || !isLastTurn}
                   isStreamingTurn={isStreaming && isLastTurn}
                   compactMeta={compactMeta}
-                  enableMessageSpeech={enableMessageSpeech && isMessageSpeechTurnCompleted(turn, {
-                    isLastTurn: index === lastMessageSpeechTurnIndex,
-                    sessionStatus: isStreaming
-                      ? CoworkSessionStatusValue.Running
-                      : CoworkSessionStatusValue.Completed,
-                    isStreaming,
-                    hasRunningSubagents: false,
-                  })}
                 />
               </div>
             )}

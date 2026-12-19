@@ -1,0 +1,211 @@
+/* DSH Desktop AssistantMarkdown + MarkdownText typography, scoped to regular
+   assistant replies. Sizes stay tied to Vythra's UI type preference while
+   resolving to DSH's 14px / 24px default. */
+.cowork-assistant-markdown.markdown-content {
+  --answer-font-size: clamp(10px, calc(var(--lobster-text-markdown, 15px) - 1px), 22px);
+  --answer-leading: calc(var(--answer-font-size) + 10px);
+  --answer-code-size: clamp(10px, calc(var(--lobster-code-font-size, 14px) - 3px), 16px);
+  --answer-code-leading: calc(var(--answer-code-size) + 8px);
+  --answer-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --answer-code-font: 'SF Mono', 'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', Menlo,
+    Courier, 'PingFang SC', 'Microsoft YaHei';
+  --answer-ink: #0f1115;
+  --answer-secondary: #61666b;
+  --answer-tertiary: #81858c;
+  --answer-line: rgb(0 0 0 / 10%);
+  --answer-link: #4176e6;
+  --answer-inline-code-bg: #fafafa;
+  --answer-inline-code-border: rgb(0 0 0 / 4%);
+  --answer-code-bg: #f9fafb;
+  color: var(--answer-ink);
+  font-family: var(--answer-font);
+  font-size: var(--answer-font-size);
+  line-height: var(--answer-leading);
+  font-weight: 400;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.dark .cowork-assistant-markdown.markdown-content {
+  --answer-ink: #f9fafb;
+  --answer-secondary: #cfd3d6;
+  --answer-tertiary: #adb2b8;
+  --answer-line: rgb(255 255 255 / 12%);
+  --answer-link: #7aaaff;
+  --answer-inline-code-bg: #292929;
+  --answer-inline-code-border: rgb(255 255 255 / 6%);
+  --answer-code-bg: #1b1b1c;
+}
+
+.cowork-assistant-markdown strong,
+.cowork-assistant-markdown b {
+  color: var(--answer-ink);
+  font-weight: 600;
+}
+
+.cowork-assistant-markdown h1,
+.cowork-assistant-markdown h2,
+.cowork-assistant-markdown h3,
+.cowork-assistant-markdown h4,
+.cowork-assistant-markdown h5,
+.cowork-assistant-markdown h6 {
+  color: var(--answer-ink);
+}
+
+.cowork-assistant-markdown h1 {
+  margin: 32px 0 16px;
+  font-size: calc(var(--answer-font-size) + 7px);
+  font-weight: 700;
+  line-height: calc(var(--answer-font-size) + 16px);
+}
+
+.cowork-assistant-markdown h2 {
+  margin: 32px 0 16px;
+  font-size: calc(var(--answer-font-size) + 5px);
+  font-weight: 700;
+  line-height: calc(var(--answer-font-size) + 14px);
+}
+
+.cowork-assistant-markdown h3 {
+  margin: 32px 0 16px;
+  font-size: calc(var(--answer-font-size) + 4px);
+  font-weight: 700;
+  line-height: calc(var(--answer-font-size) + 12px);
+}
+
+.cowork-assistant-markdown h4,
+.cowork-assistant-markdown h5,
+.cowork-assistant-markdown h6 {
+  margin: 16px 0;
+  font-size: var(--answer-font-size);
+  font-weight: 600;
+  line-height: var(--answer-leading);
+}
+
+.cowork-assistant-markdown :is(h4, h5, h6):has(+ :is(ul, ol)) { margin-bottom: 8px; }
+.cowork-assistant-markdown :is(h4, h5, h6) + :is(ul, ol) { margin-top: 8px; }
+
+.cowork-assistant-markdown p {
+  margin: 16px 0;
+  color: var(--answer-ink);
+}
+
+.cowork-assistant-markdown :is(ul, ol) {
+  margin: 16px 0;
+  padding-left: 18px;
+  color: var(--answer-ink);
+}
+
+.cowork-assistant-markdown :is(ul, ol) :is(ul, ol) { margin-top: 4px; }
+
+.cowork-assistant-markdown li {
+  margin: 0;
+  padding-left: 0;
+  color: var(--answer-ink);
+}
+
+.cowork-assistant-markdown li:not(:first-child) { margin-top: 6px; }
+
+.cowork-assistant-markdown li::marker {
+  color: var(--answer-secondary);
+  line-height: var(--answer-leading);
+}
+
+.cowork-assistant-markdown li > p { margin: 8px 0; }
+
+.cowork-assistant-markdown li > :first-child { margin-top: 0; }
+.cowork-assistant-markdown li > :last-child:not([class~="group/code"]) { margin-bottom: 0; }
+
+.cowork-assistant-markdown > :first-child,
+.cowork-assistant-markdown > .markdown-content-chunk:first-child > :first-child,
+.cowork-assistant-markdown > .markdown-content-chunk-live:first-child > :first-child {
+  margin-top: 0 !important;
+}
+
+.cowork-assistant-markdown > :last-child,
+.cowork-assistant-markdown > .markdown-content-chunk:last-child > :last-child,
+.cowork-assistant-markdown > .markdown-content-chunk-live:last-child > :last-child {
+  margin-bottom: 0 !important;
+}
+
+.cowork-assistant-markdown a {
+  color: var(--answer-link);
+  font-weight: 500;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.cowork-assistant-markdown a:hover,
+.cowork-assistant-markdown a:focus-visible {
+  color: var(--answer-link);
+  text-decoration: underline dotted;
+}
+
+.cowork-assistant-markdown blockquote {
+  margin: 16px 0 0;
+  padding: 0 0 0 14px;
+  border: 0;
+  border-left: 2px solid var(--answer-tertiary);
+  border-radius: 0;
+  background: transparent;
+  color: var(--answer-ink);
+  font-style: normal;
+}
+
+.cowork-assistant-markdown blockquote p::before,
+.cowork-assistant-markdown blockquote p::after { content: none; }
+
+.cowork-assistant-markdown hr {
+  height: 0.5px;
+  margin: 32px 0;
+  border: 0;
+  background: var(--answer-line);
+}
+
+.cowork-assistant-markdown code:not([data-code-block="true"]) {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border: 0.5px solid var(--answer-inline-code-border);
+  border-radius: 8px;
+  background: var(--answer-inline-code-bg);
+  color: var(--answer-ink);
+  font-family: var(--answer-code-font);
+  font-size: 0.875em;
+  font-weight: 400;
+  line-height: var(--answer-code-leading);
+  box-decoration-break: clone;
+}
+
+/* Vythra owns the code block's controls; these rules align its DSH typography
+   and surface without changing the component's interaction structure. */
+.cowork-assistant-markdown [class~="group/code"] {
+  margin: 16px 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--answer-code-bg);
+  color: var(--answer-ink);
+}
+
+.cowork-assistant-markdown [class~="group/code"] > div[data-cowork-search-exclude="true"] {
+  height: auto;
+  padding: 9px 14px;
+  gap: 12px;
+  background: var(--answer-code-bg);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.cowork-assistant-markdown [class~="group/code"] > div[data-cowork-search-exclude="true"] > span:first-child {
+  color: var(--answer-ink);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.cowork-assistant-markdown [class~="group/code"] code[data-code-block="true"] {
+  font-family: var(--answer-code-font);
+  font-size: var(--answer-code-size);
+  line-height: var(--answer-code-leading);
+}

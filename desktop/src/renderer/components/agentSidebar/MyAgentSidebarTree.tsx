@@ -741,9 +741,6 @@ const MyAgentSidebarTree: React.FC<MyAgentSidebarTreeProps> = ({
           {hasPinnedAgents && (
             <div className="mb-1.5 space-y-0.5">
               {renderSortableAgentGroup(pinnedAgentNodes)}
-              {projectAgentNodes.length > 0 && (
-                <div className="mx-2.5 !mt-1.5 border-t border-border/60" role="separator" />
-              )}
             </div>
           )}
 

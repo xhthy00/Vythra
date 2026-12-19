@@ -197,7 +197,7 @@ export const DshAgentPresetPill: React.FC<DshAgentPresetPillProps> = ({
         delay={250}
       >
         <span
-          className="inline-flex h-7 max-w-[140px] shrink-0 items-center gap-1 rounded-lg bg-surface-raised px-2 text-xs text-secondary"
+          className="inline-flex h-7 max-w-[140px] shrink-0 items-center gap-1 rounded-lg bg-surface-raised px-2 text-[length:var(--composer-secondary-size,13px)] font-medium leading-[var(--composer-secondary-leading,20px)] text-secondary"
           aria-label={`${t('dshAgentPresetLabel')}: ${label}`}
         >
           <LockClosedIcon className="h-3 w-3 shrink-0" />
@@ -216,7 +216,7 @@ export const DshAgentPresetPill: React.FC<DshAgentPresetPillProps> = ({
   return (
     <div
       data-dsh-agent-preset-pill="true"
-      className={`inline-flex h-7 min-w-0 ${compact ? 'max-w-[116px]' : 'max-w-[168px]'} shrink-0 items-center overflow-hidden rounded-lg border border-border/80 bg-surface-raised/70 text-xs text-foreground transition-colors hover:bg-surface-raised`}
+      className={`inline-flex h-7 min-w-0 ${compact ? 'max-w-[116px]' : 'max-w-[168px]'} shrink-0 items-center overflow-hidden rounded-lg border border-border/80 bg-surface-raised/70 text-[length:var(--composer-secondary-size,13px)] font-medium leading-[var(--composer-secondary-leading,20px)] text-foreground transition-colors hover:bg-surface-raised`}
     >
       <button
         type="button"

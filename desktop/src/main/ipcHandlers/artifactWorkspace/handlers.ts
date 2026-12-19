@@ -14,12 +14,15 @@ import {
   type ProbeGitWorkspaceResponse,
   type RenameArtifactFileRequest,
   type RenameArtifactFileResponse,
+  type SearchWorkspaceFilesRequest,
+  type SearchWorkspaceFilesResponse,
 } from '../../../shared/artifactPreview/blankDocument';
 import type { LibraryFileAccessPolicy } from '../../library/libraryFileAccess';
 import { createBlankDocumentInDirectory } from '../../office/blankDocuments';
 import { EMPTY_GIT_PROBE, probeGitWorkspaceDirectory } from './gitProbe';
 import { listWorkspaceDirectoryEntries } from './listDirectory';
 import { renameLocalFileInPlace } from './renameFile';
+import { WorkspaceFileSearcher } from './searchFiles';
 
 const VALID_KINDS = new Set<string>(Object.values(BlankDocumentKind));
 
@@ -41,6 +44,7 @@ function resolveTargetDirectory(
 }
 
 export function registerArtifactWorkspaceHandlers(deps: ArtifactWorkspaceHandlerDeps): void {
+  const fileSearcher = new WorkspaceFileSearcher();
   ipcMain.handle(
     ArtifactWorkspaceIpc.CreateBlankDocument,
     async (_event, input: CreateBlankDocumentRequest): Promise<CreateBlankDocumentResponse> => {
@@ -111,6 +115,28 @@ export function registerArtifactWorkspaceHandlers(deps: ArtifactWorkspaceHandler
         lease.assertAllowed();
         return result;
       } catch (error) { return { success: false, error: String(error) }; }
+    },
+  );
+
+  ipcMain.handle(
+    ArtifactWorkspaceIpc.SearchWorkspaceFiles,
+    async (_event, input?: SearchWorkspaceFilesRequest): Promise<SearchWorkspaceFilesResponse> => {
+      const rootDirectory = resolveTargetDirectory(deps, input?.sessionId, input?.cwd);
+      if (!rootDirectory) return { success: false, error: 'No valid working directory available' };
+      if (!input || typeof input.query !== 'string' || input.query.length > 500) {
+        return { success: false, error: 'Invalid workspace file search query' };
+      }
+      try {
+        const lease = deps.capture(rootDirectory);
+        const result = await fileSearcher.search(rootDirectory, input.query, {
+          limit: input.limit,
+          assertAllowed: lease.assertAllowed,
+        });
+        lease.assertAllowed();
+        return { success: true, ...result };
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) };
+      }
     },
   );
 }

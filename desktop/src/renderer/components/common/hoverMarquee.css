@@ -1,0 +1,55 @@
+/* Hover marquee adapted from DSH's Marquee primitive.
+   At rest: a normal one-line ellipsis. While travelling: the inner span moves
+   by the measured overflow, and both clipped edges fade over 12px. */
+.lobster-hover-marquee {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobster-hover-marquee[data-marquee] {
+  text-overflow: clip;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 12px,
+    #000 calc(100% - 12px),
+    transparent
+  );
+  animation: lobster-marquee-arrive 0s var(--lobster-marquee-duration) forwards;
+}
+
+@keyframes lobster-marquee-arrive {
+  to {
+    mask-image: linear-gradient(to right, transparent, #000 12px);
+  }
+}
+
+/* At rest the inner span stays inline so the parent's ellipsis cuts between
+   characters; an animated transform needs an inline-block box. */
+.lobster-hover-marquee[data-marquee] > .lobster-hover-marquee__travel {
+  display: inline-block;
+  animation: lobster-marquee-travel var(--lobster-marquee-duration) linear forwards;
+}
+
+@keyframes lobster-marquee-travel {
+  to {
+    transform: translateX(calc(-1 * var(--lobster-marquee-range)));
+  }
+}
+
+/* Reduced motion jumps to the far edge, so only the start edge still hides
+   text and the final character reads at full strength. */
+@media (prefers-reduced-motion: reduce) {
+  .lobster-hover-marquee[data-marquee] {
+    mask-image: linear-gradient(to right, transparent, #000 12px);
+    animation: none;
+  }
+
+  .lobster-hover-marquee[data-marquee] > .lobster-hover-marquee__travel {
+    animation: none;
+    transform: translateX(calc(-1 * var(--lobster-marquee-range)));
+  }
+}

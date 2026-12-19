@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vythra · 对话布局对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;--bg:#f9fafb;--ink:#0f1115;--muted:#646970;--blue:#4176e6;--link:#305ec2;--wash:#eef4ff;--sel:#ebeef1;--line:#e5e7eb;--w:280px;--rail:0px;--time:300ms;background:var(--bg);color:var(--ink)}
+body.b{--bg:#f1f4fa;--ink:#19233e;--muted:#596580;--blue:#3458d5;--link:#3458d5;--wash:#edf1ff;--sel:#dfe7fb;--line:#dfe5f0;--w:260px;--rail:56px;--time:220ms}
+body.c{--bg:#f4f5f1;--ink:#1e2b27;--muted:#596964;--blue:#217360;--link:var(--blue);--wash:#e9f4ee;--sel:#deeae3;--line:#dfe6df;--w:268px;--time:200ms}
+button,textarea{font:inherit;color:inherit;background:none;border:none}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;min-height:34px;min-width:34px;border-radius:8px;padding:0 9px}
+button:hover,.active{background:var(--sel)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header,.row,nav,footer,.tools,.brand,.task{display:flex;align-items:center;gap:10px}
+header{height:52px;padding:0 12px;color:var(--muted);font-size:13px}
+nav{margin:auto;gap:4px}
+nav button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #13203b18,inset 0 0 0 1px var(--line);color:var(--link);font-weight:600}
+#app{display:grid;height:calc(100dvh - 52px);grid-template-columns:var(--w) minmax(0,1fr);overflow:hidden}
+.moving #app{transition:grid-template-columns var(--time) cubic-bezier(.4,0,.2,1)}
+.closed #app{grid-template-columns:var(--rail) minmax(0,1fr)}
+aside{overflow:hidden;min-width:0;background:var(--bg)}
+.menu{display:flex;flex-direction:column;width:var(--w);height:100%;padding:8px 11px 12px;white-space:nowrap;gap:4px}
+.brand{font:bold 22px 'Segoe UI',sans-serif;letter-spacing:-1px;padding:6px 8px 14px}
+.brand svg{width:24px;height:24px;color:var(--blue);stroke-width:3}
+.entry,.history .row,footer{padding:8px;line-height:22px;border-radius:9px}
+.new{background:white;border:1px solid var(--line);justify-content:center;margin-bottom:6px}
+.history{overflow:auto;scrollbar-width:thin;flex:1}
+.history .row{gap:6px;padding-left:30px}
+.history .folder{padding-left:8px;margin-top:7px}
+.folder svg,.active svg,strong{color:var(--link)}
+small,.sub,footer,.tools,.task,.info{color:var(--muted);font-size:13px;font-weight:400}
+small,.end{margin-left:auto}
+.sub{margin:13px 8px 0}
+.sub svg{width:16px}
+.dot{width:7px;height:7px;background:#53ae73;border-radius:50%;margin-left:-13px}
+footer{border-top:1px solid var(--line);border-radius:0;padding-top:14px}
+.b.closed .menu span,.b.closed .history,.b.closed .sub,.b.closed footer .end{display:none}
+.b.closed footer{margin-top:auto}
+.b.closed .new{padding:7px}
+.b.closed .brand{padding-left:5px}
+main{background:white;min-width:0;display:flex;flex-direction:column;overflow:hidden;border-radius:16px 0 0}
+.b main{border-radius:18px;margin:0 10px 10px 0;border:1px solid var(--line)}
+.heading{padding:10px 20px 0 26px;font-size:15px;font-weight:600}
+.tabs{border-bottom:1px solid var(--line);padding:0 26px;gap:28px;color:var(--muted)}
+.tabs span{padding:6px 0 8px}
+.tabs span:first-child{color:var(--link);box-shadow:0 2px var(--blue)}
+.b .tabs,.c .tabs{display:none}
+.b .heading,.c .heading{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.content{display:flex;min-height:0;flex:1;position:relative}
+article{min-width:0;flex:1;display:flex;flex-direction:column;container-type:inline-size}
+.scroll{flex:1;overflow:auto;scrollbar-width:thin}
+.column{width:min(calc(100cqw - 64px),clamp(680px,64cqw,880px));margin:auto}
+.b .column{width:min(calc(100cqw - 56px),760px)}
+.c .column{width:min(calc(100cqw - 56px),820px)}
+.copy{font-size:15px;line-height:1.85;padding:28px 0}
+.bubble{margin:0 0 22px auto;background:var(--wash);width:fit-content;max-width:90%;padding:10px 16px;border-radius:16px 16px 4px}
+h2{font-size:19px;margin:21px 0 6px}
+p{margin:8px 0}
+ul{margin:6px 0;padding-left:21px}
+li{margin:6px 0}
+li::marker{color:var(--muted)}
+strong{font-weight:500}
+.task,.info,.composer{border:1px solid var(--line);border-radius:14px;padding:10px 15px;box-shadow:0 4px 18px #17263d08}
+.task{margin:8px auto;background:var(--bg);padding:8px 14px;border-radius:11px}
+.composer{width:calc(100% + 32px);margin-left:-16px;padding:12px;border-radius:22px;box-shadow:0 4px 24px #1421370c,0 1px 4px #14213705}
+.composer:focus-within{border-color:var(--blue)}
+textarea{width:100%;resize:none;height:60px;padding:3px 5px;font-size:15px;outline:none!important}
+.tools{padding:0 3px;gap:7px}
+.send,.plus{display:grid;place-items:center;background:var(--blue);width:34px;height:34px;border-radius:50%;color:white}
+.plus{background:var(--bg);color:var(--ink)}
+.stats{text-align:center;padding:6px 0;font-size:12px;color:var(--muted)}
+.b .composer{width:100%;margin:0;border-radius:16px}
+.b .task{background:white;box-shadow:none;border:none;padding-left:2px}
+.info{width:266px;margin:18px 18px 0 0;align-self:flex-start;background:white;padding:16px}
+.info .row{margin:10px 0;color:var(--ink)}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.c .info{margin:0;border:0;border-left:1px solid var(--line);border-radius:0;background:#fafbf9;align-self:stretch;box-shadow:none}
+.c .task,.extra,[hidden]{display:none}
+.c .extra{display:block}
+.c .composer{margin-bottom:8px}
+@media(max-width:1180px){.info{position:absolute;right:0;top:0;z-index:2;box-shadow:0 8px 30px #13203b20!important;border:1px solid var(--line)!important}}
+@media(max-width:760px){.hint,.mode,.permission,.stats{display:none}header{gap:0;padding:0 4px}nav button{padding:0 6px;font-size:12px}.heading{padding-left:14px;font-size:14px}#app,.closed #app{display:flex}main{flex:1}aside{position:absolute;inset:52px auto 0 0;z-index:4;box-shadow:6px 12px 24px #13203b12;transition:transform var(--time)}.closed aside{transform:translateX(-101%)}.composer{margin-bottom:12px}.b.closed .menu span,.b.closed .history,.b.closed .sub{display:revert}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><button id="left" aria-label="展开或收起左侧菜单" title="切换侧栏" data-i="panel"></button><span class="hint">Vythra　/　布局预览</span>
+<nav aria-label="方案"><button>A　雾白</button><button>B　靛蓝</button><button>C　松绿</button></nav>
+<span class="hint" id="size"></span></header>
+<div id="app">
+<aside><div class="menu">
+<div class="brand" data-i="logo"><span>Vythra</span></div>
+<div class="row entry new" data-i="plus"><span>新会话</span></div>
+<div class="row entry" data-i="grid"><span>智能体</span></div>
+<div class="row entry" data-i="clock"><span>定时任务</span></div>
+<div class="row sub">工作区 <i class="end" data-i="search"></i><i data-i="folder"></i></div>
+<div class="history">
+<div class="row folder" data-i="folder">vythra</div>
+<div class="row"><i class="dot"></i>整理组件文档<small>刚刚</small></div>
+<div class="row active">对话页布局优化<small>18 分钟</small></div>
+<div class="row">工作区搜索交互<small>1 小时</small></div>
+<div class="row">检查消息渲染性能<small>昨天</small></div>
+<div class="row">统一弹窗样式<small>周一</small></div>
+<div class="row folder" data-i="folder">advise-agent</div>
+<div class="row">分析执行日志<small>周一</small></div>
+<div class="row folder" data-i="folder">design</div>
+<div class="row">梳理视觉规范<small>上周</small></div></div>
+<footer data-i="user"><span>个人空间</span><i class="end" data-i="more"></i></footer>
+</div></aside>
+<main><div class="row heading">对话页布局优化　<small class="mode" style="margin:0">标准模式</small><button id="right" class="end" data-i="right" title="切换任务面板" aria-label="切换任务面板"></button></div>
+<div class="row tabs"><span>对话</span><span>轨迹</span>···</div>
+<div class="content"><article>
+<div class="scroll"><div class="column copy">
+<div class="bubble">侧栏收起来时，怎样让长对话更容易接着读？</div>
+<div class="row sub" style="margin:0 0 10px" data-i="check">已查看 3 个布局文件</div>
+<p>建议先固定当前阅读位置。侧栏收起时，让正在看的这段话留在原来的高度，左右留白随窗口变化。</p>
+<h2>对话区怎么调整</h2>
+<ul><li>正文和输入框沿同一条中线排列，方便视线在两者之间移动。</li>
+<li>工具执行过程默认折叠，保留结果和耗时。</li>
+<li>打开任务面板后，优先保证正文有足够的阅读空间。</li></ul>
+<h2>需要检查的文件</h2>
+<p><strong>App.tsx</strong> 控制窗口分栏，<strong>Sidebar.tsx</strong> 负责侧栏展开和收起。两处需要共用同一个动画时长。</p>
+<div class="row sub" style="margin-left:0" data-i="copy">复制　 ·　 12 秒</div>
+</div></div>
+<div class="column"><div class="task" data-i="list">任务　3 / 4 已完成 <span class="end">⌃</span></div>
+<div class="composer"><textarea aria-label="预览输入框" placeholder="继续对话…"></textarea>
+<div class="tools"><span class="plus" data-i="plus"></span><i data-i="shield"></i><span class="permission">标准权限 ﹀</span><span class="end">DeepSeek-Flash ﹀　</span><span class="send" data-i="arrow"></span></div></div>
+<div class="stats">3 轮　 ·　 12 步　　 186 tok/s　　 上下文 46%</div></div>
+</article>
+<section class="info">环境<div class="row" data-i="folder">vythra <small>本地工作区</small></div><hr>
+<div class="extra">任务进度　3 / 4<div class="row" data-i="check">检查页面结构</div><div class="row" data-i="check">核对主题颜色</div><div class="row" data-i="check">梳理交互状态</div><div class="row" data-i="clock">验证窄窗口布局</div><hr></div>
+后台任务　2<div class="row" data-i="code">vite dev <small>12 分钟</small></div><div class="row" data-i="code">vitest watch <small>23 分钟</small></div></section>
+</div></main></div>
+<script>
+const paths={panel:'M3 4H21V20H3ZM9 4V20',right:'M3 4H21V20H3ZM15 4V20',logo:'M2 4L11 21L21 4H11L14 9',plus:'M5 12H19M12 5V19',grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',clock:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 7V12L16 14',folder:'M2 19V5H9L11 7H22V19ZM2 10H22',search:'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L21 21',user:'M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8M4 21Q4 15 12 15T20 21',more:'M4 12h1m7 0h1m7 0h1',check:'M4 12L9 17L20 6',copy:'M9 9H21V21H9ZM15 6V3H3V15H6',list:'M9 5H21M9 12H21M9 19H21M3 5H4M3 12H4M3 19H4',shield:'M12 2L21 6Q21 18 12 22Q3 18 3 6ZM12 8V13M12 16v.2',arrow:'M12 20V4M5 11L12 4L19 11',code:'M7 7L2 12L7 17M17 7L22 12L17 17M14 4L10 20'}
+document.querySelectorAll('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[el.dataset.i]+'"/></svg>'))
+const $=s=>document.querySelector(s),body=document.body,buttons=[...document.querySelectorAll('nav button')]
+let choice=0,closed=false,timer
+function sidebar(value){
+ closed=value
+ body.classList.toggle('closed',value)
+ $('#left').setAttribute('aria-expanded',!closed)
+ $('aside').inert=closed
+}
+function panel(show){
+ $('.info').hidden=!show
+ $('#right').setAttribute('aria-expanded',show)
+ $('#right').classList.toggle('active',show)
+}
+function select(i){
+ choice=i
+ body.className='abc'[i]
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ $('#size').textContent=['280 → 0 px　300 ms','260 → 56 px　220 ms','268 → 0 px　200 ms'][i]
+ sidebar(innerWidth<1024)
+ panel(i!==1&&innerWidth>1180)
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i))
+$('#left').onclick=()=>{
+ body.classList.add('moving')
+ clearTimeout(timer)
+ timer=setTimeout(()=>body.classList.remove('moving'),320)
+ sidebar(!closed)
+}
+$('#right').onclick=()=>panel($('.info').hidden)
+document.onkeydown=e=>{if(e.key==='Escape'){panel(false);if(innerWidth<=760)sidebar(true)}}
+let range=()=>innerWidth<=760?0:innerWidth<1024?1:innerWidth<=1180?2:3,last=range()
+window.onresize=()=>{if(last!==range()){last=range();select(choice)}}
+select(0)
+</script>
+</html>

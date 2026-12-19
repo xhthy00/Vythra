@@ -272,6 +272,13 @@ export class SemanticWorkspace {
     }
     verify();
     response.selected = selected();
+    const configured = getEntry(response.selected);
+    if (req.action === 'list' && configured?.sealed && !configured.gateway) {
+      try {
+        const config = this.open(configured, owner!);
+        response.executionConfigured = !!(config.binding_id || config.source_id);
+      } catch { /* No assertion about execution when the saved configuration is unavailable. */ }
+    }
     response.locked = state.locks[key];
     if (sid) response.issue = this.issues.get(hash(owner!) + ':' + sid);
     response.datasets = state.datasets.map(({ id, name, model, version, gateway }) => ({ id, name, model, version, gateway }));

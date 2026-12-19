@@ -78,8 +78,8 @@ describe('getNextZoomFactor', () => {
 describe('getMacTrafficLightPosition', () => {
   test('keeps the configured position at 100% and follows the title bar center when zoomed', () => {
     expect(getMacTrafficLightPosition(1)).toEqual(MAC_TRAFFIC_LIGHT_POSITION);
-    expect(getMacTrafficLightPosition(0.5)).toEqual({ x: 12, y: 7 });
-    expect(getMacTrafficLightPosition(2)).toEqual({ x: 12, y: 47 });
+    expect(getMacTrafficLightPosition(0.5)).toEqual({ x: 16, y: 6 });
+    expect(getMacTrafficLightPosition(2)).toEqual({ x: 16, y: 43 });
   });
 });
 

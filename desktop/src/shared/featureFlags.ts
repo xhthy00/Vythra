@@ -17,3 +17,10 @@ export const ENABLE_EXPERT_PLAZA_UI = true;
 
 /** Release switch for account cloud sync and phone access, including saved opt-ins. */
 export const ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC = false;
+
+/**
+ * Whether to show the voice-input entry points in the chat composers.
+ * The voice pipeline stays in place; flip this back on to restore the mic
+ * buttons and their keyboard shortcut.
+ */
+export const ENABLE_VOICE_INPUT = false;

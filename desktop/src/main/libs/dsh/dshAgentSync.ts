@@ -193,9 +193,12 @@ function normalizeSkillIdList(rawIds: readonly string[] | null | undefined): str
   return result;
 }
 
-/** A typed /skill-creator command selects the skill for this user message only. */
+/** Resolve gestures before excerpts, browser annotations and history are added to the prompt. */
 export function resolveSelectedSkillIdsForTurn(userMessage: string, messageSkillIds?: readonly string[]): string[] {
   const selected = normalizeSkillIdList(Array.isArray(messageSkillIds) ? messageSkillIds : []);
+  if (/(^|\s)\/semantic(?=\s|$)/u.test(userMessage) && !selected.includes(CoreSkillId.Semantic)) {
+    selected.push(CoreSkillId.Semantic);
+  }
   const command = userMessage.trimStart().split(/\s/, 1)[0];
   if (command === `/${CoreSkillId.SkillCreator}` && !selected.includes(CoreSkillId.SkillCreator)) {
     selected.push(CoreSkillId.SkillCreator);

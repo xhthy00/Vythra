@@ -1,6 +1,7 @@
+import './composerTypography.css';
+
 import {
   ArrowTurnDownRightIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
   ExclamationTriangleIcon,
   PauseCircleIcon,
@@ -13,6 +14,7 @@ import {
   type CoworkBrowserAnnotationMessageBatch,
   normalizeBrowserAnnotationBatches,
 } from '@shared/cowork/browserAnnotations';
+import { ENABLE_VOICE_INPUT } from '@shared/featureFlags';
 import { ProviderName } from '@shared/providers';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -157,6 +159,8 @@ import { useImageEditSubmission } from '../artifacts/imageEditor/useImageEditSub
 import Modal from '../common/Modal';
 import { PromptFoldedTool, PromptSubmenuSide, resolvePromptSubmenuSide } from '../common/promptSubmenu';
 import AgentPickerPopover, { type AgentPickerOption } from '../experts/AgentPickerPopover';
+import DshChevronDownIcon from '../icons/DshChevronDownIcon';
+import DshWorkspaceFolderIcon from '../icons/DshWorkspaceFolderIcon';
 import EditIcon from '../icons/EditIcon';
 import GoalIcon from '../icons/GoalIcon';
 import MagicIcon from '../icons/MagicIcon';
@@ -854,10 +858,11 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
   const isCompact = size === 'compact';
   const isLarge = size === 'large' || isCompact;
   const useHomeContextLayout = isLarge && showAgentSelector;
-  const useCompactSendButton = isLarge && (useHomeContextLayout || showReadOnlyContext || isCompact);
   const hasAttachments = attachments.length > 0;
   // Keep the floating card short until its content needs more room. Context
   // chips flow inline with the text, so selecting one never changes the height.
+  // The docked composer keeps DSH's 36px single-line floor; the centered home
+  // hero keeps its taller 52px floor.
   const minHeight = narrow
     ? 40
     : isCompact
@@ -865,7 +870,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       : isLarge
         ? useHomeContextLayout
           ? hasAttachments ? 34 : 52
-          : hasAttachments ? 38 : 60
+          : 36
         : 24;
   const maxHeight = isCompact ? 96 : narrow ? 240 : 200;
 
@@ -1158,7 +1163,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
 
   useVoiceInputShortcut({
     textareaRef,
-    disabled,
+    disabled: !ENABLE_VOICE_INPUT || disabled,
     isRecording: isVoiceRecording,
     isRecognizing: isVoiceRecognizing,
     onToggle: handleVoiceInputClick,
@@ -2445,17 +2450,15 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     ? useHomeContextLayout
       ? narrow
         ? 'relative rounded-2xl'
-        : 'relative rounded-[24px] border border-border/90 bg-surface-raised shadow-composer'
-      : 'relative rounded-3xl border border-border bg-surface shadow-composer'
+        : 'relative flex flex-col gap-2 rounded-[28px]'
+      : 'cowork-composer-card relative rounded-[28px] pt-2'
     : 'relative flex items-end gap-2 p-3 rounded-xl border border-border bg-surface';
 
   const textareaClass = isCompact
     ? `w-full resize-none bg-transparent px-4 pb-1.5 text-sm leading-[var(--lobster-leading-sm)] text-foreground placeholder:dark:text-foregroundSecondary/60 placeholder:text-secondary/80 focus:outline-none min-h-[${minHeight}px] max-h-[${maxHeight}px] pt-2`
     : isLarge
-    ? `w-full resize-none bg-transparent px-4 pb-2 text-foreground placeholder:dark:text-foregroundSecondary/60 placeholder:text-secondary/80 focus:outline-none min-h-[${minHeight}px] max-h-[${maxHeight}px] ${
-      useHomeContextLayout
-        ? `${narrow ? 'pt-2' : 'pt-3'} text-sm leading-[var(--lobster-leading-prompt)]`
-        : 'pt-2.5 text-[length:var(--lobster-text-promptLarge)] leading-[var(--lobster-leading-promptLarge)]'
+    ? `w-full resize-none bg-transparent [overflow-wrap:anywhere] [word-break:break-word] text-[color:var(--composer-ink)] placeholder:text-[color:var(--composer-caption)] focus:outline-none min-h-[${minHeight}px] max-h-[${maxHeight}px] text-[length:var(--composer-body-size)] leading-[var(--composer-body-leading)] ${
+      narrow ? 'px-4 pb-2 pt-2' : 'pl-3.5 pr-2 pt-1 pb-0'
     }`
     : 'flex-1 resize-none bg-transparent text-foreground placeholder:placeholder:text-secondary focus:outline-none text-sm leading-relaxed min-h-[24px] max-h-[200px]';
 
@@ -3100,7 +3103,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
   const homeContextAgentName = truncateDisplayText(currentAgentName, ContextLabelMaxLength.Agent);
   const useLargeToolbarCompactLayout = isLargeToolbarCompact && !narrow;
   const largeToolbarGapClass = useLargeToolbarCompactLayout ? 'gap-1.5' : narrow ? 'gap-2' : 'gap-3';
-  const largeToolbarControlGapClass = useLargeToolbarCompactLayout || narrow ? 'gap-1' : 'gap-2';
+  const largeToolbarControlGapClass = useLargeToolbarCompactLayout || narrow ? 'gap-2' : 'gap-3';
   const largeModelTriggerMaxWidthClassName = useLargeToolbarCompactLayout
     ? 'max-w-[150px]'
     : narrow ? 'max-w-[200px]' : undefined;
@@ -3236,7 +3239,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         allowContextWindowSelection={!sessionId || !!currentSession && isManualContextWindowSession(currentSession)}
         contextWindowSessionId={sessionId ?? undefined}
         contextWindowDisabled={sessionModelBusy}
-        compact={useHomeContextLayout}
+        compact
         iconOnly={narrow}
         anchorAccessPrompt={narrow}
         onLoginRequired={narrow ? () => setShowChatLoginExperiencePrompt(true) : undefined}
@@ -3323,15 +3326,16 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         ref={addMenuButtonRef}
         type="button"
         onClick={handleOpenAddMenu}
-        className={`flex h-[34px] w-[34px] items-center justify-center rounded-lg transition-colors ${
-          showAddMenu ? 'bg-surface-raised text-foreground' : 'text-secondary hover:bg-surface-raised hover:text-foreground'
+        disabled={disabled || voiceInputLocksEditing}
+        className={`flex h-8 w-8 items-center justify-center rounded-full bg-[var(--composer-selector-bg)] text-[color:var(--composer-ink)] transition-colors enabled:hover:bg-[var(--composer-selector-bg-hover)] disabled:cursor-default disabled:opacity-50 ${
+          showAddMenu ? 'ring-2 ring-primary/30' : ''
         }`}
         title={i18nService.t('add')}
         aria-label={i18nService.t('add')}
         aria-haspopup="menu"
         aria-expanded={showAddMenu || showSkillsPopover}
       >
-        <PromptAddIcon className="h-5 w-5" />
+        <PromptAddIcon className="h-3.5 w-3.5" />
       </button>
 
       {(showAddMenu || (SHOW_MEDIA_GENERATION && narrow)) && (
@@ -3489,7 +3493,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     <div
       ref={mediaOverridePillRef}
       data-custom-media-pill="true"
-      className={`inline-flex h-7 min-w-0 ${useLargeToolbarCompactLayout ? 'max-w-[116px]' : 'max-w-[168px]'} items-center overflow-hidden rounded-lg border border-border/80 bg-surface-raised/70 text-xs text-foreground transition-colors hover:bg-surface-raised`}
+      className={`inline-flex h-7 min-w-0 ${useLargeToolbarCompactLayout ? 'max-w-[116px]' : 'max-w-[168px]'} items-center overflow-hidden rounded-lg border border-border/80 bg-surface-raised/70 text-[length:var(--composer-secondary-size)] leading-[var(--composer-secondary-leading)] text-foreground transition-colors hover:bg-surface-raised`}
     >
       <button
         type="button"
@@ -3520,9 +3524,9 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       </button>
     </div>
   ) : null;
-  const largeSendButtonSizeClass = useCompactSendButton ? 'h-7 w-7' : 'h-8 w-8';
-  const largeSendIconSizeClass = useCompactSendButton ? 'h-4 w-4' : 'h-[18px] w-[18px]';
-  const largeVoiceInputButton = !remoteManaged ? renderVoiceInputButton(
+  const largeSendButtonSizeClass = 'h-8 w-8';
+  const largeSendIconSizeClass = 'h-4 w-4';
+  const largeVoiceInputButton = ENABLE_VOICE_INPUT && !remoteManaged ? renderVoiceInputButton(
     `flex ${largeSendButtonSizeClass} shrink-0 items-center justify-center rounded-full`,
     largeSendIconSizeClass,
   ) : null;
@@ -3547,10 +3551,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       data-onboarding-target={isLarge && useHomeContextLayout ? 'home-prompt-send' : undefined}
       onClick={() => handleSubmit('button')}
       disabled={!canUseSubmitButton}
-      className={`flex ${largeSendButtonSizeClass} shrink-0 items-center justify-center rounded-full transition-all ${
+      className={`flex ${largeSendButtonSizeClass} shrink-0 items-center justify-center rounded-full bg-[var(--composer-action)] text-white transition-colors ${
         canUseSubmitButton
-          ? 'bg-action text-action-foreground shadow-subtle hover:bg-action-hover active:scale-95'
-          : 'cursor-not-allowed bg-neutral-300 text-white dark:bg-neutral-700 dark:text-neutral-500'
+          ? 'hover:bg-[var(--composer-action-hover)]'
+          : 'cursor-default opacity-40'
       }`}
       aria-label={i18nService.t('sendMessage')}
       title={sendButtonTitle}
@@ -3990,7 +3994,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         className={`${textareaClass} relative z-10`}
         style={{
           ...style,
-          caretColor: 'var(--lobster-text-primary)',
+          caretColor: 'var(--composer-action, var(--lobster-text-primary))',
           }}
         />
       </div>
@@ -4012,7 +4016,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       data-session-footer-row="true"
       className="mt-1.5 flex min-h-4 items-center justify-center px-4"
     >
-      <span className="pointer-events-none select-none truncate text-center text-[11px] leading-4 text-muted opacity-85">
+      <span className="pointer-events-none select-none truncate text-center text-[length:var(--composer-meta-size)] leading-[var(--composer-meta-leading)] text-muted opacity-85">
         {readOnlyContextTrailingText}
       </span>
     </div>
@@ -4023,7 +4027,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       data-prompt-context-tray
       className={narrow
         ? 'flex min-w-0 items-center gap-0.5'
-        : 'flex h-[40px] items-center gap-1 px-3'}
+        : 'mt-1 flex h-7 items-center gap-0.5 pl-5 pr-4'}
     >
       {showFolderSelector && !narrow && (
         <div className="relative min-w-0 shrink">
@@ -4036,10 +4040,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
               });
               setShowFolderMenu(!showFolderMenu);
             }}
-            className={`flex h-7 max-w-[260px] items-center gap-1.5 rounded-lg px-2 text-[13px] transition-colors ${
+            className={`flex h-7 max-w-[260px] items-center gap-1 rounded-lg px-2 text-[length:var(--composer-secondary-size,13px)] font-medium leading-[var(--composer-secondary-leading,20px)] transition-colors ${
               showFolderRequiredWarning
                 ? 'ring-1 ring-warning text-warning animate-shake'
-                : `text-secondary hover:bg-black/[0.05] hover:text-foreground dark:hover:bg-white/[0.08] ${
+                : `text-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.08] ${
                   showFolderMenu ? 'bg-black/[0.05] text-foreground dark:bg-white/[0.08]' : ''
                 }`
             }`}
@@ -4047,11 +4051,11 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             aria-expanded={showFolderMenu}
             title={workingDirectory || i18nService.t('noFolderSelected')}
           >
-            <WorkingDirectoryIcon className="h-4 w-4 shrink-0" />
+            <DshWorkspaceFolderIcon className="h-4 w-4 shrink-0" open={Boolean(workingDirectory.trim())} />
             <span className="min-w-0 truncate">
               {truncatePath(workingDirectory, ContextLabelMaxLength.Folder)}
             </span>
-            <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" />
+            <DshChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-[color:var(--composer-caption)]" />
           </button>
           <FolderSelectorPopover
             isOpen={showFolderMenu}
@@ -4087,7 +4091,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
               });
               setShowAgentMenu(!showAgentMenu);
             }}
-            className={`flex min-w-0 items-center gap-1.5 rounded-lg ${narrow ? 'h-8 max-w-28 px-1.5 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30' : 'h-7 max-w-[220px] px-2 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'} text-[13px] text-secondary transition-colors hover:text-foreground ${
+            className={`flex min-w-0 items-center gap-1 rounded-lg ${narrow ? 'h-8 max-w-28 px-1.5 hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30' : 'h-7 max-w-[240px] px-2 hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'} text-[length:var(--composer-secondary-size,13px)] font-medium leading-[var(--composer-secondary-leading,20px)] text-foreground transition-colors ${
               showAgentMenu ? (narrow ? 'bg-surface-raised text-foreground' : 'bg-black/[0.05] text-foreground dark:bg-white/[0.08]') : ''
             }`}
             aria-label={`${i18nService.t('coworkSelectAgent')}: ${currentAgentName}`}
@@ -4096,7 +4100,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
           >
             <AgentContextAvatar agent={currentAgentForDisplay} className={narrow ? 'h-3.5 w-3.5' : undefined} />
             <span className="min-w-0 truncate">{homeContextAgentName}</span>
-            <ChevronDownIcon className={`${narrow ? 'h-3 w-3' : 'h-3.5 w-3.5'} shrink-0`} />
+            <DshChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-[color:var(--composer-caption)]" />
           </button>
         </Tooltip>
         <AgentPickerPopover
@@ -4268,7 +4272,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 data-onboarding-target="home-prompt"
                 className={narrow
                   ? 'relative z-10 rounded-t-2xl'
-                  : 'prompt-composer relative z-10 -mx-px -mb-px rounded-[23px] border border-border bg-surface'}
+                  : 'cowork-composer-card prompt-composer relative z-10 rounded-[28px] pt-2'}
               >
               {largeAttachmentPreview}
               {selectedTextSnippetPreview}
@@ -4282,7 +4286,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 wrapperClassName: narrow ? 'relative w-full overflow-hidden rounded-t-2xl' : undefined,
               })}
               {composerTriggerMenuNode}
-              <div ref={largeToolbarRef} className={`relative flex items-center justify-between ${largeToolbarGapClass} ${narrow ? 'px-3' : 'px-4'} pb-2 pt-1`}>
+              <div ref={largeToolbarRef} className={`relative flex min-w-0 flex-wrap items-center justify-between ${largeToolbarGapClass} ${narrow ? 'px-3 pb-2 pt-1' : 'mt-3 px-2 pb-2 pt-1'}`}>
                 {voiceRecordingUiState.showFooterRecordingStatus && (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center">
                     <VoiceInputRecordingStatus
@@ -4318,7 +4322,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                   {narrow && voiceRecordingUiState.showLargeInputControls && homeContextSelectors}
                   {narrow && voiceRecordingUiState.showLargeModelSelector && largeModelSelector}
                 </div>
-                <div className={`flex ${narrow ? 'shrink-0' : 'min-w-0'} items-center ${largeToolbarControlGapClass}`}>
+                <div className={`ml-auto flex ${narrow ? 'shrink-0' : 'min-w-0'} items-center ${largeToolbarControlGapClass}`}>
                   {contextUsageControl && <div className="shrink-0">{contextUsageControl}</div>}
                   {!narrow && voiceRecordingUiState.showLargeModelSelector && largeModelSelector}
                   {largeVoiceInputButton}
@@ -4335,12 +4339,12 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
               {steerPreview}
               {sessionGoalStatusBar}
               {renderMentionTextarea({
-                rows: isCompact ? 1 : 2,
+                rows: 1,
                 placeholder: textareaPlaceholder,
                 style: { minHeight: `${minHeight}px` },
               })}
               {composerTriggerMenuNode}
-              <div ref={largeToolbarRef} className={`relative flex items-center justify-between ${largeToolbarGapClass} px-4 ${isCompact ? 'pb-1.5 pt-0.5' : 'pb-2 pt-1.5'}`}>
+              <div ref={largeToolbarRef} className={`relative ${isCompact ? '' : 'mt-3'} flex min-w-0 flex-wrap items-center justify-between ${largeToolbarGapClass} ${isCompact ? 'px-4 pb-1.5 pt-0.5' : 'px-2 pb-2 pt-1'}`}>
                 {voiceRecordingUiState.showFooterRecordingStatus && (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center">
                     <VoiceInputRecordingStatus
@@ -4419,7 +4423,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                   )}
                   {voiceRecordingUiState.showLargeInputControls && customMediaModelPill}
                 </div>
-                <div className={`flex min-w-0 items-center ${largeToolbarControlGapClass}`}>
+                <div className={`ml-auto flex min-w-0 items-center ${largeToolbarControlGapClass}`}>
                   {voiceRecordingUiState.showLargeModelSelector && contextUsageControl && (
                     <div className="shrink-0">{contextUsageControl}</div>
                   )}
@@ -4451,7 +4455,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 >
                   <PaperClipIcon className="h-5 w-5" />
                 </button>
-                {renderVoiceInputButton(
+                {ENABLE_VOICE_INPUT && renderVoiceInputButton(
                   'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full',
                   'h-5 w-5',
                 )}
@@ -4478,10 +4482,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                   type="button"
                   onClick={() => handleSubmit('button')}
                   disabled={!canSubmit}
-                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full transition-all ${
+                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[var(--composer-action)] text-white transition-colors ${
                     canSubmit
-                      ? 'bg-action text-action-foreground shadow-subtle hover:bg-action-hover active:scale-95'
-                      : 'cursor-not-allowed bg-neutral-300 text-white dark:bg-neutral-700 dark:text-neutral-500'
+                      ? 'hover:bg-[var(--composer-action-hover)]'
+                      : 'cursor-default opacity-40'
                   }`}
                   aria-label={i18nService.t('sendMessage')}
                   title={sendButtonTitle}

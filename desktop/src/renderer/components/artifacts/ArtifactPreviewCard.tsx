@@ -441,8 +441,10 @@ const ArtifactPreviewCard: React.FC<ArtifactPreviewCardProps> = ({
       ? getCachedBrowserApps(prefetchBrowserDirectory || undefined)
       : null;
   const [apps, setApps] = useState<ShellAppInfo[]>(cachedApps ?? []);
+  // Never treat an arbitrary candidate as the default: without a verified
+  // default the primary action falls back to the OS opener (shell.openPath).
   const primaryApp = useMemo(
-    () => apps.find(app => app.isDefault) ?? apps[0],
+    () => apps.find(app => app.isDefault),
     [apps],
   );
 

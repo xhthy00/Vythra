@@ -1,6 +1,7 @@
 /* Theme system: CSS variable definitions for all 12 themes */
 @import './theme/css/themes.css';
 @import './theme/css/base.css';
+@import './theme/css/macFrameSurface.css';
 
 @tailwind base;
 @tailwind components;
@@ -25,7 +26,8 @@
 }
 
 .vythra-slogan h2 {
-  font-family: 'Vythra Slogan', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  font-family:
+    'Vythra Slogan', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
   font-size: inherit;
   font-weight: 400;
   line-height: 1.5;
@@ -118,7 +120,8 @@ table {
   width: 100%;
 }
 
-th, td {
+th,
+td {
   border-color: var(--lobster-border);
   padding: 0.5em;
 }
@@ -235,7 +238,10 @@ blockquote {
   background-color: var(--lobster-surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.035);
   text-align: left;
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 160ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 160ms ease;
 }
 
 .artifact-preview-card-row[data-variant='process'] {
@@ -348,7 +354,10 @@ blockquote {
 
 .artifact-preview-ghost-btn {
   opacity: 0;
-  transition: opacity 130ms ease, background-color 110ms ease, color 110ms ease;
+  transition:
+    opacity 130ms ease,
+    background-color 110ms ease,
+    color 110ms ease;
 }
 
 .artifact-preview-card-row:hover .artifact-preview-ghost-btn,
@@ -366,23 +375,39 @@ blockquote {
 :root {
   /* Sidebar rail: soft light-gray surface in light themes so the rail
      separates cleanly from content canvases. */
-  --lobster-sidebar-bg: color-mix(in srgb, var(--lobster-surface-raised) 88%, var(--lobster-background));
+  --lobster-sidebar-bg: color-mix(
+    in srgb,
+    var(--lobster-surface-raised) 88%,
+    var(--lobster-background)
+  );
   --lobster-sidebar-item-hover: rgba(0, 0, 0, 0.045);
+  --lobster-sidebar-label-tertiary: color-mix(in srgb, var(--lobster-foreground) 68%, transparent);
 }
 
 [data-theme="classic-light"] {
-  --lobster-sidebar-bg: var(--lobster-surface-raised);
-  --lobster-sidebar-item-hover: rgba(64, 80, 223, 0.055);
+  /* DSH-like quiet sidebar plane; the white reading surface supplies the contrast. */
+  --lobster-sidebar-bg: #F9FAFB;
+  --lobster-sidebar-item-hover: rgba(38, 49, 72, 0.06);
+  --lobster-sidebar-label-tertiary: #81858c;
 }
 
 [data-theme="classic-light"] .sidebar-item-active {
-  background-color: #E1E7FF;
-  color: var(--lobster-action-hover);
+  background-color: var(--lobster-sidebar-item-hover);
+  color: var(--lobster-foreground);
 }
 
 .dark {
   --lobster-sidebar-bg: color-mix(in srgb, var(--lobster-surface) 58%, var(--lobster-background));
   --lobster-sidebar-item-hover: rgba(255, 255, 255, 0.055);
+  --lobster-sidebar-label-tertiary: #adb2b8;
+}
+
+[data-skin-sidebar='true'] {
+  /* DSH's default text stack, applied only to the sidebar so Windows uses the
+     same Microsoft YaHei glyphs that DSH renders instead of the UI variant. */
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 :root {
@@ -426,7 +451,10 @@ blockquote {
   --lobster-leading-markdownCompact: 23px;
   --lobster-leading-prompt: 24px;
   --lobster-leading-promptLarge: 25px;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Helvetica Neue', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Helvetica Neue', 'Inter',
+    system-ui, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.6;
   font-weight: var(--lobster-ui-font-weight-normal);
 
@@ -476,7 +504,10 @@ samp {
 
 /* Theme colors are driven by CSS variables from themes.css.
  * color-scheme is set by the [data-theme] selectors. */
-body, #root, .App, main {
+body,
+#root,
+.App,
+main {
   background-color: var(--lobster-background);
   color: var(--lobster-foreground);
 }
@@ -510,43 +541,65 @@ body {
   background-color: var(--lobster-scroll-thumb-hover);
 }
 
-/* Conversation scroll area: keep the scrollbar out of sight while reading.
-   The 10px lane is a comfortable drag target; the 3px transparent border leaves
-   a slim 4px pill that fades in while scrolling or reaching for the edge. */
+/* Harness ConversationRoot / scrollbar.css. Keep the scrollport at the frame
+   edge. Only the transcript, composer and navigation controls move on dock. */
+.cowork-session-content-row {
+  --chat-scrollbar-width: 5px;
+  --chat-scrollbar-edge: 2px;
+  --chat-end-inset: 0px;
+  --chat-scroll-lane: calc(var(--chat-scrollbar-width) + var(--chat-scrollbar-edge));
+}
+
+.cowork-session-content-row > [data-session-swipe-area] {
+  padding-inline-end: calc(var(--chat-end-inset) + var(--chat-scroll-lane));
+}
+
 .cowork-chat-scroll {
-  scrollbar-gutter: stable both-edges;
+  /* Extend over the parent's reserved space, excluding the 2px edge. */
+  margin-inline-end: calc(0px - var(--chat-end-inset) - var(--chat-scrollbar-width));
+  padding-inline-end: var(--chat-end-inset);
+  scrollbar-gutter: stable;
+  --chat-thumb: #e5e5e5;
+  --chat-thumb-hover: #d4d4d4;
+}
+
+.dark .cowork-chat-scroll {
+  --chat-thumb: #3c3c3d;
+  --chat-thumb-hover: #545557;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cowork-session-content-row:has(.session-panel) > [data-session-swipe-area],
+  .cowork-session-content-row:has(.session-panel) .cowork-chat-scroll {
+    transition:
+      padding-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1),
+      margin-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 
 .cowork-chat-scroll::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--chat-scrollbar-width);
+  height: var(--chat-scrollbar-width);
 }
 
 .cowork-chat-scroll::-webkit-scrollbar-track {
+  margin: 2px;
   background: transparent;
 }
 
 .cowork-chat-scroll::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
   border-radius: 999px;
-  background-color: transparent;
-  background-clip: padding-box;
+  background: var(--chat-thumb);
 }
 
-.cowork-chat-scroll[data-scrolling]::-webkit-scrollbar-thumb,
-.cowork-chat-scroll:focus-visible::-webkit-scrollbar-thumb,
-.cowork-chat-scroll::-webkit-scrollbar-thumb:hover,
-.cowork-chat-scroll::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--lobster-foreground) 22%, transparent);
-}
-
-.cowork-chat-scroll::-webkit-scrollbar-thumb:hover,
-.cowork-chat-scroll::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--lobster-foreground) 36%, transparent);
+.cowork-chat-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--chat-thumb-hover);
 }
 
 @media (forced-colors: active) {
-  .cowork-chat-scroll::-webkit-scrollbar-thumb { background-color: ButtonText; }
+  .cowork-chat-scroll::-webkit-scrollbar-thumb {
+    background-color: ButtonText;
+  }
 }
 
 .model-selector-scroll {
@@ -666,6 +719,27 @@ select::-ms-expand {
 /* Popover entrance */
 .popover-enter {
   animation: fade-in-down 0.2s ease-out;
+}
+
+/* DSH MenuSurface material: a quiet translucent card with a hairline rim.
+   Keep the content above it spacious and flat rather than adding another
+   opaque panel inside the menu. */
+.dsh-menu-surface {
+  background-color: color-mix(in srgb, var(--lobster-surface) 70%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.04),
+    0 3px 8px rgba(0, 0, 0, 0.04),
+    0 0 20px rgba(0, 0, 0, 0.05);
+  -webkit-backdrop-filter: blur(40px) saturate(150%);
+  backdrop-filter: blur(40px) saturate(150%);
+}
+
+.dark .dsh-menu-surface {
+  background-color: color-mix(in srgb, var(--lobster-surface) 64%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 3px 8px rgba(0, 0, 0, 0.04),
+    0 0 20px rgba(0, 0, 0, 0.05);
 }
 
 /* Sidebar capabilities menu: grows out of its trigger, fades back on close.
@@ -837,7 +911,7 @@ select::-ms-expand {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
   animation: shimmer 1.5s infinite;
 }
 
@@ -913,19 +987,20 @@ select::-ms-expand {
     linear-gradient(#121213, #121213) padding-box,
     linear-gradient(#121213 50%, rgba(18, 18, 19, 0.6) 80%, rgba(18, 18, 19, 0)) border-box,
     linear-gradient(
-      90deg,
-      hsl(0, 100%, 63%),
-      hsl(30, 100%, 63%),
-      hsl(60, 100%, 63%),
-      hsl(120, 100%, 63%),
-      hsl(180, 100%, 63%),
-      hsl(240, 100%, 63%),
-      hsl(300, 100%, 63%),
-      hsl(360, 100%, 63%)
-    ) border-box;
+        90deg,
+        hsl(0, 100%, 63%),
+        hsl(30, 100%, 63%),
+        hsl(60, 100%, 63%),
+        hsl(120, 100%, 63%),
+        hsl(180, 100%, 63%),
+        hsl(240, 100%, 63%),
+        hsl(300, 100%, 63%),
+        hsl(360, 100%, 63%)
+      )
+      border-box;
   background-size: 200% 100%;
   animation: sidebar-login-rainbow 3.6s linear infinite;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .sidebar-login-rainbow::before {
@@ -968,20 +1043,26 @@ select::-ms-expand {
   color: #121213;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(rgba(255, 255, 255, 0.9) 36%, rgba(255, 255, 255, 0.24) 70%, rgba(255, 255, 255, 0)) border-box,
     linear-gradient(
-      90deg,
-      hsl(0, 100%, 63%),
-      hsl(30, 100%, 63%),
-      hsl(60, 100%, 63%),
-      hsl(120, 100%, 63%),
-      hsl(180, 100%, 63%),
-      hsl(240, 100%, 63%),
-      hsl(300, 100%, 63%),
-      hsl(360, 100%, 63%)
-    ) border-box;
+        rgba(255, 255, 255, 0.9) 36%,
+        rgba(255, 255, 255, 0.24) 70%,
+        rgba(255, 255, 255, 0)
+      )
+      border-box,
+    linear-gradient(
+        90deg,
+        hsl(0, 100%, 63%),
+        hsl(30, 100%, 63%),
+        hsl(60, 100%, 63%),
+        hsl(120, 100%, 63%),
+        hsl(180, 100%, 63%),
+        hsl(240, 100%, 63%),
+        hsl(300, 100%, 63%),
+        hsl(360, 100%, 63%)
+      )
+      border-box;
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.20),
+    0 1px 2px rgba(0, 0, 0, 0.2),
     0 0 12px rgba(255, 255, 255, 0.08);
 }
 
@@ -1010,7 +1091,8 @@ select::-ms-expand {
 }
 
 @keyframes activity-dot-breathe {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.35;
     transform: scale(0.8);
   }
@@ -1037,8 +1119,12 @@ select::-ms-expand {
 }
 
 @keyframes shimmer-text-sweep {
-  0% { background-position: 175% 0; }
-  100% { background-position: -75% 0; }
+  0% {
+    background-position: 175% 0;
+  }
+  100% {
+    background-position: -75% 0;
+  }
 }
 
 /* Sidebar search button: on hover the magnifier is twirled once about its own handle,
@@ -1050,8 +1136,12 @@ select::-ms-expand {
 }
 
 @keyframes sidebar-search-icon-flip {
-  from { transform: perspective(48px) rotate3d(1, 1, 0, 0deg); }
-  to { transform: perspective(48px) rotate3d(1, 1, 0, 360deg); }
+  from {
+    transform: perspective(48px) rotate3d(1, 1, 0, 0deg);
+  }
+  to {
+    transform: perspective(48px) rotate3d(1, 1, 0, 360deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1092,16 +1182,33 @@ select::-ms-expand {
 }
 
 @keyframes sidebar-filter-icon-tip {
-  0% { transform: rotate(0deg); }
-  35% { transform: rotate(-7deg) translateY(0.4px); }
-  70% { transform: rotate(3deg); }
-  100% { transform: rotate(0deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(-7deg) translateY(0.4px);
+  }
+  70% {
+    transform: rotate(3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
 }
 
 @keyframes sidebar-filter-icon-drip {
-  0% { opacity: 0; transform: translateY(-1px) scale(0.4, 0.6); }
-  20% { opacity: 1; transform: translateY(0) scale(0.9, 1.15); }
-  100% { opacity: 0; transform: translateY(4.6px) scale(0.6, 0.8); }
+  0% {
+    opacity: 0;
+    transform: translateY(-1px) scale(0.4, 0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(0.9, 1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(4.6px) scale(0.6, 0.8);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1116,7 +1223,8 @@ select::-ms-expand {
 }
 
 @keyframes startup-credit-entry-gift-wiggle {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0) rotate(0deg) scale(1);
   }
   16% {
@@ -1214,7 +1322,8 @@ select::-ms-expand {
 }
 
 @keyframes daily-checkin-sparkle-twinkle {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1) rotate(0deg);
   }
@@ -1368,19 +1477,11 @@ select::-ms-expand {
 }
 
 .app-update-dialog-header {
-  background-image: radial-gradient(
-    90% 140% at 12% 0%,
-    rgba(255, 79, 54, 0.09),
-    transparent 62%
-  );
+  background-image: radial-gradient(90% 140% at 12% 0%, rgba(255, 79, 54, 0.09), transparent 62%);
 }
 
 .dark .app-update-dialog-header {
-  background-image: radial-gradient(
-    90% 140% at 12% 0%,
-    rgba(255, 86, 56, 0.14),
-    transparent 60%
-  );
+  background-image: radial-gradient(90% 140% at 12% 0%, rgba(255, 86, 56, 0.14), transparent 60%);
 }
 
 .app-update-dialog[data-dialog-tone='error'] .app-update-dialog-header {
@@ -1393,16 +1494,8 @@ select::-ms-expand {
 
 .app-update-editorial-title {
   font-family:
-    'Lobster Home Serif',
-    'Noto Serif CJK SC',
-    'Noto Serif SC',
-    'Source Han Serif SC',
-    Georgia,
-    Cambria,
-    'Times New Roman',
-    'Songti SC',
-    'STSong',
-    serif;
+    'Lobster Home Serif', 'Noto Serif CJK SC', 'Noto Serif SC', 'Source Han Serif SC', Georgia,
+    Cambria, 'Times New Roman', 'Songti SC', 'STSong', serif;
 }
 
 .app-update-logo-aura {
@@ -1520,18 +1613,29 @@ select::-ms-expand {
 }
 
 @keyframes context-compaction-slide {
-  0% { left: -55%; }
-  100% { left: 100%; }
+  0% {
+    left: -55%;
+  }
+  100% {
+    left: 100%;
+  }
 }
 
 @keyframes app-update-progress-slide {
-  0% { transform: translateX(-115%); }
-  58% { transform: translateX(175%); }
-  100% { transform: translateX(290%); }
+  0% {
+    transform: translateX(-115%);
+  }
+  58% {
+    transform: translateX(175%);
+  }
+  100% {
+    transform: translateX(290%);
+  }
 }
 
 @keyframes app-update-ambient-breathe {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.45;
     transform: scale(0.96);
   }
@@ -1546,7 +1650,8 @@ select::-ms-expand {
     transform: scale(1);
     opacity: 0.65;
   }
-  75%, 100% {
+  75%,
+  100% {
     transform: scale(2.1);
     opacity: 0;
   }
@@ -1583,7 +1688,8 @@ select::-ms-expand {
 }
 
 @keyframes voice-input-wave {
-  0%, 100% {
+  0%,
+  100% {
     height: 5px;
     opacity: 0.65;
   }

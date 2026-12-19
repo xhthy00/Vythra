@@ -162,7 +162,7 @@ const SessionLiveTelemetryPill: React.FC<SessionLiveTelemetryPillProps> = ({
         aria-haspopup="dialog"
         aria-expanded={open}
         title={summary.fullText}
-        className={`inline-flex h-7 max-w-[min(320px,calc(100vw-48px))] items-center gap-1.5 rounded-full border px-3 text-[11.5px] leading-4 whitespace-nowrap backdrop-blur-md transition-colors animate-fade-in-up motion-reduce:animate-none ${
+        className={`inline-flex max-w-[min(320px,calc(100vw-48px))] items-center gap-1.5 rounded-full border px-2 py-px text-[length:var(--composer-meta-size,12px)] leading-[var(--composer-meta-leading,20px)] whitespace-nowrap backdrop-blur-md transition-colors animate-fade-in-up motion-reduce:animate-none ${
           open
             ? 'border-border bg-surface text-foreground shadow-[0_3px_12px_rgba(15,23,42,0.12)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.42)]'
             : 'border-border/80 bg-surface/90 text-secondary shadow-[0_2px_10px_rgba(15,23,42,0.08)] hover:bg-surface hover:text-foreground dark:shadow-[0_4px_14px_rgba(0,0,0,0.35)]'

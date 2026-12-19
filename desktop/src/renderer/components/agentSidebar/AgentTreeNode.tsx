@@ -348,27 +348,27 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
 
   return (
     <div className="group/agent-section space-y-0.5">
-      <div className="group/agent-header sticky top-9 z-20 -mx-2.5 flex min-h-[34px] bg-[var(--lobster-sidebar-bg)] px-2.5">
-        <div className="relative flex flex-1 min-w-0 items-center gap-1 rounded-[10px] pr-14 transition-colors group-hover/agent-header:bg-[var(--lobster-sidebar-item-hover)]">
+      <div className="group/agent-header sticky top-9 z-20 -mx-2 flex min-h-8 bg-[var(--lobster-sidebar-bg)] px-2">
+        <div className="relative flex flex-1 min-w-0 items-center gap-1.5 rounded-xl border-x-[3px] border-transparent bg-clip-padding pr-14 transition-colors group-hover/agent-header:bg-[var(--lobster-sidebar-item-hover)]">
           <button
             type="button"
             ref={rowButton}
             onClick={handleAgentClick}
-            className={`flex min-h-[34px] py-1 min-w-0 items-center gap-2.5 rounded-[10px] pl-2.5 text-left text-[length:var(--lobster-text-sidebarCompact)] transition-colors ${
+            className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-xl pl-[9px] text-left text-[length:var(--lobster-text-sidebarCompact)] leading-5 transition-colors ${
               isHighlighted
-                ? 'font-medium text-foreground'
-                : 'font-normal text-foreground/90 group-hover/agent-header:text-foreground'
+                ? 'font-normal text-foreground'
+                : 'font-normal text-foreground group-hover/agent-header:text-foreground'
             } ${agent.updateRevision ? '' : 'flex-1'}`}
             role="treeitem"
             aria-level={1}
             aria-expanded={agent.isExpanded}
           >
             <span
-              className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center leading-none transition-all group-hover/agent-header:opacity-0 group-has-[:focus-visible]/agent-header:opacity-0 ${
-                isHighlighted ? 'text-foreground' : 'text-foreground/65'
+              className={`flex h-4 w-4 shrink-0 items-center justify-center leading-none transition-all group-hover/agent-header:opacity-0 group-has-[:focus-visible]/agent-header:opacity-0 ${
+                isHighlighted ? 'text-primary' : 'text-foreground/65'
               }`}
             >
-              <AgentAvatar agent={agent} />
+              <AgentAvatar agent={agent} className="h-4 w-4" />
             </span>
             <span className="min-w-0 flex-1 truncate">
               {agentName}
@@ -393,7 +393,7 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
           </button>
 
           <div
-            className={`absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 transition-opacity ${
+            className={`absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1 transition-opacity ${
               isMenuOpen
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/agent-section:opacity-100 group-has-[:focus-visible]/agent-header:opacity-100'
@@ -478,25 +478,25 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
             aria-hidden={!agent.isExpanded}
           >
             {/* Bottom padding closes the group so the next agent reads as a new section. */}
-            <div className="min-w-0 max-w-full space-y-0.5 pb-2.5 pt-0.5">
+            <div className="min-w-0 max-w-full space-y-0.5 pb-1">
               {agent.hasLoadError && !hasVisibleTasks && (
                 <button
                   type="button"
                   onClick={() => onRetryLoadTasks(agent.id)}
-                  className="flex min-h-[32px] py-1 w-full items-center rounded-[9px] pl-[38px] pr-2.5 text-left text-[length:var(--lobster-text-sidebarTask)] text-red-500 transition-colors hover:bg-red-500/10"
+                  className="flex min-h-[32px] w-full items-center rounded-xl py-1 pl-[34px] pr-2 text-left text-[length:var(--lobster-text-sidebarTask)] leading-5 text-red-500 transition-colors hover:bg-red-500/10"
                 >
                   {i18nService.t('myAgentSidebarLoadFailed')}
                 </button>
               )}
 
               {agent.isLoadingTasks && !hasVisibleTasks && (
-                <div className="flex min-h-[32px] py-1 w-full items-center pl-[38px] pr-2.5 text-[length:var(--lobster-text-sidebarTask)] text-secondary">
+                <div className="flex min-h-[32px] w-full items-center py-1 pl-[34px] pr-2 text-[length:var(--lobster-text-sidebarTask)] leading-5 text-secondary">
                   {i18nService.t('loading')}
                 </div>
               )}
 
               {!agent.isLoadingTasks && !agent.hasLoadError && !hasVisibleTasks && (
-                <div className="flex min-h-[32px] py-1 w-full items-center pl-[38px] pr-2.5 text-[length:var(--lobster-text-sidebarTask)] text-secondary">
+                <div className="flex min-h-[32px] w-full items-center py-1 pl-[34px] pr-2 text-[length:var(--lobster-text-sidebarTask)] leading-5 text-secondary">
                   {i18nService.t('myAgentSidebarNoTasks')}
                 </div>
               )}
@@ -530,7 +530,7 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
                 <button
                   type="button"
                   onClick={() => onRetryLoadTasks(agent.id)}
-                  className="flex min-h-[32px] py-1 w-full items-center rounded-[9px] pl-[38px] pr-2.5 text-left text-[length:var(--lobster-text-sidebarTask)] text-red-500 transition-colors hover:bg-red-500/10"
+                  className="flex min-h-[32px] w-full items-center rounded-xl py-1 pl-[34px] pr-2 text-left text-[length:var(--lobster-text-sidebarTask)] leading-5 text-red-500 transition-colors hover:bg-red-500/10"
                 >
                   {i18nService.t('myAgentSidebarLoadFailed')}
                 </button>

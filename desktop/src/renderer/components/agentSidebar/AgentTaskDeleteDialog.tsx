@@ -1,24 +1,27 @@
-import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import { i18nService } from '../../services/i18n';
 import { store } from '../../store';
 import { sameAccountContext } from '../../store/accountSessionBoundary';
-import Modal from '../common/Modal';
+import DeleteConfirmDialog from '../common/DeleteConfirmDialog';
 
 interface AgentTaskDeleteDialogProps {
+  taskTitle: string;
   onDelete: () => Promise<void>;
   onClose: () => void;
   onSubmit?: () => void;
   onCancel?: () => void;
 }
 
-const AgentTaskDeleteDialog: React.FC<AgentTaskDeleteDialogProps> = ({ onDelete, onClose, onSubmit, onCancel }) => {
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pending = useRef(false);
-  const active = useRef(true);
+const AgentTaskDeleteDialog: React.FC<AgentTaskDeleteDialogProps> = ({
+  taskTitle,
+  onDelete,
+  onClose,
+  onSubmit,
+  onCancel,
+}) => {
   const account = useRef(store.getState().auth);
+  const active = useRef(true);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -32,53 +35,56 @@ const AgentTaskDeleteDialog: React.FC<AgentTaskDeleteDialogProps> = ({ onDelete,
     };
     const unsubscribe = store.subscribe(checkAccount);
     checkAccount();
-    return () => { active.current = false; unsubscribe(); };
+    return () => {
+      active.current = false;
+      unsubscribe();
+    };
   }, []);
 
-  const current = () => active.current && sameAccountContext(account.current, store.getState().auth);
-  const dismiss = () => {
-    if (pending.current) return;
-    onCancel?.();
-    onClose();
-  };
-  const confirm = async () => {
-    if (pending.current || !current()) return;
-    pending.current = true;
-    setDeleting(true); setError(null);
-    try {
-      onSubmit?.();
-      await onDelete();
-      if (current()) onClose();
-    } catch (failure) {
-      if (current()) setError(failure instanceof Error && failure.message ? failure.message : i18nService.t('deleteTaskFailed'));
-    } finally {
-      if (current()) { pending.current = false; setDeleting(false); }
-    }
-  };
+  const current = () =>
+    active.current && sameAccountContext(account.current, store.getState().auth);
+  const displayedTitle = taskTitle.trim() || i18nService.t('deleteTaskUntitled');
 
   return (
-    <Modal onClose={dismiss} onEscape={dismiss} className="w-full max-w-sm mx-4 bg-surface rounded-2xl shadow-xl overflow-hidden">
-      <div className="flex items-center gap-3 px-5 py-4">
-        <div className="p-2 rounded-full bg-red-100 dark:bg-red-900/30">
-          <ExclamationTriangleIcon className="h-5 w-5 text-red-600 dark:text-red-500" />
+    <DeleteConfirmDialog
+      title={i18nService.t('deleteTaskConfirmTitle')}
+      description={i18nService.t('deleteTaskConfirmMessage')}
+      confirmLabel={i18nService.t('deleteTaskConfirmAction')}
+      busyLabel={i18nService.t('deletingTask')}
+      cancelLabel={i18nService.t('cancel')}
+      closeLabel={i18nService.t('close')}
+      errorFallback={i18nService.t('deleteTaskFailed')}
+      className="max-w-[420px]"
+      canConfirm={current}
+      onConfirm={async () => {
+        if (current()) await onDelete();
+      }}
+      onSubmit={() => {
+        if (current()) onSubmit?.();
+      }}
+      onCancel={() => {
+        if (current()) onCancel?.();
+      }}
+      onClose={onClose}
+    >
+      <div className="mt-3.5 rounded-2xl border border-border bg-surface-raised px-4 py-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-xs text-secondary">{i18nService.t('deleteTaskTargetLabel')}</span>
+          <span className="shrink-0 text-xs font-medium text-destructive">
+            {i18nService.t('deleteTaskPermanentReminder')}
+          </span>
         </div>
-        <h2 className="text-base font-semibold text-foreground">{i18nService.t('deleteTaskConfirmTitle')}</h2>
+        <p
+          className="mt-1.5 line-clamp-2 break-words text-sm font-semibold leading-6 text-foreground"
+          title={displayedTitle}
+        >
+          {displayedTitle}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-secondary">
+          {i18nService.t('deleteTaskTargetImpact')}
+        </p>
       </div>
-      <div className="px-5 pb-4">
-        <p className="text-sm text-secondary">{i18nService.t('deleteTaskConfirmMessage')}</p>
-        {error && <p role="alert" className="mt-3 text-sm text-red-500 break-words">{error}</p>}
-      </div>
-      <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-border">
-        <button type="button" disabled={deleting} onClick={dismiss}
-          className="px-4 py-2 text-sm font-medium rounded-lg text-secondary hover:bg-surface-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-          {i18nService.t('cancel')}
-        </button>
-        <button type="button" disabled={deleting} aria-busy={deleting} onClick={() => { void confirm(); }}
-          className="px-4 py-2 text-sm font-medium rounded-lg bg-red-500 text-white transition-colors hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed">
-          {i18nService.t(deleting ? 'deletingTask' : 'deleteSession')}
-        </button>
-      </div>
-    </Modal>
+    </DeleteConfirmDialog>
   );
 };
 

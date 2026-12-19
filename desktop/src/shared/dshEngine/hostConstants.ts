@@ -364,6 +364,7 @@ export const DshHostIpc = {
   WatchSessionTasks: 'dshHost:watchSessionTasks',
   UnwatchSessionTasks: 'dshHost:unwatchSessionTasks',
   SessionTaskUpdate: 'dshHost:sessionTaskUpdate',
+  SetSessionPanelVisible: 'dshHost:setSessionPanelVisible',
   SelectSessionJob: 'dshHost:selectSessionJob',
   StopSessionJob: 'dshHost:stopSessionJob',
   ConnectionChanged: 'dshHost:connectionChanged',

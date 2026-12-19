@@ -169,9 +169,6 @@ const ToolCallGroup: React.FC<{
   // pulse and shows the latest output line instead of a line count.
   const isRunning = isSessionStreaming && !isToolGroupSettled(group);
   const liveDetail = isRunning ? getActivityLiveDetail({ type: 'tool_group', group }) : null;
-  const fileDetailDisclosure = isFileChange && (
-    <ActivityDetailDisclosure isExpanded={isExpanded} />
-  );
   const reportToolToggle = (nextExpanded: boolean) => {
     const resultLength = toolResultDisplayRaw.length || collapsedToolResult?.text?.length || 0;
     reportConversationBlockAction({
@@ -378,7 +375,6 @@ const ToolCallGroup: React.FC<{
           hasError={isToolError}
           isExpanded={isExpanded}
           onToggle={handleToggle}
-          trailing={fileDetailDisclosure}
         />
         {rowLiveDetail && (
           <ActivityLiveDetailLine
