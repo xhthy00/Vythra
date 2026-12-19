@@ -1,0 +1,547 @@
+/* Mirrors DSH's SessionPanel.module.css and ProjectRow.module.css, scoped to
+   the Vythra chat aside and its toggle. Palette values are the DSH light/dark
+   tokens because the panel intentionally keeps DSH's neutral panel ink. */
+.session-panel, .session-panel-toggle {
+  --panel-ink: #0f1115;
+  --panel-secondary: #61666b;
+  --panel-muted: #81858c;
+  --panel-bg: white;
+  --panel-line: rgb(0 0 0 / 10%);
+  --panel-hover: rgb(38 49 72 / 6%);
+  --panel-hover-active: rgb(38 49 72 / 10%);
+  --panel-stroke: 0 0 0 .5px rgb(0 0 0 / 16%);
+  --panel-scrollbar-width: var(--chat-scrollbar-width, 5px);
+  --panel-scroll-thumb: #e5e5e5;
+  --panel-scroll-thumb-hover: #d4d4d4;
+  color: var(--panel-ink);
+  font: 13px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.dark :is(.session-panel, .session-panel-toggle) {
+  --panel-ink: #f9fafb;
+  --panel-secondary: #cfd3d6;
+  --panel-muted: #adb2b8;
+  --panel-bg: #232324;
+  --panel-line: rgb(255 255 255 / 12%);
+  --panel-hover: rgb(255 255 255 / 8%);
+  --panel-hover-active: rgb(255 255 255 / 14%);
+  --panel-stroke: 0 0 0 .5px rgb(255 255 255 / 20%);
+  --panel-scroll-thumb: #545557;
+  --panel-scroll-thumb-hover: #65676b;
+}
+
+.session-panel-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  /* One pace for every width, place, and fade the entry changes. */
+  --motion: 400ms cubic-bezier(0.2, 0, 0, 1);
+  gap: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--panel-secondary);
+}
+
+.session-panel-toggle[aria-expanded=true] {
+  color: var(--panel-ink);
+  background: var(--panel-hover);
+}
+
+.session-panel-toggle:active {
+  background: var(--panel-hover-active);
+}
+
+@media (hover: hover) {
+  .session-panel-toggle:hover {
+    color: var(--panel-ink);
+    background: var(--panel-hover);
+  }
+
+  .session-panel-toggle[aria-expanded=true]:hover {
+    background: var(--panel-hover-active);
+  }
+}
+
+/* Text for assistive technology only: the panel name, which the tooltip
+   carries visually, and the running work in words. */
+.session-panel-toggle-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A stretch of the entry that collapses to no width. Its one track runs between
+   nothing and its content's width, so the entry's width, and the place of
+   everything beside the stretch, move with it. The stretch clips its content,
+   which keeps its own size, gives up its padding on the way, and fades. */
+.session-panel-toggle-collapse {
+  display: grid;
+  grid-template-columns: 1fr;
+  overflow-x: clip;
+  transition: grid-template-columns var(--motion);
+}
+
+.session-panel-toggle-collapse > * {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  transition: padding var(--motion), opacity var(--motion), visibility var(--motion);
+}
+
+.session-panel-toggle-collapse > * > * {
+  flex: none;
+}
+
+.session-panel-toggle-collapse[data-collapsed] {
+  grid-template-columns: 0fr;
+}
+
+.session-panel-toggle-collapse[data-collapsed] > * {
+  padding-inline: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* The panel's own glyph, centered in the icon square. */
+.session-panel-toggle-glyph > * {
+  padding-inline: 6px;
+}
+
+/* One section's icon, its title while it runs alone, and its count. A part
+   opens from no width when its section first reports. */
+.session-panel-toggle-part > * {
+  position: relative;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+
+@starting-style {
+  .session-panel-toggle-part {
+    grid-template-columns: 0fr;
+  }
+
+  .session-panel-toggle-part > * {
+    padding-inline: 0;
+    opacity: 0;
+  }
+}
+
+/* A hairline leads a part that follows a showing part. */
+.session-panel-toggle-part > *::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 0.5px;
+  height: 11px;
+  background: var(--panel-line);
+  opacity: 0;
+  transition: opacity var(--motion);
+}
+
+.session-panel-toggle-part:not([data-collapsed]) ~ .session-panel-toggle-part > *::before {
+  opacity: 1;
+}
+
+/* Wraps the keyed activity icon slot so its display:contents outlet stays flex:none and vertically centered. */
+.session-panel-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.session-panel-toggle-title > * {
+  padding-inline-start: 5px;
+}
+
+/* A narrow header keeps the icon and the count; the accessible name keeps the title. */
+@media (max-width: 767px) {
+  .session-panel-toggle-title {
+    display: none;
+  }
+}
+
+/* Tabular digits are one `ch` wide each, so a count that gains or loses a
+   digit changes width in a transition as well. */
+.session-panel-toggle-count {
+  width: calc(var(--digits) * 1ch);
+  margin-inline-start: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: width var(--motion), margin var(--motion);
+}
+
+/* A section that reports no number ends its part with the title, or the icon. */
+.session-panel-toggle-count:empty {
+  margin-inline-start: 0;
+}
+
+/* A title on show shares its count's baseline: centered apart, their two type
+   sizes round to baselines up to a pixel apart. Its line then carries no
+   leading, which places the pair above where the count's own line would put
+   it. Elsewhere a count stands centered on its own line: in a narrow header,
+   and beside a collapsed title. */
+@media not (max-width: 767px) {
+  .session-panel-toggle-title:not([data-collapsed]) {
+    align-self: baseline;
+    line-height: 1;
+  }
+
+  .session-panel-toggle-title:not([data-collapsed]) + .session-panel-toggle-count {
+    align-self: baseline;
+  }
+}
+
+/* An empty count keeps its line, so a title without a number shares the same baseline. */
+.session-panel-toggle-count::before {
+  content: '\200B';
+}
+
+/* A count that just changed lands large and settles past its size. */
+.session-panel-toggle-count > * {
+  display: inline-block;
+  animation: dsh-session-panel-toggle-emphasize 520ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes dsh-session-panel-toggle-emphasize {
+  from {
+    scale: 1.25;
+  }
+}
+
+/* A collapsed part changes its count unseen, so only a count on show draws the eye. */
+.session-panel-toggle-collapse[data-collapsed] .session-panel-toggle-count > * {
+  animation: none;
+}
+
+/* The border of an entry with running work: a resting hairline and a bar with
+   a solid head and a tail that fades to transparent circling it. The clip keeps
+   the moving beads out of every ancestor's scrollable overflow. */
+.session-panel-toggle-glow {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: inherit;
+  color: var(--panel-secondary);
+  box-shadow: inset 0 0 0 0.5px var(--panel-line);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion);
+}
+
+.session-panel-toggle[data-running] .session-panel-toggle-glow {
+  opacity: 1;
+}
+
+/* Masked 1px ring for the solid head and fading tail beads driven by
+   sessionPanelGlow.ts: setting opacity here blends the group once at 40%
+   without darkening overlaps, while leaving the resting hairline on
+   .session-panel-toggle-glow at full contrast. Only an active or fading glow
+   carries `data-active`, so an idle entry mounts no beads and holds no
+   animations. */
+.session-panel-toggle-track {
+  --ring: 1px;
+
+  display: none;
+  box-sizing: border-box;
+  position: absolute;
+  inset: 0;
+  padding: var(--ring);
+  overflow: clip;
+  border-radius: inherit;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.4;
+}
+
+.session-panel-toggle-track[data-active] {
+  display: block;
+}
+
+/* Solid leading head and radial-gradient tail beads that fade to transparent
+   as their centers ride the rounded border via compositor-driven Web Animations
+   (sessionPanelGlow.ts). */
+.session-panel-toggle-bead-head,
+.session-panel-toggle-bead-tail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  corner-shape: round;
+}
+
+.session-panel-toggle-bead-head {
+  background: currentColor;
+}
+
+.session-panel-toggle-bead-tail {
+  background: radial-gradient(closest-side, currentColor 0%, transparent 100%);
+}
+
+/* Every width and place changes at once, counts change plainly, and the border rests. */
+@media (prefers-reduced-motion: reduce) {
+  .session-panel-toggle {
+    --motion: 0s;
+  }
+
+  .session-panel-toggle-count > * {
+    animation: none;
+  }
+
+  .session-panel-toggle-track[data-active] {
+    display: none;
+  }
+}
+
+.session-panel {
+  box-sizing: border-box;
+  right: calc(8px + var(--chat-scroll-lane, 7px));
+  max-height: calc(100% - 24px);
+  padding: 6px calc(8px - 2px - var(--panel-scrollbar-width)) 6px 8px;
+  border: 0;
+  border-right: 2px solid transparent;
+  border-radius: 16px;
+  background: var(--panel-bg);
+  box-shadow: var(--panel-stroke), 0 3px 8px rgb(0 0 0 / 3%), 0 0 16px rgb(0 0 0 / 2%);
+  color: var(--panel-ink);
+  pointer-events: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  --lobster-scroll-thumb: var(--panel-scroll-thumb);
+  --lobster-scroll-thumb-hover: var(--panel-scroll-thumb-hover);
+}
+
+.session-panel::-webkit-scrollbar { display: block; width: var(--panel-scrollbar-width); }
+.session-panel::-webkit-scrollbar-track { margin-block: 12px; }
+.session-panel::-webkit-scrollbar-thumb { border-radius: 6px; background: var(--panel-scroll-thumb); }
+.session-panel::-webkit-scrollbar-thumb:hover { background: var(--panel-scroll-thumb-hover); }
+
+.session-panel[data-presentation=overlay] {
+  width: min(280px, 100% - 16px - var(--chat-scroll-lane, 7px));
+  box-shadow: var(--panel-stroke), 0 3px 8px rgb(0 0 0 / 4%), 0 0 20px rgb(0 0 0 / 5%);
+}
+
+.session-panel-sections > section { padding: 4px 0 6px; }
+.session-panel-sections > section + section {
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: .5px solid var(--panel-line);
+}
+.session-panel-sections > section[data-dragging] { opacity: .5; }
+
+/* Title row: the title button owns the whole head hit area; the fold indicator
+   appears on hover/focus or while collapsed, as in DSH SessionPanel. */
+.session-panel-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--panel-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.session-panel-title {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.session-panel-title::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  content: '';
+}
+.session-panel-title:focus-visible { outline: none; }
+.session-panel-head:has(.session-panel-title:focus-visible) {
+  outline: 2px solid var(--lobster-primary);
+  outline-offset: -2px;
+}
+.session-panel-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-panel-fold {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--panel-muted);
+  opacity: 0;
+  pointer-events: none;
+}
+.session-panel-head:hover:not(:has(.session-panel-grip:hover)) .session-panel-fold,
+.session-panel-head:has(.session-panel-title:focus-visible) .session-panel-fold,
+.session-panel-sections > section[data-section-collapsed] .session-panel-fold { opacity: 1; }
+.session-panel-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--panel-hover);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.session-panel-grip {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--panel-muted);
+  opacity: 0;
+  pointer-events: none;
+  cursor: grab;
+}
+.session-panel-sections > section[data-dragging] .session-panel-grip,
+.session-panel-head:hover .session-panel-grip,
+.session-panel-grip:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.session-panel-grip:hover { color: var(--panel-ink); }
+
+/* Rows: one 28px line, 13px/20px ink, a 16px leading glyph column and
+   tertiary detail/trailing text matching DSH's row parts. */
+.session-panel-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 6px;
+  gap: 8px;
+  border-radius: 8px;
+  color: var(--panel-ink);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+}
+.session-panel-row > svg { flex: none; }
+.session-panel-row > svg:first-child { color: inherit; width: 16px; height: 16px; }
+.session-panel-row-status {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+}
+.session-panel-row > .text-secondary,
+.session-panel-row.text-secondary,
+.session-panel-more,
+.session-panel-folder > span + span { color: var(--panel-muted); }
+.session-panel-row.text-xs { font-size: 12px; }
+.session-panel-folder {
+  display: flex;
+  align-items: baseline;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  height: 20px;
+  overflow: hidden;
+}
+.session-panel-folder > span + span { flex: 1 1 0; min-width: 5em; }
+.session-panel-folder > span + span::before { content: '·'; padding: 0 4px; }
+.session-panel-lines {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.session-panel-content {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-panel-row > .session-panel-content { flex: 1 1 auto; }
+.session-panel-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--panel-muted);
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-panel-trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--panel-muted);
+}
+.session-panel-row:has(.session-panel-detail) {
+  align-items: flex-start;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.session-panel-row:has(.session-panel-detail) > svg:first-child {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.session-panel-row[data-directory-row][aria-expanded=true],
+:is(button, summary).session-panel-row:hover { background: var(--panel-hover); }
+:is(button, summary).session-panel-row:active { background: var(--panel-hover-active); }
+.session-panel-row:focus-visible {
+  outline: 2px solid var(--lobster-primary);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .session-panel-row[aria-expanded=false]:not(:hover, :focus-visible) .session-panel-more {
+    opacity: 0;
+  }
+}

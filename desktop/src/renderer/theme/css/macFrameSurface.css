@@ -1,0 +1,77 @@
+/* macOS desktop frame, adapted from DSH's AppFrame + theme token sheet.
+   Electron vibrancy paints the window material; the sidebar adds only a
+   translucent tint with restrained top/bottom washes. The centre column stays
+   opaque and owns the hairline separator. */
+
+@property --lobster-sidebar-fullscreen-fill {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+html[data-platform="darwin"] {
+  --lobster-macos-center-divider: rgba(0, 0, 0, 0.12);
+  --lobster-sidebar-tint: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--lobster-sidebar-bg) 97%, rgb(122 155 240)) 40%,
+    transparent
+  );
+  --lobster-sidebar-wash-top: rgb(122 155 240 / 0.1);
+  --lobster-sidebar-wash-top-clear: rgb(122 155 240 / 0);
+  --lobster-sidebar-wash-bottom: rgb(143 137 184 / 0.09);
+  --lobster-sidebar-wash-bottom-clear: rgb(143 137 184 / 0);
+}
+
+html[data-platform="darwin"].dark {
+  --lobster-macos-center-divider: rgba(255, 255, 255, 0.16);
+  --lobster-sidebar-tint: color-mix(in srgb, var(--lobster-sidebar-bg) 50%, transparent);
+  --lobster-sidebar-wash-top: rgb(122 155 240 / 0.08);
+  --lobster-sidebar-wash-bottom: rgb(143 137 184 / 0.07);
+}
+
+/* The vibrancy window must stay transparent behind the sidebar column. */
+html[data-platform="darwin"] body,
+html[data-platform="darwin"] #root {
+  background-color: transparent;
+}
+
+/* DSH puts the hairline on the opaque centre column, not the translucent
+   sidebar, where its alpha would mix with the wallpaper and read as a seam. */
+.lobster-macos-center-divider {
+  border-left: 0.5px solid var(--lobster-macos-center-divider);
+}
+
+html[data-platform="darwin"] .lobster-macos-sidebar {
+  --lobster-sidebar-fullscreen-fill: transparent;
+  background:
+    linear-gradient(var(--lobster-sidebar-fullscreen-fill), var(--lobster-sidebar-fullscreen-fill)),
+    linear-gradient(
+      to bottom,
+      var(--lobster-sidebar-wash-top),
+      var(--lobster-sidebar-wash-top-clear) 35%,
+      var(--lobster-sidebar-wash-bottom-clear) 68%,
+      var(--lobster-sidebar-wash-bottom)
+    ),
+    var(--lobster-sidebar-tint);
+  transition: --lobster-sidebar-fullscreen-fill 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html[data-platform="darwin"] .lobster-macos-sidebar[data-window-fullscreen] {
+  --lobster-sidebar-fullscreen-fill: var(--lobster-sidebar-bg);
+}
+
+/* macOS Reduce Transparency flattens native vibrancy; use the same opaque
+   fallback as DSH instead of relying on the thin tint over a grey slab. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-platform="darwin"] .lobster-macos-sidebar {
+    background:
+      linear-gradient(var(--lobster-sidebar-fullscreen-fill), var(--lobster-sidebar-fullscreen-fill)),
+      color-mix(in srgb, var(--lobster-sidebar-bg) 90%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-platform="darwin"] .lobster-macos-sidebar {
+    transition: none;
+  }
+}

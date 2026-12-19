@@ -1,0 +1,142 @@
+/* Port of DSH's StateDot / ActivityStatusIcon styles (Regular weight). */
+.dsh-state-dot-spinner {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  color: var(--lobster-text-muted);
+}
+
+.dsh-state-dot-spinner-track,
+.dsh-state-dot-spinner-arc {
+  position: absolute;
+  box-sizing: border-box;
+  border: var(--dsh-state-dot-stroke) solid currentColor;
+  border-radius: 50%;
+  corner-shape: round;
+}
+
+.dsh-state-dot-spinner-track {
+  inset: var(--dsh-state-dot-inset);
+  opacity: 0.25;
+}
+
+.dsh-state-dot-spinner-rotor {
+  position: absolute;
+  inset: 0;
+  animation: dsh-state-dot-rotate 1.5s linear infinite;
+  animation-delay: var(--dsh-state-dot-phase, 0ms);
+  will-change: transform;
+}
+
+.dsh-state-dot-spinner-clip {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dsh-state-dot-spinner-clip[data-side='left'] {
+  left: 0;
+}
+
+.dsh-state-dot-spinner-clip[data-side='right'] {
+  right: 0;
+}
+
+.dsh-state-dot-spinner-arc {
+  top: var(--dsh-state-dot-inset);
+  width: calc(200% - 2 * var(--dsh-state-dot-inset));
+  height: calc(100% - 2 * var(--dsh-state-dot-inset));
+  forced-color-adjust: none;
+  will-change: transform;
+}
+
+.dsh-state-dot-spinner-clip[data-side='left'] .dsh-state-dot-spinner-arc {
+  left: var(--dsh-state-dot-inset);
+  border-color: currentColor transparent transparent currentColor;
+  transform: rotate(81deg);
+  animation: dsh-state-dot-breathe-left 1.5s ease-in-out infinite;
+  animation-delay: var(--dsh-state-dot-phase, 0ms);
+}
+
+.dsh-state-dot-spinner-clip[data-side='right'] .dsh-state-dot-spinner-arc {
+  right: var(--dsh-state-dot-inset);
+  border-color: currentColor currentColor transparent transparent;
+  transform: rotate(-81deg);
+  animation: dsh-state-dot-breathe-right 1.5s ease-in-out infinite;
+  animation-delay: var(--dsh-state-dot-phase, 0ms);
+}
+
+.dsh-state-dot-spinner[data-state-dot-restart] .dsh-state-dot-spinner-rotor,
+.dsh-state-dot-spinner[data-state-dot-restart] .dsh-state-dot-spinner-arc {
+  animation-name: none;
+}
+
+@keyframes dsh-state-dot-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dsh-state-dot-breathe-left {
+  0%,
+  100% {
+    transform: rotate(99deg);
+  }
+  50% {
+    transform: rotate(62.5deg);
+  }
+}
+
+@keyframes dsh-state-dot-breathe-right {
+  0%,
+  100% {
+    transform: rotate(-99deg);
+  }
+  50% {
+    transform: rotate(-62.5deg);
+  }
+}
+
+@media (forced-colors: active) {
+  .dsh-state-dot-spinner-clip[data-side='left'] .dsh-state-dot-spinner-arc {
+    border-color: CanvasText transparent transparent CanvasText;
+  }
+
+  .dsh-state-dot-spinner-clip[data-side='right'] .dsh-state-dot-spinner-arc {
+    border-color: CanvasText CanvasText transparent transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-state-dot-spinner-rotor,
+  .dsh-state-dot-spinner-clip[data-side='left'] .dsh-state-dot-spinner-arc,
+  .dsh-state-dot-spinner-clip[data-side='right'] .dsh-state-dot-spinner-arc {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+.dsh-activity-status-icon {
+  display: block;
+  flex: none;
+}
+
+.dsh-activity-status-icon[data-activity-icon='attention'] {
+  color: var(--lobster-warning);
+}
+
+.dsh-activity-status-icon[data-activity-icon='done'] {
+  color: var(--lobster-success);
+}
+
+.dsh-activity-status-icon[data-activity-icon='failed'] {
+  color: var(--lobster-destructive);
+}
+
+.dsh-activity-status-icon[data-activity-icon='waiting'],
+.dsh-activity-status-icon[data-activity-icon='canceled'],
+.dsh-activity-status-icon[data-activity-icon='inactive'] {
+  color: var(--lobster-text-muted);
+}
