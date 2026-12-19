@@ -909,6 +909,16 @@ export class DshTypertClient extends EventEmitter {
     return result.value as TResult;
   }
 
+  /** Only the short-lived binding is sent to the Bundle, never the service credentials. */
+  async bindSemantic(sessionId: string, dataset: 'north' | 'south' | 'live' | null, beforeSend?: () => void, grant?: string,
+    summary?: { model: string; version: string; v2: boolean; scope?: 'bundle' }): Promise<void> {
+    const body = dataset ? { action: 'bind', sessionId, dataset, grant, summary } : { action: 'unbind', sessionId };
+    const res = await this.postWithPeer('/api/vythra/semantic/session', JSON.stringify(body), AbortSignal.timeout(5000), beforeSend);
+    if (res.status !== 200 || JSON.parse(res.body)?.ok !== true) {
+      throw new Error(`DataSemantic Bundle unavailable (HTTP ${res.status})`);
+    }
+  }
+
   /**
    * Invoke LobsterAI's owner-only host operations endpoint (`POST /api/lobsterai/ops`).
    */

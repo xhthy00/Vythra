@@ -1,0 +1,11 @@
+{
+  "grants": [
+    {
+      "sha256": "replace-with-the-sha256-of-the-user-token",
+      "user": "teacher-1",
+      "policy": "pilot",
+      "expires": "2026-12-31T00:00:00Z",
+      "file": "datasets/edu.json"
+    }
+  ]
+}

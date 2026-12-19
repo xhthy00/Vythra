@@ -109,6 +109,7 @@ import { retiredDesktopSessionKey } from '../cowork/legacySessionContinuation';
 import type { CoworkMessageEditStore } from '../coworkMessageEditStore';
 import type { CoworkMessageVersionStore } from '../coworkMessageVersionStore';
 import { requestsNoTodoUpdates } from '../coworkSystemPrompt';
+import { SemanticError } from '../dsh/dataSemantic';
 import { resolveSelectedSkillIdsForTurn } from '../dsh/dshAgentSync';
 import { DshDesktopStop } from '../dsh/dshDesktopStop';
 import { isGoalCommandPrompt, withLocalGoalCommand } from '../dsh/dshGoalPrompt';
@@ -149,6 +150,7 @@ import {
 } from '../dsh/dshTypertClient';
 import { LocalDshExcludedReason } from '../dsh/localDshSessionBindingStore';
 import { isSafeDshSessionDirName } from '../dsh/localDshSessionDeletions';
+import { semanticIssue, semanticSelection } from '../dsh/semanticWorkspace';
 import { createCoworkLlmTrace } from '../llmTrace';
 import { registerLlmUsageContext } from '../llmUsageContext';
 import {
@@ -288,7 +290,7 @@ export interface DshRuntimeAdapterDeps {
   hostManager: Pick<
     DshHostManager,
     'start' | 'isReady' | 'getClient' | 'bindSessionContext' | 'deleteSessionFiles'
-  > & Partial<Pick<DshHostManager, 'setPermissionPreset' | 'consumeApprovalCallContext' | 'hasLiveHost' | 'isStopping'>>;
+  > & Partial<Pick<DshHostManager, 'bindSemanticSession' | 'hasSemanticSession' | 'setPermissionPreset' | 'consumeApprovalCallContext' | 'hasLiveHost' | 'isStopping'>>;
   store: DshCoworkStorePort;
   resolveModelSelection?: (
     sessionId: string,
@@ -1280,6 +1282,37 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     }
     const result = await this.hostManager.bindSessionContext(context);
     check?.();
+    // Never switch a failed live request to synthetic data.
+    const live = process.env.VYTHRA_SEMANTIC_SESSION === coworkId;
+    const mock = process.env.VYTHRA_SEMANTIC_MOCK_NORTH === coworkId ? 'north'
+      : process.env.VYTHRA_SEMANTIC_MOCK_SOUTH === coworkId ? 'south' : null;
+    const safe = !!session && !session.imPlatform && !context.sideChat && !context.remoteRequestId && context.remoteAllowedAgentIds == null;
+    const local = safe && !session.scheduledTaskId && (session.source ?? CoworkSessionSource.Desktop) === CoworkSessionSource.Desktop;
+    try {
+      const selected = safe && (local || session.scheduledTaskId)
+        ? semanticSelection(coworkId, session.agentId || context.agentId || 'main', session.scheduledTaskId) : undefined;
+      if (selected) {
+        if (!this.hostManager.bindSemanticSession) throw new SemanticError('DataSemantic 宿主不可用');
+        await this.hostManager.bindSemanticSession(context.sessionId, true, check, selected);
+        check?.();
+      } else if ((live || mock) && coworkId) {
+        if (live) {
+          if (!this.hostManager.bindSemanticSession) throw new Error('DataSemantic host unavailable');
+          await this.hostManager.bindSemanticSession(context.sessionId, local, check);
+        } else {
+          await this.hostManager.getClient().bindSemantic(context.sessionId, local ? mock : null, check);
+        }
+        check?.();
+      } else if (this.hostManager.hasSemanticSession?.(context.sessionId)) {
+        await this.hostManager.bindSemanticSession?.(context.sessionId, false, check);
+      }
+      if (local) semanticIssue(coworkId);
+    } catch (error) {
+      // Business data is optional for interactive turns; an unattended run must fail loudly instead.
+      if (!local || !(error instanceof SemanticError)) throw error;
+      semanticIssue(coworkId, error.message);
+      await this.hostManager.bindSemanticSession?.(context.sessionId, false).catch((): void => undefined);
+    }
     if (desired) {
       this.permissionUpdates.confirm(coworkId, desired, result, () => {
         this.store.updateSession(coworkId, { permissionPreset: desired.preset });
@@ -1571,7 +1604,9 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     await this.hostManager.bindSessionContext({
       sessionId: dshSessionId,
       requestId: effectiveSteerRequestId,
-    }).catch((): void => undefined);
+      // A steer is fresh user input. Never reuse a previous /semantic selection.
+      selectedSkillIds: resolveSelectedSkillIdsForTurn(trimmed),
+    });
     const admission = await client.promptSession({
       sessionId: dshSessionId,
       requestId: effectiveSteerRequestId,

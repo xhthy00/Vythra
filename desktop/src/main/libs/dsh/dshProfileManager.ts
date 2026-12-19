@@ -9,6 +9,7 @@ import { pathToFileURL } from 'url';
 import {
   DSH_BASE_BUNDLE_NAME,
   DSH_CHANNELS_BUNDLE_NAME,
+  DSH_SEMANTIC_BUNDLE_NAME,
   DSH_HOST_BUNDLE_NAME,
   DSH_PROFILE_NAME,
   DSH_WEB_APP_BUNDLE_NAME,
@@ -51,6 +52,7 @@ export interface PreparedDshLaunchEntry {
 }
 
 const ISOLATED_DSH_STRIPPED_ENV_PATTERNS: readonly RegExp[] = [
+  /^vythra_semantic_|^wren_service_token$/i,
   /^dsh_/i,
   /^deepseek_(?:api_key|base_url|search_base_url)$/i,
   /^pnpm_home$/i,
@@ -348,6 +350,7 @@ const CORE_MANAGED_BUNDLES = [
 const ALL_MANAGED_BUNDLE_NAMES = new Set<string>([
   ...CORE_MANAGED_BUNDLES,
   DSH_CHANNELS_BUNDLE_NAME,
+  DSH_SEMANTIC_BUNDLE_NAME,
 ]);
 
 /**
@@ -386,6 +389,9 @@ export function mergeAppOwnedProfileManifest(
   if (options.channelsBundleDir) {
     managedBundles.push(DSH_CHANNELS_BUNDLE_NAME);
   }
+  const semanticDir = path.resolve(options.hostBundleDir, '../vythra-datasemantic');
+  const hasSemantic = fs.existsSync(path.join(semanticDir, 'package.json'));
+  if (hasSemantic) managedBundles.push(DSH_SEMANTIC_BUNDLE_NAME);
   const bundles = [...managedBundles, ...preservedUserBundles];
 
   const existingDeps = isRecord(base.dependencies)
@@ -406,6 +412,8 @@ export function mergeAppOwnedProfileManifest(
     delete dependencies[DSH_CHANNELS_BUNDLE_NAME];
   }
 
+  if (hasSemantic) dependencies[DSH_SEMANTIC_BUNDLE_NAME] = toFileSpecifier(semanticDir);
+  else delete dependencies[DSH_SEMANTIC_BUNDLE_NAME];
   const manifest: DshProfileManifest = {
     ...base,
     name: typeof base.name === 'string' && base.name.trim() ? base.name : 'lobsterai-dsh-profile',
@@ -473,6 +481,9 @@ export function ensureAppOwnedProfile(options: EnsureAppOwnedProfileOptions): En
   // `dsh-app-boot` resolves them immediately without invoking pnpm or network.
   ensureScopedBundleLink(profileDir, DSH_HOST_BUNDLE_NAME, hostBundleDir);
   ensureScopedBundleLink(profileDir, DSH_CHANNELS_BUNDLE_NAME, channelsBundleDir);
+  if (bundles.includes(DSH_SEMANTIC_BUNDLE_NAME)) {
+    ensureScopedBundleLink(profileDir, DSH_SEMANTIC_BUNDLE_NAME, path.resolve(hostBundleDir, '../vythra-datasemantic'));
+  }
 
   return { manifestPath, patchPath, bundles, preservedUserBundles };
 }

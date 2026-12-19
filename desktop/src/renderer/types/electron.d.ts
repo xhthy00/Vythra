@@ -29,6 +29,8 @@ import type {
   ProbeGitWorkspaceResponse,
   RenameArtifactFileRequest,
   RenameArtifactFileResponse,
+  SearchWorkspaceFilesRequest,
+  SearchWorkspaceFilesResponse,
 } from '../../shared/artifactPreview/blankDocument';
 import type { ArtifactBrowserWindowOpenEvent } from '../../shared/artifactPreview/constants';
 import type { MarkdownFileBridge } from '../../shared/artifactPreview/markdownEditing';
@@ -1946,6 +1948,7 @@ interface IElectronAPI {
     probeGitWorkspace: (request?: ProbeGitWorkspaceRequest) => Promise<ProbeGitWorkspaceResponse>;
     renameFile: (request: RenameArtifactFileRequest) => Promise<RenameArtifactFileResponse>;
     listWorkspaceDirectory: (request?: ListWorkspaceDirectoryRequest) => Promise<ListWorkspaceDirectoryResponse>;
+    searchWorkspaceFiles: (request: SearchWorkspaceFilesRequest) => Promise<SearchWorkspaceFilesResponse>;
   };
   autoLaunch: {
     get: () => Promise<{ enabled: boolean }>;
@@ -2630,6 +2633,7 @@ interface IElectronAPI {
     ) => () => void;
   };
   dshHost: {
+    semantic: import('../../shared/dshEngine/semantic').SemanticInvoke;
     watchSessionTasks: import('../../shared/dshEngine/sessionTasks').WatchSessionTasks;
     getSessionRecovery: (sessionId: string) => Promise<import('../../shared/dshEngine/hostConstants').DshSessionRecovery | null>;
     onConnectionChanged: (listener: () => void) => () => void;

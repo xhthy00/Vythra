@@ -1,0 +1,3 @@
+- insert:
+    - id: vythra-datasemantic
+      name: './plugins/semantic.mjs'

@@ -203,22 +203,22 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     i18nService.setLanguage('zh', { persist: false });
   });
 
-  test('shows the compact media override pill only when a user explicitly picks a custom media model', () => {
+  test('hides media generation even with a previously selected model', () => {
     const selection = resolveMediaPreferences({
       schemaVersion: 1,
       revision: 2,
       image: { mode: MediaPreferenceMode.Selected, modelId: 'banana-2', modelName: 'Nano Banana 2' },
       video: { mode: MediaPreferenceMode.Inherit },
     });
-    const html = renderPrompt({ mediaSelection: selection });
-    expect(html).toContain('data-custom-media-pill="true"');
-    expect(html).toContain('Nano Banana 2');
-    // The pill must be allowed to shrink inside narrow split-pane toolbars so
-    // it truncates instead of colliding with the model selector on the right.
-    const pillTagMatch = html.match(/<div[^>]*data-custom-media-pill="true"[^>]*>/);
-    expect(pillTagMatch?.[0]).toContain('min-w-0');
-    expect(pillTagMatch?.[0]).toContain('overflow-hidden');
-    expect(pillTagMatch?.[0]).not.toContain('shrink-0');
+    for (const html of [
+      renderPrompt({ mediaSelection: selection }),
+      renderPrompt({ session: activeSession, mediaSelection: selection }),
+      renderPrompt({ narrow: true, mediaSelection: selection }),
+    ]) {
+      expect(html).not.toContain('data-custom-media-pill');
+      expect(html).not.toContain('Nano Banana 2');
+      expect(html).not.toContain(i18nService.t('mediaGenerationMenuItem'));
+    }
   });
 
   test('allows the right toolbar group and model selector trigger to shrink on narrow widths', () => {

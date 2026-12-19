@@ -63,6 +63,7 @@ import {
   resolveCreateAiActionKind,
   resolveCreateSubmitDescription,
 } from './agentPersonaHelpers';
+import { useAgentSemanticModel } from './AgentSemanticModelField';
 import AgentSkillSelector from './AgentSkillSelector';
 import AgentWorkingDirectoryField from './AgentWorkingDirectoryField';
 import { AgentConfirmDialogVariant } from './constants';
@@ -160,6 +161,7 @@ const AgentCreateModal: React.FC<AgentCreateModalProps> = ({
   const [generatedDraft, setGeneratedDraft] = useState<GeneratedAgentDraft | null>(null);
   const [aiUndoSnapshot, setAiUndoSnapshot] = useState<AiDraftUndoSnapshot | null>(null);
   const [creating, setCreating] = useState(false);
+  const semantic = useAgentSemanticModel(isOpen, null, creating);
   const [showUnsavedConfirm, setShowUnsavedConfirm] = useState(false);
 
   const agentsRef = useRef(agents);
@@ -236,6 +238,7 @@ const AgentCreateModal: React.FC<AgentCreateModalProps> = ({
   const getChangedFields = useCallback((): string[] => {
     const changedFields: string[] = [];
     if (name.trim()) changedFields.push('name');
+    if (semantic.dirty) changedFields.push('semanticModel');
     if (instructions.trim()) changedFields.push('systemPrompt');
     if (iconSource === AgentCreateIconSource.UserCustom && icon !== initialIconRef.current) {
       changedFields.push('icon');
@@ -261,6 +264,7 @@ const AgentCreateModal: React.FC<AgentCreateModalProps> = ({
     name,
     resolvedCollaboration.subagentAllowAgentIds.length,
     resolvedCollaboration.subagentCollaborationMode,
+    semantic.dirty,
     workingDirectory,
   ]);
 
@@ -647,6 +651,12 @@ const AgentCreateModal: React.FC<AgentCreateModalProps> = ({
         subagentAllowAgentIds: resolvedCollaboration.subagentAllowAgentIds,
       });
       if (agent) {
+        try {
+          await semantic.save(agent.id);
+        } catch {
+          // The agent already exists. Retrying creation would duplicate it.
+          window.dispatchEvent(new CustomEvent('app:showToast', { detail: i18nService.t('semanticDataCreateFailed') }));
+        }
         if (generatedDraft && generatedDraft.starterPrompts.length > 0) {
           saveAgentOnboardingMeta(agent.id, {
             starterPrompts: generatedDraft.starterPrompts,
@@ -913,6 +923,8 @@ const AgentCreateModal: React.FC<AgentCreateModalProps> = ({
             </p>
           )}
         </div>
+
+        {semantic.field}
 
         {/* 3. Linked Folder (compact single row matching AgentSettingsPanel) */}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3">

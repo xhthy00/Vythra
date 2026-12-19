@@ -503,7 +503,7 @@ const AgentTaskRow: React.FC<AgentTaskRowProps> = ({
         isSelectionDisabled
           ? 'cursor-default font-normal text-foreground/30'
           : task.isSelected && !hasActiveSubagent
-            ? 'cursor-pointer bg-[var(--lobster-sidebar-item-hover)] font-medium text-foreground'
+            ? 'cursor-pointer sidebar-item-active bg-[var(--lobster-sidebar-item-hover)] font-medium text-foreground'
             : `cursor-pointer font-normal hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${
               isActivityRow ? 'text-foreground' : 'text-foreground/85'
             }`

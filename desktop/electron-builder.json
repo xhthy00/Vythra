@@ -114,6 +114,11 @@
       "to": "app-icon/512x512.png"
     },
     {
+      "from": "dsh-bundles/vythra-datasemantic",
+      "to": "dsh-bundles/vythra-datasemantic",
+      "filter": ["package.json", "cordis.patch.yml", "plugins/**/*", "lib/**/*"]
+    },
+    {
       "from": "dsh-bundles/lobsterai-host",
       "to": "dsh-bundles/lobsterai-host",
       "filter": [

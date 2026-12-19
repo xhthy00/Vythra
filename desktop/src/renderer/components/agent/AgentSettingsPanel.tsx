@@ -80,6 +80,7 @@ import {
   UnifiedInstructionSource,
 } from './agentPersonaHelpers';
 import AgentRulesToolbar from './AgentRulesToolbar';
+import { useAgentSemanticModel } from './AgentSemanticModelField';
 import AgentSkillSelector from './AgentSkillSelector';
 import AgentWorkingDirectoryField from './AgentWorkingDirectoryField';
 import {
@@ -154,6 +155,7 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
   const [subagentAllowAgentIds, setSubagentAllowAgentIds] = useState<string[]>([]);
   const [nameTouched, setNameTouched] = useState(false);
   const [saving, setSaving] = useState(false);
+  const semantic = useAgentSemanticModel(!!agentId, agentId, saving);
   const committedFieldsRef = useRef(new Set<string>());
   const [polishing, setPolishing] = useState(false);
   const [polishStreaming, setPolishStreaming] = useState(false);
@@ -246,6 +248,7 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
     const init = initialValuesRef.current;
     const changedFields: string[] = [];
     if (name !== init.name) changedFields.push('name');
+    if (semantic.dirty) changedFields.push('semanticModel');
     if (description !== init.description) changedFields.push('description');
     if (resolvedPersona.systemPrompt !== init.systemPrompt) changedFields.push('systemPrompt');
     if (resolvedPersona.identity !== init.identity) changedFields.push('identity');
@@ -301,6 +304,7 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
     name,
     resolvedPersona.identity,
     resolvedPersona.systemPrompt,
+    semantic.dirty,
     storedModelRef,
     subagentAllowAgentIds,
     subagentCollaborationMode,
@@ -771,6 +775,7 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
       isDirty: changedFields.length > 0,
     });
     setSaving(true);
+    let failureMessage = i18nService.t('agentSaveFailed');
     try {
       const modelRef = model ? toOpenClawModelRef(model) : '';
       const finalIdentity = resolvedPersona.identity;
@@ -790,7 +795,8 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
         ),
       };
 
-      const updateResult = await agentService.updateAgentWithResult(agentId, {
+      const semanticOnly = changedFields.length === 1 && semantic.dirty;
+      const updateResult = semanticOnly ? { success: true as const } : await agentService.updateAgentWithResult(agentId, {
         ...(changedFields.includes('name') ? { name: name.trim() } : {}),
         ...(changedFields.includes('description') ? { description: description.trim() } : {}),
         ...(changedFields.includes('systemPrompt') ? { systemPrompt: finalSystemPrompt.trim() } : {}),
@@ -822,7 +828,9 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
         return;
       }
 
-      changedFields.forEach(field => committedFields.add(field));
+      changedFields.forEach(field => {
+        if (field !== 'semanticModel') committedFields.add(field);
+      });
       const bootstrapSaved = await Promise.all([
         !changedFields.includes('identity') || coworkService.writeBootstrapFile('IDENTITY.md', finalIdentity, { agentId }),
         !changedFields.includes('systemPrompt') || coworkService.writeBootstrapFile('SOUL.md', finalSystemPrompt, { agentId }),
@@ -862,6 +870,8 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
         }
       }
 
+      failureMessage = i18nService.t('semanticDataDefaultSaveFailed');
+      await semantic.save(agentId);
       reportAgentSettingsAction('save_success', {
         changedFields,
         includeConfigDetails: true,
@@ -876,7 +886,7 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
         isDirty: changedFields.length > 0,
         result: 'failed',
       });
-      window.dispatchEvent(new CustomEvent('app:showToast', { detail: i18nService.t('agentSaveFailed') }));
+      window.dispatchEvent(new CustomEvent('app:showToast', { detail: failureMessage }));
     } finally {
       setSaving(false);
     }
@@ -1131,6 +1141,8 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
                   />
                 </div>
               </div>
+
+              {semantic.field}
 
               {/* Default Model */}
               <div className="px-4 py-3">

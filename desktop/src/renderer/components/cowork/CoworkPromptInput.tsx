@@ -40,6 +40,7 @@ import {
   formatCoworkImageAttachmentLimit,
 } from '../../../shared/cowork/imageAttachments';
 import type { CoworkLocalInput } from '../../../shared/cowork/inputAttachments';
+import { detectInputTrigger, formatFileMention, type InputTriggerToken, replaceInputTrigger } from '../../../shared/cowork/inputTrigger';
 import {
   type CoworkPastedTextBlock,
   createPastedTextAttachment,
@@ -192,6 +193,8 @@ import AttachmentPermissionBanner from './AttachmentPermissionBanner';
 import BrowserAnnotationAttachmentBadge from './BrowserAnnotationAttachmentBadge';
 import ChatLoginExperienceModal from './ChatLoginExperienceModal';
 import { getClipboardAttachmentFiles, getCopiedMessageImageFiles } from './clipboardAttachments';
+import type { ComposerTriggerCandidate } from './composerTriggerCandidates';
+import ComposerTriggerMenu from './ComposerTriggerMenu';
 import { CoworkUiEvent } from './constants';
 import { ContextChipTone } from './ContextChip';
 import CoworkPageFileDropOverlay from './CoworkPageFileDropOverlay';
@@ -203,12 +206,10 @@ import {
   InlineContextChipLayer,
   useInlineContextChips,
 } from './InlineContextChips';
-import MediaMentionPicker from './MediaMentionPicker';
 import {
   buildMediaMentionSegments,
   computeMediaLabels,
   extractMediaReferencesFromPrompt,
-  type MediaLabel,
   MediaMentionSegmentKind,
   resolveMediaMentionTrigger,
 } from './mediaMentionUtils';
@@ -245,6 +246,7 @@ import { buildSelectedSkillRoutingPrompt } from './selectedSkillRoutingPrompt';
 import SelectedTextSnippetBadge from './SelectedTextSnippetBadge';
 import { matchesSendShortcut } from './sendShortcut';
 import { buildPlanModeSystemPrompt } from './skillSystemPrompt';
+import { useComposerTriggerMenu } from './useComposerTriggerMenu';
 import { usePersistAgentModelSelection } from './usePersistAgentModelSelection';
 import { useCoworkVoiceInput } from './voiceInput/useCoworkVoiceInput';
 import { useVoiceInputShortcut } from './voiceInput/useVoiceInputShortcut';
@@ -403,6 +405,7 @@ const ContextLabelMaxLength = {
   DefaultFolder: 30,
 } as const;
 
+const SHOW_MEDIA_GENERATION = false;
 const LARGE_TOOLBAR_COMPACT_WIDTH = 520;
 const LARGE_TOOLBAR_COMPACT_WITH_MEDIA_PILL_WIDTH = 600;
 type GoalInputMode = 'start' | 'set';
@@ -680,10 +683,8 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       nextModelName: string;
     } | null>(null);
     const [showAgentMenu, setShowAgentMenu] = useState(false);
-    const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
-    const [mentionFilter, setMentionFilter] = useState('');
-    const [mentionCursorPos, setMentionCursorPos] = useState(0);
-    const [mentionPickerPosition, setMentionPickerPosition] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+    const [triggerMenuPosition, setTriggerMenuPosition] = useState<{ top: number; left: number; height: number } | null>(null);
+    const composingRef = useRef(false);
     const [textareaScrollTop, setTextareaScrollTop] = useState(0);
     const [showAddMenu, setShowAddMenu] = useState(false);
     const [showSkillsPopover, setShowSkillsPopover] = useState(false);
@@ -1249,7 +1250,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       authOwnerAccountKey === mediaModelsOwnerAccountKey ? cachedMediaModels : undefined,
     )
   ), [authOwnerAccountKey, cachedMediaModels, mediaModelsOwnerAccountKey, queuedMediaSelection]);
-  const hasCustomMediaModelPill = !narrow && !remoteManaged && Boolean(customMediaModelBadge);
+  const hasCustomMediaModelPill = SHOW_MEDIA_GENERATION && !narrow && !remoteManaged && Boolean(customMediaModelBadge);
   const largeToolbarCompactThreshold = hasCustomMediaModelPill
     ? LARGE_TOOLBAR_COMPACT_WITH_MEDIA_PILL_WIDTH
     : LARGE_TOOLBAR_COMPACT_WIDTH;
@@ -1399,35 +1400,103 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     segment => segment.kind === MediaMentionSegmentKind.Mention
   );
 
-  const handleMentionSelect = useCallback((item: MediaLabel) => {
+  const triggerAgent = agents.find(agent => agent.id === (currentSession?.agentId ?? currentAgentId));
+  const triggerMenu = useComposerTriggerMenu({
+    disabled: disabled || voiceInputLocksEditing || remoteManaged || goalInputActive || steerInputActive,
+    activeAgent: triggerAgent,
+    skills,
+    mediaLabels,
+    sessionId,
+    workingDirectory,
+    getSkillLabel: skill => skillService.getLocalizedSkillName(skill.id, skill.name),
+    getSkillDescription: skill => skillService.getLocalizedSkillDescription(skill.id, skill.name, skill.description),
+  });
+  const { sync: syncTriggerMenu, close: closeTriggerMenu } = triggerMenu;
+
+  const syncComposerTriggerMenu = useCallback((
+    textarea: HTMLTextAreaElement,
+    text: string,
+    composing = false,
+  ) => {
+    syncTriggerMenu(text, textarea.selectionStart, composing);
+    if (composing) return;
+    const token = detectInputTrigger(text, textarea.selectionStart);
+    const legacy = !token && mediaLabels.length > 0
+      ? resolveMediaMentionTrigger(text, textarea.selectionStart)
+      : null;
+    const anchorIndex = token ? token.start : legacy?.atIndex;
+    if (anchorIndex !== undefined) setTriggerMenuPosition(getCaretPixelPosition(textarea, anchorIndex));
+  }, [mediaLabels, syncTriggerMenu]);
+
+  const applyTriggerCandidate = useCallback((
+    candidate: ComposerTriggerCandidate,
+    token: InputTriggerToken,
+    action: 'pick' | 'drill' = 'pick',
+  ) => {
     const textarea = textareaRef.current;
     if (!textarea) return;
-    const before = value.slice(0, mentionCursorPos);
-    const after = value.slice(textarea.selectionStart);
-    // Remove the partial @filter text that the user typed
-    const atIdx = before.lastIndexOf('@');
-    const token = `@${item.label} `;
-    const newValue = before.slice(0, atIdx) + token + after;
-    const nextCursorPos = before.slice(0, atIdx).length + token.length;
-    setValue(newValue);
-    setMentionPickerOpen(false);
-    setMentionFilter('');
+    const drilling = candidate.kind === 'directory' && action === 'drill';
+    let replacement: string | undefined;
+    if (candidate.kind === 'skill') {
+      // Selecting a slash skill uses the same selected-skill state as the
+      // plus menu, so the draft gets the same removable skill chip.
+      replacement = '';
+    } else if (candidate.kind === 'media') {
+      replacement = candidate.insertText;
+    } else {
+      const mention = formatFileMention(
+        candidate.file.relativePath,
+        candidate.kind,
+        { preserveQuote: token.quoted, ...(drilling ? { drill: true } : {}) },
+      );
+      if (mention) replacement = drilling ? mention : `${mention} `;
+    }
+    if (replacement === undefined) return;
+
+    const replaced = replaceInputTrigger(value, token, replacement);
+    setValue(replaced.value);
+    if (candidate.kind === 'skill' && !activeSkillIds.includes(candidate.skill.id)) {
+      dispatch(setActiveSkillIds([...activeSkillIds, candidate.skill.id]));
+    }
+    if (drilling) {
+      syncTriggerMenu(replaced.value, replaced.caret, false);
+    } else {
+      closeTriggerMenu(false);
+      setTriggerMenuPosition(null);
+    }
     requestAnimationFrame(() => {
       textarea.focus();
-      textarea.setSelectionRange(nextCursorPos, nextCursorPos);
-      setMentionCursorPos(nextCursorPos);
+      textarea.setSelectionRange(replaced.caret, replaced.caret);
+      if (drilling) {
+        const nextToken = detectInputTrigger(replaced.value, replaced.caret);
+        if (nextToken) setTriggerMenuPosition(getCaretPixelPosition(textarea, nextToken.start));
+      }
     });
-  }, [value, mentionCursorPos]);
+  }, [activeSkillIds, closeTriggerMenu, dispatch, syncTriggerMenu, value]);
+
+  const handleTriggerMenuSelect = useCallback((index: number, action: 'pick' | 'drill' = 'pick') => {
+    const current = triggerMenu.menu;
+    const candidate = current?.items[index];
+    if (current && candidate) applyTriggerCandidate(candidate, current.token, action);
+  }, [applyTriggerCandidate, triggerMenu.menu]);
+
+  const handleTriggerMenuDismiss = useCallback(() => {
+    closeTriggerMenu(true);
+    setTriggerMenuPosition(null);
+  }, [closeTriggerMenu]);
 
   const handleTextareaScroll = useCallback((e: React.UIEvent<HTMLTextAreaElement>) => {
     setTextareaScrollTop(e.currentTarget.scrollTop);
-  }, []);
+    const token = triggerMenu.menu?.token;
+    if (token) setTriggerMenuPosition(getCaretPixelPosition(e.currentTarget, token.start));
+  }, [triggerMenu.menu?.token]);
 
   const handleTextareaChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value;
     if (steerInputActive) {
       setSteerValue(newValue);
-      setMentionPickerOpen(false);
+      closeTriggerMenu(false);
+      setTriggerMenuPosition(null);
       return;
     }
     setValue(newValue);
@@ -1442,21 +1511,21 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       });
     }
 
-    // Detect @ mention trigger
-    const cursorPos = e.target.selectionStart;
-    const mentionTrigger = mediaLabels.length > 0
-      ? resolveMediaMentionTrigger(newValue, cursorPos)
-      : null;
-    if (mentionTrigger) {
-      setMentionPickerOpen(true);
-      setMentionFilter(mentionTrigger.filter);
-      setMentionCursorPos(mentionTrigger.cursorPos);
-      const caretPos = getCaretPixelPosition(e.target, mentionTrigger.atIndex);
-      setMentionPickerPosition({ top: caretPos.top, left: caretPos.left });
-      return;
-    }
-    setMentionPickerOpen(false);
-  }, [mediaLabels, reportPromptControl, steerInputActive]);
+    const composing = composingRef.current
+      || Boolean((e.nativeEvent as InputEvent | undefined)?.isComposing);
+    syncComposerTriggerMenu(e.target, newValue, composing);
+  }, [reportPromptControl, steerInputActive, syncComposerTriggerMenu, closeTriggerMenu]);
+
+  const handleTextareaCompositionStart = useCallback(() => {
+    composingRef.current = true;
+    closeTriggerMenu(false);
+    setTriggerMenuPosition(null);
+  }, [closeTriggerMenu]);
+
+  const handleTextareaCompositionEnd = useCallback((e: React.CompositionEvent<HTMLTextAreaElement>) => {
+    composingRef.current = false;
+    syncComposerTriggerMenu(e.currentTarget, e.currentTarget.value, false);
+  }, [syncComposerTriggerMenu]);
 
   const handleTextareaFocus = useCallback(() => {
     reportPromptControl('input_focus', {
@@ -2231,6 +2300,17 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     const isComposing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
 
     if (inlineContextChips.handleKeyDown(event, isComposing)) return;
+    const triggerResult = triggerMenu.handleKeyDown(event, isComposing);
+    if (triggerResult) {
+      if (triggerResult.kind === 'pick') {
+        applyTriggerCandidate(triggerResult.candidate, triggerResult.token, triggerResult.action);
+      }
+      return;
+    }
+    if (triggerMenu.menu && event.key === 'Enter' && !isComposing) {
+      closeTriggerMenu(false);
+      setTriggerMenuPosition(null);
+    }
 
     if (event.key === 'Backspace' && !isComposing) {
       const textarea = event.currentTarget;
@@ -2243,6 +2323,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
           const tokenStart = cursorPos - mentionMatch[0].length;
           const newValue = value.slice(0, tokenStart) + value.slice(cursorPos);
           setValue(newValue);
+          triggerMenu.sync(newValue, tokenStart, false);
           requestAnimationFrame(() => {
             textarea.setSelectionRange(tokenStart, tokenStart);
           });
@@ -2256,7 +2337,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       && !isComposing
       && !event.defaultPrevented
       && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
-      && !mentionPickerOpen && !steerInputActive && !goalInputActive
+      && !triggerMenu.menu && !steerInputActive && !goalInputActive
       && sessionId && currentSession?.id === sessionId
     ) {
       // Up in an empty composer recalls the prompts sent in this session; Down walks back to the draft.
@@ -3253,8 +3334,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         <PromptAddIcon className="h-5 w-5" />
       </button>
 
-      {/* A narrow prompt keeps the menu mounted: its media picker restores the saved models. */}
-      {(showAddMenu || narrow) && (
+      {(showAddMenu || (SHOW_MEDIA_GENERATION && narrow)) && (
         <div
           ref={addMenuRef}
           hidden={!showAddMenu}
@@ -3298,11 +3378,13 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             <span className="min-w-0 flex-1 truncate">{i18nService.t('useSkill')}</span>
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-secondary" />
           </button>
-          <MediaModelPicker
-            draftKey={draftKey}
-            disabled={disabled || voiceInputLocksEditing}
-            menuItem={{ open: foldedTool === PromptFoldedTool.Media, side: submenuSide, onOpenChange: handleMediaMenuItemChange }}
-          />
+          {SHOW_MEDIA_GENERATION && (
+            <MediaModelPicker
+              draftKey={draftKey}
+              disabled={disabled || voiceInputLocksEditing}
+              menuItem={{ open: foldedTool === PromptFoldedTool.Media, side: submenuSide, onOpenChange: handleMediaMenuItemChange }}
+            />
+          )}
           {!sessionId && dshAgentPresetSettings.enabled && (
             <DshAgentPresetMenuItem
               value={dshAgentPreset}
@@ -3403,7 +3485,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       {largeInputActions}
     </div>
   );
-  const customMediaModelPill = !narrow && !remoteManaged && customMediaModelBadge ? (
+  const customMediaModelPill = hasCustomMediaModelPill && customMediaModelBadge ? (
     <div
       ref={mediaOverridePillRef}
       data-custom-media-pill="true"
@@ -3898,6 +3980,8 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         onChange={handleTextareaChange}
         onFocus={handleTextareaFocus}
         onKeyDown={handleKeyDown}
+        onCompositionStart={handleTextareaCompositionStart}
+        onCompositionEnd={handleTextareaCompositionEnd}
         onPaste={handlePaste}
         onScroll={handleTextareaScroll}
         placeholder={voiceRecordingUiState.shouldHideInputPlaceholder ? '' : textareaPlaceholderText}
@@ -3912,6 +3996,16 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
       </div>
     );
   };
+
+  const composerTriggerMenuNode = triggerMenu.menu && triggerMenuPosition ? (
+    <ComposerTriggerMenu
+      menu={triggerMenu.menu}
+      position={triggerMenuPosition}
+      onSelect={handleTriggerMenuSelect}
+      onHover={triggerMenu.setActiveIndex}
+      onDismiss={handleTriggerMenuDismiss}
+    />
+  ) : null;
 
   const readOnlyContextRow = isLarge && showReadOnlyContext && !useHomeContextLayout && readOnlyContextTrailingText ? (
     <div
@@ -4136,7 +4230,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         />
       )}
       <div
-        className={enhancedContainerClass}
+        className={useHomeContextLayout ? enhancedContainerClass : `prompt-composer ${enhancedContainerClass}`}
         {...(!enablePageFileDrop
           ? {
               onDragEnter: handleDragEnter,
@@ -4174,7 +4268,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 data-onboarding-target="home-prompt"
                 className={narrow
                   ? 'relative z-10 rounded-t-2xl'
-                  : 'relative z-10 -mx-px -mb-px rounded-[23px] border border-border bg-surface'}
+                  : 'prompt-composer relative z-10 -mx-px -mb-px rounded-[23px] border border-border bg-surface'}
               >
               {largeAttachmentPreview}
               {selectedTextSnippetPreview}
@@ -4187,15 +4281,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 style: { minHeight: `${minHeight}px` },
                 wrapperClassName: narrow ? 'relative w-full overflow-hidden rounded-t-2xl' : undefined,
               })}
-              {mentionPickerOpen && (
-                <MediaMentionPicker
-                  items={mediaLabels}
-                  filter={mentionFilter}
-                  position={mentionPickerPosition}
-                  onSelect={handleMentionSelect}
-                  onDismiss={() => setMentionPickerOpen(false)}
-                />
-              )}
+              {composerTriggerMenuNode}
               <div ref={largeToolbarRef} className={`relative flex items-center justify-between ${largeToolbarGapClass} ${narrow ? 'px-3' : 'px-4'} pb-2 pt-1`}>
                 {voiceRecordingUiState.showFooterRecordingStatus && (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center">
@@ -4253,15 +4339,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 placeholder: textareaPlaceholder,
                 style: { minHeight: `${minHeight}px` },
               })}
-              {mentionPickerOpen && (
-                <MediaMentionPicker
-                  items={mediaLabels}
-                  filter={mentionFilter}
-                  position={mentionPickerPosition}
-                  onSelect={handleMentionSelect}
-                  onDismiss={() => setMentionPickerOpen(false)}
-                />
-              )}
+              {composerTriggerMenuNode}
               <div ref={largeToolbarRef} className={`relative flex items-center justify-between ${largeToolbarGapClass} px-4 ${isCompact ? 'pb-1.5 pt-0.5' : 'pb-2 pt-1.5'}`}>
                 {voiceRecordingUiState.showFooterRecordingStatus && (
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-center">
@@ -4359,15 +4437,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
               placeholder,
               wrapperClassName: 'relative flex-1',
             })}
-            {mentionPickerOpen && (
-              <MediaMentionPicker
-                items={mediaLabels}
-                filter={mentionFilter}
-                position={mentionPickerPosition}
-                onSelect={handleMentionSelect}
-                onDismiss={() => setMentionPickerOpen(false)}
-              />
-            )}
+            {composerTriggerMenuNode}
 
             {!remoteManaged && (
               <div className="flex items-center gap-1">

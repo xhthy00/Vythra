@@ -28,6 +28,7 @@ export const CoreSkillId = {
   ImageProcessing: 'lobsterai-image-processing',
   FrontendDesign: 'frontend-design',
   Email: 'imap-smtp-email',
+  Semantic: 'semantic',
   SkillCreator: 'skill-creator',
 } as const;
 export type CoreSkillId = typeof CoreSkillId[keyof typeof CoreSkillId];

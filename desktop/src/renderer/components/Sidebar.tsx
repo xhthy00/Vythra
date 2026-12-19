@@ -61,6 +61,7 @@ import ComposeIcon from './icons/ComposeIcon';
 import SidebarAutomationIcon from './icons/SidebarAutomationIcon';
 import SidebarExpertIcon from './icons/SidebarExpertIcon';
 import SidebarLibraryIcon from './icons/SidebarLibraryIcon';
+import SemanticDataControl from './cowork/SemanticDataControl';
 import SidebarToggleIcon from './icons/SidebarToggleIcon';
 import TrashIcon from './icons/TrashIcon';
 import LoginButton from './LoginButton';
@@ -121,10 +122,10 @@ const sidebarNavItemBaseClassName =
 const sidebarNavItemClassName =
   `${sidebarNavItemBaseClassName} font-normal text-foreground/90 hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground`;
 const activeSidebarNavItemClassName =
-  `${sidebarNavItemBaseClassName} font-medium text-foreground bg-[var(--lobster-sidebar-item-hover)]`;
+  `${sidebarNavItemBaseClassName} sidebar-item-active font-medium text-foreground bg-[var(--lobster-sidebar-item-hover)]`;
 const sidebarNavIconClassName =
   'h-[17px] w-[17px] shrink-0 text-foreground/65 transition-colors group-hover:text-foreground';
-const activeSidebarNavIconClassName = 'h-[17px] w-[17px] shrink-0 text-foreground';
+const activeSidebarNavIconClassName = 'h-[17px] w-[17px] shrink-0 text-current';
 const sidebarBottomIconButtonClassName =
   `inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground ${SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME}`;
 
@@ -245,6 +246,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   const accountConnectionState = useSelector((state: RootState) => getAccountConnectionState(state.auth));
   const sessions = useSelector(selectCoworkSessions);
   const currentSessionId = useSelector(selectCurrentSessionId);
+  const semanticStreaming = useSelector((state: RootState) => state.cowork.isStreaming);
+  const remoteSession = useSelector((state: RootState) => state.cowork.remoteManaged);
   // The home page is the "new task" view, so its nav item reads as selected there.
   const isNewTaskViewActive = activeView === MainView.Cowork && !currentSessionId;
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -979,6 +982,14 @@ const Sidebar: React.FC<SidebarProps> = ({
             />
             <span className="min-w-0 truncate">{i18nService.t('librarySidebarTitle')}</span>
           </button>
+          {!(activeView === MainView.Cowork && remoteSession) && (
+            <SemanticDataControl
+              sessionId={activeView === MainView.Cowork ? currentSessionId ?? undefined : undefined}
+              isStreaming={semanticStreaming}
+              disabled={semanticStreaming && activeView === MainView.Cowork}
+              navClass={sidebarNavItemClassName}
+            />
+          )}
           {visiblePluginPanels.map((panel) => {
             const panelKey = getDshPluginPanelKey(panel);
             const isPanelActive =

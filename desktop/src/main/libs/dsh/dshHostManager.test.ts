@@ -120,6 +120,41 @@ describe('DshHostManager', () => {
     }
   });
 
+  test('reports a missing semantic plugin as a business-data failure and keeps access checks fatal', async () => {
+    const temp = createTempDir();
+    const manager = new DshHostManager({
+      userDataDir: temp,
+      runtimeDir: path.join(temp, 'runtime'),
+      hostBundleDir: path.join(temp, 'bundle'),
+      skillsDir: path.join(temp, 'skills'),
+      executablePath: process.execPath,
+    });
+    const file = path.join(temp, 'datasemantic.json');
+    fs.writeFileSync(file, JSON.stringify({
+      url: 'http://127.0.0.1:8090', token: 'x'.repeat(40), bundle_id: 'edu', manifest_hash: 'a'.repeat(64), model: 'scores',
+    }));
+    // The real client runs the caller's check before it sends, then fails because the plugin route is absent.
+    const missing = vi.fn(async (_id: string, _dataset: unknown, beforeSend?: () => void) => {
+      beforeSend?.();
+      throw new Error('DataSemantic Bundle unavailable (HTTP 404)');
+    });
+    manager['phase'] = DshHostPhase.Ready;
+    manager['client'] = { bindSemantic: missing, close: async () => {} } as unknown as DshTypertClient;
+    const denied = () => { throw new Error('account changed'); };
+    try {
+      await expect(manager.bindSemanticSession('native', true, undefined, { file, check: () => {} }))
+        .rejects.toThrow(/插件不可用/);
+      expect(manager.hasSemanticSession('native')).toBe(false);
+      await expect(manager.bindSemanticSession('native', false)).resolves.toBeUndefined();
+      await expect(manager.bindSemanticSession('native', true, denied, { file, check: () => {} }))
+        .rejects.toThrow('account changed');
+      await expect(manager.bindSemanticSession('native', false, denied)).rejects.toThrow('account changed');
+      expect(missing).toHaveBeenCalledTimes(4);
+    } finally {
+      await manager.stop();
+    }
+  });
+
   test('reports initial stopped status and fails clearly when runtime binary is missing', async () => {
     const temp = createTempDir();
     const manager = new DshHostManager({

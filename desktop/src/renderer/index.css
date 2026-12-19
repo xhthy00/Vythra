@@ -370,6 +370,16 @@ blockquote {
   --lobster-sidebar-item-hover: rgba(0, 0, 0, 0.045);
 }
 
+[data-theme="classic-light"] {
+  --lobster-sidebar-bg: var(--lobster-surface-raised);
+  --lobster-sidebar-item-hover: rgba(64, 80, 223, 0.055);
+}
+
+[data-theme="classic-light"] .sidebar-item-active {
+  background-color: #E1E7FF;
+  color: var(--lobster-action-hover);
+}
+
 .dark {
   --lobster-sidebar-bg: color-mix(in srgb, var(--lobster-surface) 58%, var(--lobster-background));
   --lobster-sidebar-item-hover: rgba(255, 255, 255, 0.055);

@@ -21,12 +21,14 @@ describe('theme tokens and generated CSS', () => {
     }
   });
 
-  test('classic themes separate monochrome action buttons from blue primary accents', () => {
+  test('classic light uses frost indigo while classic dark retains monochrome actions', () => {
     const light = themeMap.get('classic-light');
     const dark = themeMap.get('classic-dark');
 
-    expect(light?.tokens['primary']).toBe('#3B82F6');
-    expect(light?.tokens['action']).toBe('#1A1A1A');
+    expect(light?.tokens['primary']).toBe('#3458D5');
+    expect(light?.tokens['surface-raised']).toBe('#F3F5FC');
+    expect(light?.tokens['chat-user']).toBe('#EDF1FF');
+    expect(light?.tokens['action']).toBe('#4050DF');
     expect(light?.tokens['action-foreground']).toBe('#FFFFFF');
 
     expect(dark?.tokens['primary']).toBe('#3B82F6');

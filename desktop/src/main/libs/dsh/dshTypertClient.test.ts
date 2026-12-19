@@ -179,6 +179,11 @@ describe('DshTypertClient', () => {
         };
       }
 
+      if (url.endsWith('/api/vythra/semantic/session')) {
+        expect(options.headers?.cookie).toBe('dsh-auth-abc=signed-val');
+        return { status: 200, headers: {}, body: '{"ok":true}' };
+      }
+
       if (url.endsWith('/api/session/create')) {
         const req = JSON.parse(options.body ?? '{}') as { rpcId: string };
         return {
@@ -243,6 +248,16 @@ describe('DshTypertClient', () => {
 
     const health = await client.callOps<{ action: string; healthy: boolean }>(DshOpsAction.Health);
     expect(health).toEqual({ action: 'health', healthy: true });
+
+    await client.bindSemantic('session-42', 'north');
+    await client.bindSemantic('session-42', 'live', undefined, 'grant');
+    await client.bindSemantic('session-42', null);
+    expect(httpLog.filter(entry => entry.url.endsWith('/api/vythra/semantic/session'))
+      .map(entry => JSON.parse(entry.body!))).toEqual([
+      { action: 'bind', sessionId: 'session-42', dataset: 'north' },
+      { action: 'bind', sessionId: 'session-42', dataset: 'live', grant: 'grant' },
+      { action: 'unbind', sessionId: 'session-42' },
+    ]);
 
     // Deliver a forwarded waterfall approval request over $events and verify $events/result reply.
     const eventsStreamId = fakeWs.sent.find((m) => m.endpoint === '$events')!.streamId as string;

@@ -10,6 +10,7 @@ import * as path from 'path';
 import {
   DSH_BASE_BUNDLE_NAME,
   DSH_CHANNELS_BUNDLE_NAME,
+  DSH_SEMANTIC_BUNDLE_NAME,
   DSH_HOST_BUNDLE_NAME,
   DSH_PROFILE_NAME,
   DSH_WEB_APP_BUNDLE_NAME,
@@ -60,6 +61,7 @@ const MANAGED_BUNDLES = new Set<string>([
   DSH_WEB_APP_BUNDLE_NAME,
   DSH_HOST_BUNDLE_NAME,
   DSH_CHANNELS_BUNDLE_NAME,
+  DSH_SEMANTIC_BUNDLE_NAME,
   '@deepseek-ai/dsh-headless',
   '@deepseek-ai/dsh-acp-app',
   '@deepseek-ai/dsh-sdk-app',

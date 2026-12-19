@@ -45,6 +45,7 @@ import type {
 } from '../../../shared/providers/modelThinking';
 import { EMAIL_SKILL_CONFIG_DIR_NAME } from '../../../shared/skills/constants';
 import { DSH_NODE_EXEC_ARGV, DSH_RUNTIME_ENTRY_RELPATH } from '../dshRuntime';
+import { DataSemanticHost, SemanticError } from './dataSemantic';
 import {
   type DshPluginModelCatalogSnapshot,
   extractDshPluginModels,
@@ -645,6 +646,7 @@ export function buildIsolatedDshChildEnv(params: {
 }
 
 export class DshHostManager extends EventEmitter {
+  private readonly semantic = new DataSemanticHost();
   private readonly options: DshHostManagerOptions;
   private readonly dshHomeDir: string;
   private readonly profileDir: string;
@@ -858,6 +860,7 @@ export class DshHostManager extends EventEmitter {
   }
 
   async stop(): Promise<void> {
+    this.semantic.revoke();
     if (this.stopPromise) return this.stopPromise;
     this.stopping = true;
     if (this.phase === DshHostPhase.Starting) this.child?.kill('SIGTERM');
@@ -1095,7 +1098,52 @@ export class DshHostManager extends EventEmitter {
     });
   }
 
+  semanticSnapshot(id: string, file: string) {
+    return this.semantic.snapshot(id, file);
+  }
+
+  hasSemanticSession(id: string) { return this.semantic.has(id); }
+
+  async bindSemanticSession(id: string, local: boolean, check?: () => void,
+    selected?: import('./semanticWorkspace').SemanticSelection): Promise<void> {
+    const client = this.getClient();
+    // The client runs the caller's access check before it sends. Keep its failure
+    // apart from a missing plugin, which must never fail an ordinary turn.
+    let denied: unknown;
+    const guarded = check && (() => {
+      try {
+        check();
+      } catch (error) {
+        denied = error;
+        throw error;
+      }
+    });
+    if (!local) {
+      this.semantic.revoke(id);
+      try {
+        await client.bindSemantic(id, null, guarded);
+        guarded?.();
+      } catch {
+        // A missing plugin leaves nothing bound.
+        if (denied) throw denied;
+      }
+      return;
+    }
+    const grant = await this.semantic.bind(id, selected?.file ?? process.env.VYTHRA_SEMANTIC_CONFIG ?? '', selected?.check, selected?.config?.());
+    try {
+      await client.bindSemantic(id, 'live', guarded, grant, this.semantic.summary(id));
+      guarded?.();
+    } catch {
+      this.semantic.revoke(id, grant);
+      if (denied) throw denied;
+      throw new SemanticError('DataSemantic 插件不可用，请确认已随应用安装并启用');
+    }
+  }
+
   async bindSessionContext(context: DshHostSessionContext): Promise<Record<string, unknown>> {
+    if (context.unbind || context.sideChat || context.remoteRequestId || context.remoteAllowedAgentIds != null) {
+      this.semantic.revoke(context.sessionId);
+    }
     if (context.unbind) {
       this.lastSessionPermissionPresets.delete(context.sessionId);
     } else if (context.permissionPresetExplicit && context.permissionPreset) {
@@ -1105,6 +1153,7 @@ export class DshHostManager extends EventEmitter {
   }
 
   async deleteSessionFiles(sessionId: string): Promise<Record<string, unknown>> {
+    this.semantic.revoke(sessionId);
     this.lastSessionPermissionPresets.delete(sessionId);
     if (!this.isReady()) return { skipped: true };
     return this.getClient().callOps(DshOpsAction.DeleteSessionFiles, { sessionId });
@@ -1545,6 +1594,7 @@ export class DshHostManager extends EventEmitter {
   }
 
   private async stopProcessOnly(): Promise<void> {
+    this.semantic.revoke();
     const child = this.child;
     this.terminatingChild = child;
     const client = this.client;
@@ -1644,6 +1694,24 @@ export class DshHostManager extends EventEmitter {
       if (typeof body.remoteRequestId === 'string' && (pathname === '/dsh-bridge/tool-execute' || pathname === '/dsh-bridge/approval-evaluate')) {
         if (!this.remoteToolGuard || !body.coworkSessionId || !body.agentId) throw new Error('Remote tool authorization unavailable');
         this.remoteToolGuard(String(body.coworkSessionId), body.remoteRequestId, String(body.agentId), typeof body.sessionId === 'string' ? body.sessionId : undefined);
+      }
+      if (pathname === '/dsh-bridge/semantic') {
+        const controller = new AbortController();
+        const disconnect = () => controller.abort();
+        res.once('close', disconnect);
+        res.setHeader('content-type', 'application/json');
+        try {
+          const result = await this.semantic.dispatch(body, controller.signal);
+          if (!res.destroyed) res.end(JSON.stringify({ ok: true, result }));
+        } catch (error) {
+          if (!res.destroyed) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ ok: false, error: error instanceof SemanticError ? error.message : 'DataSemantic 请求失败' }));
+          }
+        } finally {
+          res.off('close', disconnect);
+        }
+        return;
       }
       if (pathname === '/dsh-bridge/tool-execute') {
         if (typeof body?.toolName !== 'string' || !body.toolName.trim()) {

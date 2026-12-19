@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { EventEmitter } from 'events';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
   classifyErrorKey,
@@ -47,6 +47,7 @@ import { MediaAttachmentKind } from '../../mediaGenerationReferences';
 import { RemoteStore } from '../../remote/remoteStore';
 import { CoworkMessageEditStore } from '../coworkMessageEditStore';
 import { CoworkMessageVersionStore } from '../coworkMessageVersionStore';
+import { SemanticError } from '../dsh/dataSemantic';
 import { inLocalGoalCommand } from '../dsh/dshGoalPrompt';
 import { DshHostStoppingError } from '../dsh/dshHostManager';
 import { DSH_REMOTE_BINDING_VERSION, DshRemoteTurnEvidence, DshRemoteTurnStatus } from '../dsh/dshRemoteTurnEvidence';
@@ -60,6 +61,7 @@ import {
   DshWaterfallReceipt,
 } from '../dsh/dshTypertClient';
 import { LocalDshExcludedReason } from '../dsh/localDshSessionBindingStore';
+import { semanticIssue, semanticSelection } from '../dsh/semanticWorkspace';
 import { getLlmUsageHeaders, hasLlmUsageContext } from '../llmUsageContext';
 import { ContinuityCapsuleSource } from './coworkContinuityCapsule';
 import {
@@ -78,6 +80,14 @@ import {
   translateLobsterGoalCommandToDsh,
 } from './dshRuntimeAdapter';
 import { type CoworkContextUsage, CoworkRuntimeDiagnosticEvent } from './types';
+
+vi.mock('../dsh/semanticWorkspace', () => ({ semanticSelection: vi.fn(), semanticIssue: vi.fn() }));
+
+// The turn binder reads the installed workspace; each test opts in explicitly.
+afterEach(() => {
+  vi.mocked(semanticSelection).mockReset();
+  vi.mocked(semanticIssue).mockReset();
+});
 
 function createInMemoryStore(initialSession: DshAdapterSessionRecord): {
   store: DshCoworkStorePort;
@@ -284,6 +294,96 @@ describe('dshRuntimeAdapter helpers', () => {
 });
 
 describe('DshRuntimeAdapter', () => {
+  test.each(['selected', 'other', 'live'])('binds semantic data before dispatch only for the opted-in desktop session (%s)', async id => {
+    vi.stubEnv('VYTHRA_SEMANTIC_MOCK_NORTH', 'selected');
+    vi.stubEnv('VYTHRA_SEMANTIC_SESSION', 'live');
+    vi.stubEnv('VYTHRA_SEMANTIC_MOCK_SOUTH', 'live');
+    try {
+      const { store } = createInMemoryStore({ id, cwd: '/tmp/work', claudeSessionId: DSH_SESSION_ID_PREFIX + 'native' });
+      const bindSemantic = vi.fn(async () => {});
+      const bindSemanticSession = vi.fn(async () => {});
+      const promptSession = vi.fn(async () => ({ accepted: true }));
+      const client = {
+        bindSemantic, promptSession, onWaterfall: () => () => {},
+        followSession: async function* () {
+          yield { type: 'event', event: { type: 'turn/end', seq: 1, data: { reason: { kind: 'completed' } } } };
+        },
+      } as unknown as DshTypertClient;
+      const adapter = new DshRuntimeAdapter({ store, hostManager: {
+        start: async () => {}, isReady: () => true, getClient: () => client,
+        bindSemanticSession, bindSessionContext: async () => ({}), deleteSessionFiles: async () => ({}),
+      } });
+      await adapter.continueSession(id, 'test');
+      expect(promptSession).toHaveBeenCalledOnce();
+      if (id === 'selected') {
+        expect(bindSemantic).toHaveBeenCalledWith('native', 'north', undefined);
+        expect(bindSemantic).toHaveBeenCalledBefore(promptSession);
+      } else expect(bindSemantic).not.toHaveBeenCalled();
+      if (id === 'live') {
+        expect(bindSemanticSession).toHaveBeenCalledWith('native', true, undefined);
+        expect(bindSemanticSession).toHaveBeenCalledBefore(promptSession);
+      } else expect(bindSemanticSession).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  test.each([
+    ['interactive', {}, SemanticError, true],
+    ['unattended', { scheduledTaskId: 'task-1' }, SemanticError, false],
+    ['access-denied', {}, Error, false],
+  ])('runs an interactive turn without business data but fails an unattended or access-denied one (%s)',
+    async (_name, sessionPatch, failure, continues) => {
+      vi.mocked(semanticSelection).mockReturnValue({ file: 'C:/private/datasemantic.json', check: () => {} });
+      vi.mocked(semanticIssue).mockClear();
+      const { store } = createInMemoryStore({
+        id: 'cw-1', cwd: '/tmp/work', claudeSessionId: DSH_SESSION_ID_PREFIX + 'native', ...sessionPatch,
+      });
+      const promptSession = vi.fn(async () => ({ accepted: true }));
+      const bindSemanticSession = vi.fn(async (_id: string, local: boolean) => {
+        if (local) throw new failure('连接配置已变更，请重新导入审核');
+      });
+      const client = {
+        promptSession, onWaterfall: () => () => {},
+        followSession: async function* () {
+          yield { type: 'event', event: { type: 'turn/end', seq: 1, data: { reason: { kind: 'completed' } } } };
+        },
+      } as unknown as DshTypertClient;
+      const adapter = new DshRuntimeAdapter({ store, hostManager: {
+        start: async () => {}, isReady: () => true, getClient: () => client,
+        bindSemanticSession, bindSessionContext: async () => ({}), deleteSessionFiles: async () => ({}),
+      } });
+      if (continues) {
+        await adapter.continueSession('cw-1', 'test');
+        expect(promptSession).toHaveBeenCalledOnce();
+        expect(bindSemanticSession).toHaveBeenNthCalledWith(2, 'native', false);
+        expect(semanticIssue).toHaveBeenCalledWith('cw-1', '连接配置已变更，请重新导入审核');
+      } else {
+        await expect(adapter.continueSession('cw-1', 'test')).rejects.toThrow('连接配置已变更，请重新导入审核');
+        expect(promptSession).not.toHaveBeenCalled();
+        expect(semanticIssue).not.toHaveBeenCalled();
+      }
+    });
+
+  test('clears the recorded issue once business data binds again', async () => {
+    vi.mocked(semanticSelection).mockReturnValue({ file: 'C:/private/datasemantic.json', check: () => {} });
+    vi.mocked(semanticIssue).mockClear();
+    const { store } = createInMemoryStore({ id: 'cw-1', cwd: '/tmp/work', claudeSessionId: DSH_SESSION_ID_PREFIX + 'native' });
+    const promptSession = vi.fn(async () => ({ accepted: true }));
+    const bindSemanticSession = vi.fn(async () => {});
+    const client = {
+      promptSession, onWaterfall: () => () => {},
+      followSession: async function* () {
+        yield { type: 'event', event: { type: 'turn/end', seq: 1, data: { reason: { kind: 'completed' } } } };
+      },
+    } as unknown as DshTypertClient;
+    const adapter = new DshRuntimeAdapter({ store, hostManager: {
+      start: async () => {}, isReady: () => true, getClient: () => client,
+      bindSemanticSession, bindSessionContext: async () => ({}), deleteSessionFiles: async () => ({}),
+    } });
+    await adapter.continueSession('cw-1', 'test');
+    expect(bindSemanticSession).toHaveBeenCalledWith('native', true, undefined, expect.objectContaining({ file: 'C:/private/datasemantic.json' }));
+    expect(semanticIssue).toHaveBeenCalledWith('cw-1');
+  });
+
   test('prepares and stores a desktop follow-up while discovery runs, then activates DSH once the baseline is ready', async () => {
     const { store, messages } = createInMemoryStore({ id: 'existing', cwd: '/tmp/work', claudeSessionId: DSH_SESSION_ID_PREFIX + 'native' });
     const promptSession = vi.fn(async () => ({ accepted: true }));
@@ -2164,18 +2264,19 @@ describe('DshRuntimeAdapter', () => {
       }),
     } as unknown as DshTypertClient;
 
+    const bindSessionContext = vi.fn(async () => ({ ok: true }));
     const adapter = new DshRuntimeAdapter({
       hostManager: {
         start: vi.fn(async () => undefined),
         isReady: vi.fn(() => true),
         getClient: vi.fn(() => fakeClient),
-        bindSessionContext: vi.fn(async () => ({ ok: true })),
+        bindSessionContext,
         deleteSessionFiles: vi.fn(async () => ({ ok: true })),
       },
       store,
     });
 
-    const turn1 = adapter.continueSession('cw-steer', 'Initial question');
+    const turn1 = adapter.continueSession('cw-steer', 'Initial question', { messageSkillIds: ['semantic'] });
     await vi.waitFor(() => {
       expect(messages.some((m) => m.type === 'assistant' && m.content === 'Before steer')).toBe(true);
     });
@@ -2185,7 +2286,9 @@ describe('DshRuntimeAdapter', () => {
     await expect(adapter.submitSteer('cw-steer', 'competing input', 'other')).rejects.toThrow(t('coworkSessionCommandBusy'));
     expect(promptSession).toHaveBeenCalledTimes(1);
     store.remote = undefined;
+    expect(bindSessionContext).toHaveBeenLastCalledWith(expect.objectContaining({ selectedSkillIds: ['semantic'] }));
     const midSteer = await adapter.submitSteer('cw-steer', 'Change direction', 'steer-1');
+    expect(bindSessionContext).toHaveBeenLastCalledWith(expect.objectContaining({ selectedSkillIds: [] }));
     expect(midSteer).toEqual({
       success: true,
       status: CoworkSteerStatus.Accepted,
@@ -3033,7 +3136,7 @@ describe('DshRuntimeAdapter', () => {
 
     const wordSnippet: CoworkSelectedTextSnippet = {
       id: 'snip-word-1',
-      text: 'Q3 revenue was $10M',
+      text: 'Q3 revenue was $10M. Use /semantic to check.',
       sourceType: CoworkSelectedTextSource.ArtifactWord,
       sourceId: 'artifact-word-1',
       sourceTitle: 'report.docx',
@@ -3058,8 +3161,10 @@ describe('DshRuntimeAdapter', () => {
       }),
     );
 
+    expect(bindSessionContext).toHaveBeenLastCalledWith(expect.objectContaining({ selectedSkillIds: [] }));
     const turn1Text = promptedContents[0]?.[0]?.text ?? '';
     expect(turn1Text).toContain('[Selected text excerpts]');
+    expect(turn1Text).toContain('Use /semantic to check.');
     expect(turn1Text).toContain('Source path: /tmp/report.docx');
     expect(turn1Text).toContain('> Q3 revenue was $10M');
     expect(turn1Text).toContain('请把这里改成 $12M');

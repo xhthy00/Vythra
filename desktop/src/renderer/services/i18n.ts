@@ -1,5 +1,6 @@
 import { messageEditTranslations } from '../../shared/cowork/messageEdit';
 import { desktopCompanionTranslations } from '../../shared/desktopCompanion/copy';
+import { semanticTranslations } from '../../shared/dshEngine/semanticCopy';
 import { homeShowcaseTranslations } from '../../shared/homeShowcase/copy';
 import { imageCreationTranslations } from '../../shared/imageCreation/copy';
 import { imageEditingTranslations } from '../../shared/imageEditing/copy';
@@ -520,6 +521,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     modelPresetAccountChanged: '账号已切换，请重新选择模型。',
 
     ...desktopCompanionTranslations.zh,
+    ...semanticTranslations.zh,
     ...homeShowcaseTranslations.zh,
     ...mediaTranslations.zh,
     ...neteaseMailTranslations.zh,
@@ -1017,7 +1019,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     fontSizeIncrease: '增大字号',
     fontSizeResetDefault: '恢复默认',
     fontSizeWindowZoomHint: '需要更大缩放时，可使用 {mod} + / {mod} - 调整整窗缩放（{mod} 0 恢复默认）',
-    'theme-name-classic-light': '经典浅色',
+    'theme-name-classic-light': '霜白靛蓝',
     'theme-name-classic-dark': '经典深色',
     'theme-name-dawn': '晨光蓝白',
     'theme-name-daylight': '日光暖白',
@@ -3600,6 +3602,16 @@ const translations: Record<LanguageType, Record<string, string>> = {
     coworkStartingSession: '正在启动会话...',
     coworkPreparingEnvironment: '准备环境中，请稍候',
     coworkAddFile: '添加文件',
+    composerTriggerMenuLabel: '输入建议',
+    composerTriggerSkills: '技能',
+    composerTriggerMedia: '附件',
+    composerTriggerFiles: '文件',
+    composerTriggerSearching: '正在搜索工作区文件…',
+    composerTriggerSearchFailed: '文件搜索暂不可用',
+    composerTriggerNoSkills: '没有匹配的技能',
+    composerTriggerNoFiles: '没有匹配的文件或附件',
+    composerTriggerFolderHint: 'Tab 进入文件夹',
+    composerTriggerKeyboardHint: '↑↓ 选择 · Enter 确认 · Esc 关闭',
     coworkPlanMode: '计划模式',
     coworkGoal: '目标',
     coworkGoalEdit: '编辑目标',
@@ -6831,6 +6843,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     modelPresetAccountChanged: 'The account changed. Please select a model again.',
 
     ...desktopCompanionTranslations.en,
+    ...semanticTranslations.en,
     ...homeShowcaseTranslations.en,
     ...mediaTranslations.en,
     ...neteaseMailTranslations.en,
@@ -7328,7 +7341,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     fontSizeIncrease: 'Increase font size',
     fontSizeResetDefault: 'Reset',
     fontSizeWindowZoomHint: 'Need larger scaling? Use {mod} + / {mod} - to zoom the whole window ({mod} 0 to reset).',
-    'theme-name-classic-light': 'Classic Light',
+    'theme-name-classic-light': 'Frost Indigo',
     'theme-name-classic-dark': 'Classic Dark',
     'theme-name-dawn': 'Dawn',
     'theme-name-daylight': 'Daylight',
@@ -10027,6 +10040,16 @@ const translations: Record<LanguageType, Record<string, string>> = {
     coworkStartingSession: 'Starting session...',
     coworkPreparingEnvironment: 'Preparing environment, please wait',
     coworkAddFile: 'Add File',
+    composerTriggerMenuLabel: 'Input suggestions',
+    composerTriggerSkills: 'Skills',
+    composerTriggerMedia: 'Attachments',
+    composerTriggerFiles: 'Files',
+    composerTriggerSearching: 'Searching workspace files…',
+    composerTriggerSearchFailed: 'File search is unavailable',
+    composerTriggerNoSkills: 'No matching skills',
+    composerTriggerNoFiles: 'No matching files or attachments',
+    composerTriggerFolderHint: 'Tab to open folder',
+    composerTriggerKeyboardHint: '↑↓ to navigate · Enter to select · Esc to close',
     coworkPlanMode: 'Plan Mode',
     coworkGoal: 'Goal',
     coworkGoalEdit: 'Edit goal',

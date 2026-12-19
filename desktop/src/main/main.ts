@@ -534,6 +534,7 @@ import { performPendingDataMigrationRestoreSync } from './libs/dataMigration/dat
 import { isDecisionModelActive } from './libs/decisionModelConfig';
 import { DesktopNotificationManager } from './libs/desktopNotificationManager';
 import { clearLegacyDevelopmentServerHttpCache } from './libs/developmentHttpCache';
+import { SemanticError } from './libs/dsh/dataSemantic';
 import {
   buildDevelopmentProtocolArgs,
   DevelopmentProtocolSwitch,
@@ -567,6 +568,7 @@ import {
 import { type LobsterMcpServerRecord, type LobsterProviderConfig, usesLobsterPlanAuth } from './libs/dsh/dshProviderSync';
 import { createDshRemoteAgentSettingsProvider } from './libs/dsh/dshRemoteAgentSettingsTool';
 import { createDshSkillInstallProvider } from './libs/dsh/dshSkillInstallTool';
+import { installSemanticWorkspace } from './libs/dsh/semanticWorkspace';
 import { DshUsageTelemetry } from './libs/dshUsageTelemetry';
 import {
   getExpertStoreUrl,
@@ -11210,6 +11212,29 @@ if (!gotTheLock) {
       active: () => allowed() && hostManager.isReady() && hostManager.getClient() === client
         && runtimeAdapter.resolveExistingDshSessionId(id) === nativeId,
     };
+  });
+
+  const semanticWorkspace = installSemanticWorkspace({
+    root: path.join(app.getPath('userData'), 'semantic-profiles'),
+    owner: () => accountRuntimeReady && remoteCredentialsAllowed && !isAuthGateBlocked()
+      ? getCurrentMediaAccountScope()?.ownerAccountKey ?? (getAuthTokens() ? null : 'local') : null,
+    allowed: id => canViewCoworkSession(id),
+    session: id => getCoworkStore().getSession(id, 0),
+    bootstrap: getDshBootstrap,
+    cipher: safeStorage,
+    save: async () => (await dialog.showSaveDialog(mainWindow!, {
+      title: '导出业务数据与口径', defaultPath: '业务分析-' + Date.now() + '.xlsx',
+      filters: [{ name: 'Excel', extensions: ['xlsx'] }],
+    })).filePath,
+  });
+  ipcMain.handle('dshHost:semantic', async (event, request) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== event.sender.mainFrame)
+      return { error: '当前窗口无权访问业务数据' };
+    try {
+      return await semanticWorkspace.invoke(request);
+    } catch (error) {
+      return { error: error instanceof SemanticError ? error.message : '请检查连接、服务状态与保存位置，导出请选择新文件名' };
+    }
   });
 
   registerDshHostHandlers({

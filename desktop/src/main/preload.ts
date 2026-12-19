@@ -33,6 +33,8 @@ import {
   type ProbeGitWorkspaceResponse,
   type RenameArtifactFileRequest,
   type RenameArtifactFileResponse,
+  type SearchWorkspaceFilesRequest,
+  type SearchWorkspaceFilesResponse,
 } from '../shared/artifactPreview/blankDocument';
 import {
   type ArtifactBrowserWindowOpenEvent,
@@ -1621,6 +1623,8 @@ contextBridge.exposeInMainWorld('electron', {
       ipcRenderer.invoke(ArtifactWorkspaceIpc.RenameFile, request) as Promise<RenameArtifactFileResponse>,
     listWorkspaceDirectory: (request?: ListWorkspaceDirectoryRequest) =>
       ipcRenderer.invoke(ArtifactWorkspaceIpc.ListDirectory, request ?? {}) as Promise<ListWorkspaceDirectoryResponse>,
+    searchWorkspaceFiles: (request: SearchWorkspaceFilesRequest) =>
+      ipcRenderer.invoke(ArtifactWorkspaceIpc.SearchWorkspaceFiles, request) as Promise<SearchWorkspaceFilesResponse>,
   },
   autoLaunch: {
     get: () => ipcRenderer.invoke(AppSettingsIpc.GetAutoLaunch),
@@ -2097,6 +2101,7 @@ contextBridge.exposeInMainWorld('electron', {
     },
   },
   dshHost: {
+    semantic: (request: import('../shared/dshEngine/semantic').SemanticRequest) => ipcRenderer.invoke('dshHost:semantic', request),
     watchSessionTasks: ((sessionId, listener) => {
       const key = crypto.randomUUID();
       const receive = (_event: Electron.IpcRendererEvent, token: string, update: SessionTaskUpdate) => {

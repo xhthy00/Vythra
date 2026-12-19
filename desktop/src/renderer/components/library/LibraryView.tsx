@@ -72,7 +72,6 @@ import {
   MANAGEMENT_PAGE_TITLE_TEXT,
   MANAGEMENT_TITLE_TEXT,
 } from '../common/managementTypography';
-import CloudFilesIcon from '../icons/CloudFilesIcon';
 import FileTypeIcon from '../icons/fileTypes/FileTypeIcon';
 import LocalFilesIcon from '../icons/LocalFilesIcon';
 import ShareUploadIcon from '../icons/ShareUploadIcon';
@@ -223,11 +222,6 @@ const CATEGORY_FILTERS = [
   LibraryCategory.Other,
 ] as const;
 
-const SOURCE_FILTERS = [
-  LibrarySourceFilter.Local,
-  LibrarySourceFilter.Cloud,
-] as const;
-
 const getLocalLibraryError = (code?: LibraryErrorCode, fallback?: string): string => {
   if (code === LibraryErrorCode.ProtocolMismatch) return i18nService.t('libraryRestartForUpdate');
   if (code === LibraryErrorCode.InvalidCursor || code === LibraryErrorCode.InvalidLocalData) {
@@ -241,14 +235,12 @@ const formatLibrarySessionTime = (value: number): string => new Intl.DateTimeFor
   { hour: '2-digit', minute: '2-digit' },
 ).format(new Date(value));
 
-const SourceTab: React.FC<{
-  source: LibrarySourceFilter;
+const LocalArtifactsTab: React.FC<{
   active: boolean;
   loading?: boolean;
   announceLoading?: boolean;
   onClick: () => void;
 }> = ({
-  source,
   active,
   loading = false,
   announceLoading = false,
@@ -263,12 +255,8 @@ const SourceTab: React.FC<{
       active ? 'bg-surface-raised text-foreground' : 'text-secondary hover:text-foreground'
     }`}
   >
-    {source === LibrarySourceFilter.Local ? (
-      <LocalFilesIcon className="h-[18px] w-[18px] shrink-0" />
-    ) : (
-      <CloudFilesIcon className="h-[18px] w-[18px] shrink-0" />
-    )}
-    {i18nService.t(`librarySource_${source}`)}
+    <LocalFilesIcon className="h-[18px] w-[18px] shrink-0" />
+    {i18nService.t('librarySource_local')}
     {loading && (
       <span className="absolute inset-y-0 right-1.5 flex w-3.5 items-center justify-center">
         <LibraryLoadingIndicator
@@ -1723,16 +1711,12 @@ const LibraryViewContent: React.FC<LibraryViewProps> = ({
           aria-label={i18nService.t('libraryTitle')}
           className="non-draggable flex items-center gap-1"
         >
-          {SOURCE_FILTERS.map(value => (
-            <SourceTab
-              key={value}
-              source={value}
-              active={source === value}
-              loading={source === value && loadingFeedback.showSourceActivity}
-              announceLoading={loadingFeedback.showLongWaitLabel}
-              onClick={() => handleSourceChange(value)}
-            />
-          ))}
+          <LocalArtifactsTab
+            active={wantsLocal}
+            loading={wantsLocal && loadingFeedback.showSourceActivity}
+            announceLoading={loadingFeedback.showLongWaitLabel}
+            onClick={() => handleSourceChange(LibrarySourceFilter.Local)}
+          />
         </div>
       </div>
 
