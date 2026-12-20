@@ -1,7 +1,4 @@
 export const SidebarNewFeatureBadge = {
-  ExpertsDismissedVersionKey: 'sidebar.expertsNewFeatureBadge.dismissedVersion',
-  // Bump this value in a release when the experts entry should show the badge again.
-  ExpertsVersion: '2026-10-12',
   RemoteControlDismissedVersionKey: 'sidebar.remoteControlNewFeatureBadge.dismissedVersion',
   // Bump this value in a release when the mobile connection entry should show the red dot again.
   RemoteControlVersion: '2026-12-10',

@@ -275,7 +275,7 @@ const PinnedTasksSection: React.FC<PinnedTasksSectionProps> = ({
       className="group/pinned-section"
       aria-label={i18nService.t('myAgentSidebarPinned')}
     >
-      <div className="group/pinned-header sticky top-0 z-30 -mx-2 h-9 bg-[var(--lobster-sidebar-bg)] px-2">
+      <div className="group/pinned-header -mx-2 h-9 px-2">
         <div className="flex h-full items-center justify-between gap-1 pl-3 pr-2">
           <button
             type="button"

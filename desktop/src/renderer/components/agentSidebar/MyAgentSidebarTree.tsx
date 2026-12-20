@@ -39,6 +39,7 @@ import {
   type CoworkSwitchAgentEventDetail,
   CoworkUiEvent,
 } from '../cowork/constants';
+import DshQueueOutlineIcon from '../icons/DshQueueOutlineIcon';
 import AgentSidebarFilteredView from './AgentSidebarFilteredView';
 import AgentTaskRow from './AgentTaskRow';
 import AgentTreeNode, { AgentAvatar } from './AgentTreeNode';
@@ -739,29 +740,28 @@ const MyAgentSidebarTree: React.FC<MyAgentSidebarTreeProps> = ({
       ) : (
         <div role="tree" aria-label={i18nService.t('myAgents')}>
           {hasPinnedAgents && (
-            <div className="mb-1.5 space-y-0.5">
+            <div className="mb-1 space-y-1">
               {renderSortableAgentGroup(pinnedAgentNodes)}
             </div>
           )}
 
           {agentNodes.length === 0 ? (
-            <div className="px-3 py-6 text-center">
-              <p className="text-xs font-medium text-secondary">
-                {i18nService.t('myAgentSidebarNoAgents')}
-              </p>
+            <div className="mt-20 flex flex-col items-center gap-2 px-3 text-center text-[13px] leading-5 text-[color:var(--lobster-sidebar-label-tertiary)]">
+              <DshQueueOutlineIcon className="mb-1 h-6 w-6 text-[color:var(--lobster-sidebar-label-caption)]" />
+              <p>{i18nService.t('myAgentSidebarNoAgents')}</p>
               <button
                 type="button"
                 onClick={() => {
                   setCreateAgentSource('home_agent_sidebar_empty');
                   setIsCreateOpen(true);
                 }}
-                className="mt-3 rounded-lg bg-action px-3 py-1.5 text-xs font-medium text-action-foreground transition-colors hover:bg-action-hover"
+                className="cursor-pointer text-[13px] leading-5 text-primary hover:underline"
               >
                 {i18nService.t('createNewAgent')}
               </button>
             </div>
           ) : projectAgentNodes.length > 0 ? (
-            <div className="space-y-0.5 px-0">
+            <div className="space-y-1 px-0">
               {renderSortableAgentGroup(projectAgentNodes)}
             </div>
           ) : null}

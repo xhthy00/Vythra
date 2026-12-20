@@ -381,14 +381,18 @@ blockquote {
     var(--lobster-background)
   );
   --lobster-sidebar-item-hover: rgba(0, 0, 0, 0.045);
+  --lobster-sidebar-label-secondary: color-mix(in srgb, var(--lobster-foreground) 75%, transparent);
   --lobster-sidebar-label-tertiary: color-mix(in srgb, var(--lobster-foreground) 68%, transparent);
+  --lobster-sidebar-label-caption: color-mix(in srgb, var(--lobster-foreground) 45%, transparent);
 }
 
 [data-theme="classic-light"] {
   /* DSH-like quiet sidebar plane; the white reading surface supplies the contrast. */
   --lobster-sidebar-bg: #F9FAFB;
   --lobster-sidebar-item-hover: rgba(38, 49, 72, 0.06);
+  --lobster-sidebar-label-secondary: #61666b;
   --lobster-sidebar-label-tertiary: #81858c;
+  --lobster-sidebar-label-caption: #adb2b8;
 }
 
 [data-theme="classic-light"] .sidebar-item-active {
@@ -398,8 +402,10 @@ blockquote {
 
 .dark {
   --lobster-sidebar-bg: color-mix(in srgb, var(--lobster-surface) 58%, var(--lobster-background));
-  --lobster-sidebar-item-hover: rgba(255, 255, 255, 0.055);
+  --lobster-sidebar-item-hover: rgba(255, 255, 255, 0.08);
+  --lobster-sidebar-label-secondary: #cfd3d6;
   --lobster-sidebar-label-tertiary: #adb2b8;
+  --lobster-sidebar-label-caption: #81858c;
 }
 
 [data-skin-sidebar='true'] {

@@ -276,7 +276,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [isResizing, setIsResizing] = useState(false);
   const [hasAgentBottomScrollEdge, setHasAgentBottomScrollEdge] = useState(false);
-  const [showExpertsNewBadge, setShowExpertsNewBadge] = useState(false);
   const [showRemoteControlNewBadge, setShowRemoteControlNewBadge] = useState(false);
   const [showLoginPromoTip, setShowLoginPromoTip] = useState(true);
   const [installedDshPlugins, setInstalledDshPlugins] = useState<DshPluginEntry[]>([]);
@@ -329,30 +328,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       selectableCount: batchSelectableItems.length,
     };
   }, [batchSelectableItemByKey, batchSelectableItems.length, batchSelectableKeySet, selectedKeys]);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    const loadExpertsNewBadgeState = async () => {
-      try {
-        const dismissedVersion = await window.electron.store.get(
-          SidebarNewFeatureBadge.ExpertsDismissedVersionKey,
-        );
-        if (!isCurrent) return;
-        setShowExpertsNewBadge(
-          isSidebarFeatureBadgeUnseen(dismissedVersion, SidebarNewFeatureBadge.ExpertsVersion),
-        );
-      } catch (error) {
-        console.warn('[Sidebar] failed to load experts new feature badge state:', error);
-      }
-    };
-
-    void loadExpertsNewBadgeState();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC) return undefined;
@@ -505,19 +480,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       window.clearTimeout(hideTimer);
     };
   }, [showLoginPromo, showLoginPromoTip]);
-
-  const dismissExpertsNewBadge = useCallback(() => {
-    if (!showExpertsNewBadge) return;
-    setShowExpertsNewBadge(false);
-    void window.electron.store
-      .set(
-        SidebarNewFeatureBadge.ExpertsDismissedVersionKey,
-        SidebarNewFeatureBadge.ExpertsVersion,
-      )
-      .catch((error) => {
-        console.warn('[Sidebar] failed to save experts new feature badge state:', error);
-      });
-  }, [showExpertsNewBadge]);
 
   const dismissRemoteControlNewBadge = useCallback(() => {
     if (remoteControlBadgeDismissedRef.current) return;
@@ -952,7 +914,6 @@ const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => {
                 reportSidebarAction('open_experts', { activeView, isCollapsed });
                 setIsSearchOpen(false);
-                dismissExpertsNewBadge();
                 onShowExperts();
               }}
               className={activeView === MainView.Experts ? activeSidebarNavItemClassName : sidebarNavItemClassName}
@@ -962,11 +923,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                 className={activeView === MainView.Experts ? activeSidebarNavIconClassName : sidebarNavIconClassName}
               />
               <span className="min-w-0 truncate">{i18nService.t('expertPlaza')}</span>
-              {showExpertsNewBadge && (
-                <span className="inline-flex h-4 shrink-0 items-center rounded-full bg-rose-500/12 px-1.5 text-[10px] font-semibold leading-none text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
-                  {i18nService.t('newFeatureBadge')}
-                </span>
-              )}
             </button>
           )}
           <SidebarCapabilitiesMenu
@@ -1092,7 +1048,8 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div
           className={`pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-10 bg-gradient-to-t from-[var(--lobster-sidebar-bg)] via-[var(--lobster-sidebar-bg)]/80 to-transparent transition-opacity duration-150 ${
-            hasAgentBottomScrollEdge ? 'opacity-100' : 'opacity-0'
+            // DSH hides the opaque fade over macOS vibrancy; only fullscreen paints it.
+            hasAgentBottomScrollEdge && !(isMac && !isWindowFullscreen) ? 'opacity-100' : 'opacity-0'
           }`}
         />
       </div>

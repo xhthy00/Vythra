@@ -4562,6 +4562,20 @@ const getNotificationIconPath = (): string | null => {
   return candidates.find(candidate => fs.existsSync(candidate)) ?? null;
 };
 
+// macOS Dock artwork must sit on Apple's icon grid (824px tile in a 1024px
+// canvas). The shared full-bleed PNGs stay for Windows/Linux; using one for
+// the dev Dock icon renders it about 11% larger than the neighbouring apps.
+const getMacDockIconPath = (): string | null => {
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, 'icon.icns')]
+    : [
+        path.join(__dirname, '../build/icons/mac/icon-macos-1024.png'),
+        path.join(__dirname, 'build/icons/mac/icon-macos-1024.png'),
+        path.join(app.getAppPath(), 'build/icons/mac/icon-macos-1024.png'),
+      ];
+  return candidates.find(candidate => fs.existsSync(candidate)) ?? null;
+};
+
 // 保存对主窗口的引用
 let mainWindow: BrowserWindow | null = null;
 const dataMigrationRestoreProgressWindow = createRestoreProgressWindowController();
@@ -16352,7 +16366,7 @@ if (!gotTheLock) {
 
     // 设置 macOS Dock 图标（开发模式下 Electron 默认图标不是应用 Logo）
     if (isMac && isDev) {
-      const iconPath = getNotificationIconPath();
+      const iconPath = getMacDockIconPath();
       if (iconPath) {
         app.dock.setIcon(nativeImage.createFromPath(iconPath));
       }

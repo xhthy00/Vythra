@@ -1,74 +1,53 @@
 #!/bin/bash
 set -e
 
-# Script to regenerate macOS .icns file from PNG icons for better compatibility
-# This ensures the icon works correctly on both Intel and Apple Silicon Macs
+# Rebuild the macOS icon (.icns) from the macOS-grid master PNG.
+#
+# The macOS master follows Apple's Big Sur+ app-icon grid: a 824x824 rounded
+# tile (corner radius 185.4) centred on a transparent 1024x1024 canvas, so the
+# Dock / Finder / Spotlight icon matches the size of the system apps instead of
+# filling the whole canvas. The SVG source is build/icons/mac/icon-macos.svg;
+# icon-macos-1024.png is its 1024px rasterisation.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-ICON_DIR="$PROJECT_ROOT/build/icons"
-PNG_DIR="$ICON_DIR/png"
-MAC_DIR="$ICON_DIR/mac"
+MAC_DIR="$PROJECT_ROOT/build/icons/mac"
+SOURCE_PNG="$MAC_DIR/icon-macos-1024.png"
 ICONSET_DIR="$MAC_DIR/icon.iconset"
 
-echo "🎨 Regenerating macOS icon for better compatibility..."
+echo "🎨 Regenerating macOS icon from the 824px-grid master..."
 
-# Check if source PNG exists
-if [ ! -f "$PNG_DIR/icon_512x512.png" ]; then
-    echo "❌ Error: Source PNG not found at $PNG_DIR/icon_512x512.png"
-    echo "   Please ensure PNG icons are extracted first."
+if [ ! -f "$SOURCE_PNG" ]; then
+    echo "❌ Error: macOS icon master not found at $SOURCE_PNG"
+    echo "   The macOS grid (824px tile on a 1024px canvas) is required here;"
+    echo "   do not use the full-bleed build/icons/png masters for macOS."
     exit 1
 fi
 
-# Create iconset directory
 rm -rf "$ICONSET_DIR"
 mkdir -p "$ICONSET_DIR"
 
-# Copy PNG files to iconset with correct naming
-for size in 16 32 128 256 512; do
-    if [ -f "$PNG_DIR/icon_${size}x${size}.png" ]; then
-        cp "$PNG_DIR/icon_${size}x${size}.png" "$ICONSET_DIR/icon_${size}x${size}.png"
-        echo "  ✓ Added ${size}x${size}"
+emit_size() {
+    local points="$1"
+    local scale="$2"
+    local pixels=$((points * scale))
+    local suffix=""
+    if [ "$scale" -ne 1 ]; then
+        suffix="@${scale}x"
     fi
+    sips -z "$pixels" "$pixels" "$SOURCE_PNG" \
+        --out "$ICONSET_DIR/icon_${points}x${points}${suffix}.png" >/dev/null
+    echo "  ✓ icon_${points}x${points}${suffix}.png (${pixels}px)"
+}
 
-    # Copy @2x versions
-    doubled=$((size * 2))
-    if [ -f "$PNG_DIR/icon_${size}x${size}@2x.png" ]; then
-        cp "$PNG_DIR/icon_${size}x${size}@2x.png" "$ICONSET_DIR/icon_${size}x${size}@2x.png"
-        echo "  ✓ Added ${size}x${size}@2x (${doubled}x${doubled})"
-    fi
+for size in 16 32 128 256 512; do
+    emit_size "$size" 1
+    emit_size "$size" 2
 done
 
-# Backup old icon
-if [ -f "$MAC_DIR/icon.icns" ]; then
-    mv "$MAC_DIR/icon.icns" "$MAC_DIR/icon.icns.backup"
-    echo "📦 Backed up old icon to icon.icns.backup"
-fi
-
-# Generate new .icns file using iconutil
 iconutil -c icns "$ICONSET_DIR" -o "$MAC_DIR/icon.icns"
 
-if [ $? -eq 0 ]; then
-    echo "✅ Successfully generated new icon.icns"
-
-    # Show file info
-    ls -lh "$MAC_DIR/icon.icns"
-    file "$MAC_DIR/icon.icns"
-
-    # Clean up
-    rm -rf "$ICONSET_DIR"
-    echo "🧹 Cleaned up temporary iconset directory"
-else
-    echo "❌ Failed to generate icon.icns"
-    # Restore backup if generation failed
-    if [ -f "$MAC_DIR/icon.icns.backup" ]; then
-        mv "$MAC_DIR/icon.icns.backup" "$MAC_DIR/icon.icns"
-        echo "♻️  Restored original icon"
-    fi
-    exit 1
-fi
-
-echo ""
-echo "🎉 Icon regeneration complete!"
-echo "   The new icon should work correctly on both Intel and Apple Silicon Macs."
-echo "   You can now rebuild the app with: npm run dist:mac"
+rm -rf "$ICONSET_DIR"
+echo "✅ Rebuilt $MAC_DIR/icon.icns"
+ls -lh "$MAC_DIR/icon.icns"
+file "$MAC_DIR/icon.icns"

@@ -139,9 +139,9 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
   const disabledMenuItemClassName =
     'flex w-full cursor-not-allowed items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-[13px] text-secondary/40';
   const rowActionButtonClassName =
-    'inline-flex h-6 w-6 items-center justify-center rounded-md text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground';
+    'inline-flex h-6 w-6 items-center justify-center rounded text-[color:var(--lobster-sidebar-label-tertiary)] transition-colors hover:text-foreground';
   const rowEditActionButtonClassName =
-    'inline-flex h-6 w-6 items-center justify-center rounded-md text-secondary transition-colors hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground';
+    'inline-flex h-6 w-6 items-center justify-center rounded text-[color:var(--lobster-sidebar-label-tertiary)] transition-colors hover:text-foreground';
   const menuIconClassName = 'h-3.5 w-3.5';
 
   const calculateMenuPosition = useCallback(() => {
@@ -348,7 +348,9 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
 
   return (
     <div className="group/agent-section space-y-0.5">
-      <div className="group/agent-header sticky top-9 z-20 -mx-2 flex min-h-8 bg-[var(--lobster-sidebar-bg)] px-2">
+      {/* Like DSH's workspace row, the header scrolls with the list and has no
+          fill of its own (hover paints the row only). */}
+      <div className="group/agent-header -mx-2 flex min-h-8 px-2">
         <div className="relative flex flex-1 min-w-0 items-center gap-1.5 rounded-xl border-x-[3px] border-transparent bg-clip-padding pr-14 transition-colors group-hover/agent-header:bg-[var(--lobster-sidebar-item-hover)]">
           <button
             type="button"
@@ -380,7 +382,7 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
           <button
             type="button"
             onClick={handleToggleExpanded}
-            className="absolute left-[5px] top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-secondary opacity-0 transition-opacity hover:text-foreground group-hover/agent-header:opacity-100 group-has-[:focus-visible]/agent-header:opacity-100"
+            className="absolute left-[5px] top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[color:var(--lobster-sidebar-label-caption)] opacity-0 transition-opacity hover:text-foreground group-hover/agent-header:opacity-100 group-has-[:focus-visible]/agent-header:opacity-100"
             aria-label={agent.isExpanded ? i18nService.t('collapse') : i18nService.t('expand')}
             aria-expanded={agent.isExpanded}
           >
@@ -495,11 +497,9 @@ const AgentTreeNode: React.FC<AgentTreeNodeProps> = ({
                 </div>
               )}
 
-              {!agent.isLoadingTasks && !agent.hasLoadError && !hasVisibleTasks && (
-                <div className="flex min-h-[32px] w-full items-center py-1 pl-[34px] pr-2 text-[length:var(--lobster-text-sidebarTask)] leading-5 text-secondary">
-                  {i18nService.t('myAgentSidebarNoTasks')}
-                </div>
-              )}
+              {/* DSH renders its empty-state placeholder only for an empty
+                  session list; an expanded workspace without sessions draws no
+                  placeholder of its own. */}
 
               {visibleItems.map((item) => (
                 <AgentTaskRow

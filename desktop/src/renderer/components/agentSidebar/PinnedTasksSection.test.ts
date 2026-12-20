@@ -117,12 +117,12 @@ test('PinnedTasksSection reveals the fold chevron on header hover and sort ellip
   expect(batchModeHtml).not.toContain('cursor-grab');
 });
 
-test('PinnedTasksSection sticks its header at the top like MyAgentSidebarHeader', () => {
+test('PinnedTasksSection rides the sidebar surface without an opaque sticky fill', () => {
   const html = renderSection([makeItem(1), makeItem(2)]);
 
-  expect(html).toContain(
-    'group/pinned-header sticky top-0 z-30 -mx-2 h-9 bg-[var(--lobster-sidebar-bg)] px-2',
-  );
+  expect(html).toContain('group/pinned-header -mx-2 h-9 px-2');
+  expect(html).not.toContain('sticky top-0');
+  expect(html).not.toContain('bg-[var(--lobster-sidebar-bg)]');
 });
 
 test('PinnedTasksSection caps default preview at 5 items and shows an expand toggle', () => {

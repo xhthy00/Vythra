@@ -255,7 +255,7 @@ const SidebarTaskFilterButton: React.FC<SidebarTaskFilterButtonProps> = ({
               ? 'bg-primary/10 text-primary'
               : isOpen
                 ? 'bg-[var(--lobster-sidebar-item-hover)] text-foreground'
-                : 'text-secondary hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground'
+                : 'text-[color:var(--lobster-sidebar-label-secondary)] hover:bg-[var(--lobster-sidebar-item-hover)] hover:text-foreground'
           } ${isFocusRingSuppressed ? 'focus:outline-none' : SIDEBAR_HEADER_BUTTON_FOCUS_CLASS_NAME} ${className}`}
           aria-label={label}
           aria-haspopup="menu"

@@ -154,8 +154,10 @@ test('agent header reveals trailing actions when hovering tasks in its section w
   const html = renderAgent(makeAgent({ isExpanded: true, tasks: [makeTask()] }));
   expect(html).toContain('group/agent-section');
   expect(html).toContain('group/agent-header');
-  expect(html).toContain('sticky top-9 z-20');
-  expect(html).not.toContain('sticky top-9 z-50');
+  // DSH rows scroll with the list and do not paint an opaque sticky band over
+  // the macOS vibrancy sidebar.
+  expect(html).not.toContain('sticky top-9');
+  expect(html).not.toContain('bg-[var(--lobster-sidebar-bg)]');
   expect(html).toContain('group-hover/agent-header:bg-[var(--lobster-sidebar-item-hover)]');
   expect(html).toContain('group-hover/agent-header:opacity-0');
   expect(html).toContain('group-hover/agent-header:opacity-100');
@@ -228,4 +230,19 @@ test('AgentAvatar preserves each agent icon type at filtered task-row size with 
   );
   expect(gradientIds).toHaveLength(2);
   expect(gradientIds[0]).not.toBe(gradientIds[1]);
+});
+
+test('an expanded agent with no tasks draws no per-group placeholder, as DSH does', () => {
+  const originalLanguage = i18nService.getLanguage();
+  try {
+    i18nService.setLanguage('zh', { persist: false });
+    const html = renderAgent(makeAgent({ isExpanded: true, tasks: [] }));
+
+    // DSH only uses its EmptySessions glyph-over-text placeholder for an empty
+    // session list; expanding a workspace with no sessions renders nothing.
+    expect(html).not.toContain('暂无任务');
+    expect(html).not.toContain('mt-20 flex flex-col items-center gap-2 px-3');
+  } finally {
+    i18nService.setLanguage(originalLanguage, { persist: false });
+  }
 });
