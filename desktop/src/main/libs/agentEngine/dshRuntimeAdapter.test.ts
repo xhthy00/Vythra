@@ -89,6 +89,152 @@ afterEach(() => {
   vi.mocked(semanticIssue).mockReset();
 });
 
+describe('disposable companion quick-answer sessions', () => {
+  test('runs one hidden DSH turn, streams its text and deletes the session afterwards', async () => {
+    const created = { sessionId: 'ephemeral-answer-1' };
+    const frames = async function* () {
+      yield { type: 'assistant-stream', frame: { type: 'chunk', chunk: { type: 'text-delta', text: '你' } } };
+      yield { type: 'assistant-stream', frame: { type: 'chunk', chunk: { type: 'text-delta', text: '好' } } };
+      yield { type: 'event', event: { type: 'turn/end', data: { reason: { kind: 'completed' } } } };
+    };
+    const client = {
+      createSession: vi.fn(async () => created),
+      promptSession: vi.fn(async () => ({ accepted: true })),
+      selectModel: vi.fn(async () => ({ selected: {} })),
+      followSession: vi.fn(() => frames()),
+      cancelSession: vi.fn(async () => ({ accepted: true })),
+    };
+    const deleteSessionFiles = vi.fn(async () => ({ ok: true }));
+    const bindSessionContext = vi.fn(async () => ({ ok: true }));
+    const excludeDshSession = vi.fn();
+    const beginPendingBinding = vi.fn(() => vi.fn());
+    const adapter = new DshRuntimeAdapter({
+      hostManager: {
+        start: vi.fn(async () => undefined),
+        isReady: vi.fn(() => true),
+        getClient: vi.fn(() => client as unknown as DshTypertClient),
+        bindSessionContext,
+        deleteSessionFiles,
+      },
+      store: {
+        runSessionTransaction: <T>(fn: () => T) => fn(),
+        getSession: vi.fn(() => null),
+        addMessage: vi.fn(),
+        updateMessageContent: vi.fn(),
+        updateSession: vi.fn(),
+      },
+      resolveModelSelection: vi.fn(async () => ({ provider: 'openai', model: 'gpt-5' })),
+    });
+    (adapter as unknown as { ensureReadyClient: () => Promise<DshTypertClient> }).ensureReadyClient = async () =>
+      client as unknown as DshTypertClient;
+    adapter.setExternalSessionSync({
+      attachClient: vi.fn(),
+      stopPassiveFollow: vi.fn(),
+      recordLocalBinding: vi.fn(),
+      excludeDshSession,
+      beginPendingBinding,
+      markExcludedFileCleanupCompleted: vi.fn(),
+      isDshHistoryStillReferenced: vi.fn(() => false),
+    } as unknown as Parameters<DshRuntimeAdapter['setExternalSessionSync']>[0]);
+    const deltas: string[] = [];
+
+    const answer = await adapter.runEphemeralAnswer({
+      requestId: 'answer-1',
+      systemPrompt: '用中文总结选中的内容。',
+      prompt: '[user]\n<selected_text>\nText\n</selected_text>',
+      onDelta: text => deltas.push(text),
+      signal: new AbortController().signal,
+    });
+
+    expect(answer).toBe('你好');
+    expect(deltas).toEqual(['你', '好']);
+    expect(client.createSession).toHaveBeenCalledTimes(1);
+    expect(client.selectModel).toHaveBeenCalledWith(expect.objectContaining({
+      sessionId: 'ephemeral-answer-1', model: 'gpt-5',
+    }));
+    expect(bindSessionContext).toHaveBeenCalledWith(expect.objectContaining({
+      sessionId: 'ephemeral-answer-1',
+      customSystemPrompt: '用中文总结选中的内容。',
+      allowedSkillIds: [],
+      permissionPreset: DshPermissionPreset.ReadOnly,
+    }));
+    expect(client.promptSession).toHaveBeenCalledWith(expect.objectContaining({
+      sessionId: 'ephemeral-answer-1',
+      requestId: 'answer-1',
+      content: [{ type: 'text', text: '[user]\n<selected_text>\nText\n</selected_text>' }],
+    }));
+    expect(beginPendingBinding).toHaveBeenCalledTimes(1);
+    expect(adapter.isInternalDshSession('ephemeral-answer-1')).toBe(true);
+    expect(excludeDshSession).toHaveBeenCalledWith(
+      'ephemeral-answer-1',
+      LocalDshExcludedReason.CompanionQuickAnswer,
+    );
+    await vi.waitFor(() => expect(deleteSessionFiles).toHaveBeenCalledWith('ephemeral-answer-1'));
+  });
+
+  test.each(['error', 'abort'] as const)(
+    'cancels and deletes the temporary session when the answer ends by %s',
+    async ending => {
+      const controller = new AbortController();
+      const aborted = new Promise<void>((_resolve, reject) => {
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+      });
+      const client = {
+        createSession: vi.fn(async () => ({ sessionId: 'ephemeral-ending' })),
+        promptSession: vi.fn(async () => ({ accepted: true })),
+        followSession: vi.fn(() => (async function* () {
+          yield { type: 'assistant-stream', frame: { type: 'chunk', chunk: { type: 'text-delta', text: 'x' } } };
+          if (ending === 'error') {
+            yield { type: 'event', event: { type: 'turn/end', data: { reason: { kind: 'error', error: 'failed' } } } };
+          } else {
+            await aborted;
+          }
+        })()),
+        cancelSession: vi.fn(async () => ({ accepted: true })),
+      };
+      const deleteSessionFiles = vi.fn(async () => ({ ok: true }));
+      const adapter = new DshRuntimeAdapter({
+        hostManager: {
+          start: vi.fn(async () => undefined),
+          isReady: vi.fn(() => true),
+          getClient: vi.fn(() => client as unknown as DshTypertClient),
+          bindSessionContext: vi.fn(async () => ({ ok: true })),
+          deleteSessionFiles,
+        },
+        store: {
+          runSessionTransaction: <T>(fn: () => T) => fn(),
+          getSession: vi.fn(() => null),
+          addMessage: vi.fn(),
+          updateMessageContent: vi.fn(),
+          updateSession: vi.fn(),
+        },
+      });
+      (adapter as unknown as { ensureReadyClient: () => Promise<DshTypertClient> }).ensureReadyClient = async () =>
+        client as unknown as DshTypertClient;
+      adapter.setExternalSessionSync({
+        attachClient: vi.fn(),
+        stopPassiveFollow: vi.fn(),
+        recordLocalBinding: vi.fn(),
+        excludeDshSession: vi.fn(),
+        beginPendingBinding: vi.fn(() => vi.fn()),
+        markExcludedFileCleanupCompleted: vi.fn(),
+        isDshHistoryStillReferenced: vi.fn(() => false),
+      } as unknown as Parameters<DshRuntimeAdapter['setExternalSessionSync']>[0]);
+
+      await expect(adapter.runEphemeralAnswer({
+        requestId: `ending-${ending}`,
+        systemPrompt: 'Summarize.',
+        prompt: 'Text',
+        onDelta: () => { if (ending === 'abort') controller.abort(); },
+        signal: controller.signal,
+      })).rejects.toThrow();
+
+      expect(client.cancelSession).toHaveBeenCalledWith('ephemeral-ending');
+      await vi.waitFor(() => expect(deleteSessionFiles).toHaveBeenCalledWith('ephemeral-ending'));
+    },
+  );
+});
+
 function createInMemoryStore(initialSession: DshAdapterSessionRecord): {
   store: DshCoworkStorePort;
   session: DshAdapterSessionRecord;

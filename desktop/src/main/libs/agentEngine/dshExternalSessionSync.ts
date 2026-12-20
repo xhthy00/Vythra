@@ -677,6 +677,11 @@ export class DshExternalSessionSync {
             return this.runtimeBridge.deleteSessionFiles!(sid);
           });
         }
+        try {
+          this.bindingStore.pruneExcludedSessions();
+        } catch {
+          // Retention cleanup is best-effort; retry on the next sweep.
+        }
       } while (!this.disposed && this.pendingFileCleanupDirty);
     })().finally(() => {
       if (this.pendingFileCleanupDrain === run) {

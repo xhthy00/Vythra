@@ -28,18 +28,18 @@ describe('selection toolbar order', () => {
     const { visible, overflow } = companionToolbarItems(order);
     expect(visible).toHaveLength(COMPANION_TOOLBAR_VISIBLE_COUNT);
     expect(visible[0]).toBe(Item.Ask);
-    expect(overflow).toEqual([Item.Copy, Item.Translate]);
+    expect(overflow).toEqual([Item.Translate]);
     expect([...visible, ...overflow]).toEqual(order);
   });
 
-  test('removes polish from saved orders while preserving the remaining actions', () => {
-    const saved = [Item.Polish, Item.Ask, Item.Copy, Item.Translate, Item.ReadAloud, Item.Summarize, Item.Explain];
-    const expected = [Item.Ask, Item.Copy, Item.Translate, Item.ReadAloud, Item.Summarize, Item.Explain];
+  test('removes retired polish and read-aloud entries from saved orders', () => {
+    const saved = [Item.Polish, Item.Ask, Item.Copy, Item.Translate, 'read-aloud', Item.Summarize, Item.Explain];
+    const expected = [Item.Ask, Item.Copy, Item.Translate, Item.Summarize, Item.Explain];
     expect(normalizeCompanionToolbarOrder(saved)).toEqual(expected);
     expect(saved[0]).toBe(Item.Polish);
 
     const { visible, overflow } = companionToolbarItems(saved);
     expect(visible).toEqual(expected.slice(0, COMPANION_TOOLBAR_VISIBLE_COUNT));
-    expect(overflow).toEqual([Item.Summarize, Item.Explain]);
+    expect(overflow).toEqual([Item.Explain]);
   });
 });

@@ -17571,11 +17571,10 @@ if (!gotTheLock) {
       },
       services: {
         languageClient: desktopLanguageClient,
-        quickAnswer: new CompanionQuickAnswerService({ getSessionKey: getAuthSessionKey,
-          getProxyToken: () => getOpenClawLoopbackState().proxyToken,
-          getProxyBaseUrl: getModelAuthProxyUrl,
-          resolvePreset: (presetId, signal) => modelPresetClient.resolve(crypto.randomUUID(), presetId, false, signal),
-          reportAnalytics: event => getMainLogReporter().report(event) }),
+        quickAnswer: new CompanionQuickAnswerService({
+          runAgent: input => getDshBootstrap().runtimeAdapter.runEphemeralAnswer(input),
+          reportAnalytics: event => getMainLogReporter().report(event),
+        }),
       },
       store: getStore(),
       preloadPath: PRELOAD_PATH,

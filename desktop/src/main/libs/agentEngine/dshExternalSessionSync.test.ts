@@ -12,6 +12,7 @@ import { RemoteRunStatus } from '../../../shared/remote/constants';
 import type { CoworkMessage } from '../../coworkStore';
 import {
   ensureLocalDshSessionBindingsTable,
+  EXCLUDED_SESSION_RETENTION_MS,
   LocalDshExcludedReason,
   LocalDshSessionBindingStore,
 } from '../dsh/localDshSessionBindingStore';
@@ -1115,6 +1116,29 @@ describe('DshExternalSessionSync', () => {
     client.emit('remote:api-session/activity', 'dsh-rotated-sched', 9000);
     await flushMicrotasks(12);
     expect(h.sessions.size).toBe(0);
+  });
+
+  test('reconcile prunes old resolved exclusion records but keeps recent or pending ones', async () => {
+    const h = createHarness();
+    const now = Date.now();
+    const cutoff = now - EXCLUDED_SESSION_RETENTION_MS;
+    h.bindingStore.recordExcludedSession('dsh-old-resolved', LocalDshExcludedReason.CompanionQuickAnswer);
+    h.bindingStore.recordExcludedSession('dsh-old-pending', LocalDshExcludedReason.CompanionQuickAnswer);
+    h.bindingStore.recordExcludedSession('dsh-new-resolved', LocalDshExcludedReason.CompanionQuickAnswer);
+    h.bindingStore.markFileCleanupCompleted('dsh-old-resolved');
+    h.bindingStore.markFileCleanupCompleted('dsh-new-resolved');
+    const setCreatedAt = h.db.prepare(
+      'UPDATE local_dsh_excluded_sessions SET created_at = ? WHERE dsh_session_id = ?',
+    );
+    setCreatedAt.run(cutoff - 1, 'dsh-old-resolved');
+    setCreatedAt.run(cutoff - 1, 'dsh-old-pending');
+
+    const client = new FakeDshClient();
+    await h.sync.reconcileAllSessions(client as unknown as DshExternalSyncClient);
+
+    expect(h.bindingStore.isExcludedSession('dsh-old-resolved')).toBe(false);
+    expect(h.bindingStore.isExcludedSession('dsh-old-pending')).toBe(true);
+    expect(h.bindingStore.isExcludedSession('dsh-new-resolved')).toBe(true);
   });
 
   test('excludes stale bindings whose Cowork session was deleted instead of resurrecting them as dsh-external', async () => {

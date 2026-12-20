@@ -6,6 +6,7 @@
 
 import { randomUUID } from 'crypto';
 import { EventEmitter } from 'events';
+import { tmpdir } from 'os';
 
 import { ContextOverflowFailureCode } from '../../../common/coworkErrorClassify';
 import {
@@ -2328,6 +2329,144 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     this.store.updateSession(sessionId, { goal });
     this.emit('goalUpdate', sessionId, goal);
     return goal;
+  }
+
+  /**
+   * Runs one disposable local DSH agent turn for the desktop companion's
+   * selection answers. This is a real DSH session, but never a cowork task:
+   * it is tracked as internal, excluded from external-session sync, and its
+   * files are deleted when the answer settles, fails, or is aborted.
+   */
+  async runEphemeralAnswer(input: {
+    requestId: string;
+    systemPrompt: string;
+    prompt: string;
+    onDelta: (text: string) => void;
+    signal: AbortSignal;
+  }): Promise<string> {
+    const { signal } = input;
+    signal.throwIfAborted();
+    const client = await this.ensureReadyClient(signal);
+    signal.throwIfAborted();
+
+    const finishBinding = this.externalSessionSync?.beginPendingBinding();
+    let dshSessionId: string | null = null;
+    try {
+      try {
+        const created = await client.createSession({ cwd: tmpdir() });
+        dshSessionId = created.sessionId;
+        this.trackInternalDshSessionId(dshSessionId);
+        this.externalSessionSync?.excludeDshSession(
+          dshSessionId,
+          LocalDshExcludedReason.CompanionQuickAnswer,
+        );
+        this.liveProjectionsByDshSession.delete(dshSessionId);
+      } finally {
+        finishBinding?.();
+      }
+
+      signal.throwIfAborted();
+      // New DSH sessions follow the host's last selected model. Resolve the
+      // same default selection a new task would use so this answer does not
+      // depend on whichever task happened to run most recently.
+      if (this.resolveModelSelection) {
+        try {
+          const modelSelection = await this.resolveModelSelection(dshSessionId, undefined, undefined, false);
+          if (modelSelection) {
+            await selectModelWithReasoningFallback(client, {
+              sessionId: dshSessionId,
+              provider: modelSelection.isDshPluginModel
+                ? modelSelection.provider
+                : canonicalizeDshProviderId(modelSelection.provider),
+              model: modelSelection.model,
+              reasoningEffort: modelSelection.reasoningEffort,
+            });
+          }
+        } catch (error) {
+          console.warn(
+            '[DshRuntime] Companion quick answer could not select a model; using the DSH default:',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+      }
+      signal.throwIfAborted();
+
+      await this.hostManager.bindSessionContext({
+        sessionId: dshSessionId,
+        agentId: 'main',
+        requestId: input.requestId,
+        customSystemPrompt: input.systemPrompt,
+        allowedSkillIds: [],
+        selectedSkillIds: [],
+        skipTodoUpdates: true,
+        permissionPreset: DshPermissionPreset.ReadOnly,
+        permissionPresetExplicit: true,
+      });
+      signal.throwIfAborted();
+
+      const followStream = client.followSession<Record<string, unknown>>(
+        {
+          address: { kind: 'session', sessionId: dshSessionId },
+          assistantStream: true,
+          activate: true,
+        },
+        signal,
+      );
+      await client.promptSession({
+        sessionId: dshSessionId,
+        requestId: input.requestId,
+        content: [{ type: 'text', text: input.prompt }],
+        mode: 'queue',
+      });
+
+      let answer = '';
+      for await (const frame of followStream) {
+        signal.throwIfAborted();
+        if (frame.type === 'assistant-stream') {
+          const inner = frame.frame as Record<string, unknown> | undefined;
+          if (inner?.type === 'chunk') {
+            const chunk = inner.chunk as Record<string, unknown> | undefined;
+            if (chunk?.type === 'text-delta') {
+              const delta = extractStreamChunkDelta(chunk);
+              if (delta) {
+                answer += delta;
+                input.onDelta(delta);
+              }
+            }
+          } else if (inner?.type === 'end' && isFailedAssistantStreamOutcome(inner.outcome)) {
+            answer = '';
+          }
+        } else if (frame.type === 'event') {
+          const ev = frame.event as Record<string, unknown> | undefined;
+          if (ev?.type === 'assistant/message' && answer.length === 0) {
+            const evData = (ev.data as Record<string, unknown> | undefined) ?? {};
+            const rawContent = (evData.message as Record<string, unknown> | undefined)?.content ?? evData.content;
+            const fallback = extractTextFromContentBlocks(rawContent);
+            if (fallback) {
+              answer = fallback;
+              input.onDelta(fallback);
+            }
+          }
+          if (ev?.type === 'turn/end') {
+            const evData = (ev.data as Record<string, unknown> | undefined) ?? {};
+            const turnError = extractTurnEndError(evData.reason);
+            if (turnError) throw new Error(turnError.message);
+            break;
+          }
+        }
+      }
+      signal.throwIfAborted();
+      return answer;
+    } catch (error) {
+      if (dshSessionId) {
+        await client.cancelSession(dshSessionId).catch((): void => undefined);
+      }
+      throw error;
+    } finally {
+      if (dshSessionId) {
+        await this.deleteRetiredDshSessionFiles(dshSessionId).catch((): void => undefined);
+      }
+    }
   }
 
   async submitBtw(

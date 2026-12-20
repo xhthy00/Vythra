@@ -3,7 +3,6 @@ import { CompanionSelectionAction } from './selectionActions';
 export const CompanionToolbarItem = {
   ...CompanionSelectionAction,
   Copy: 'copy',
-  ReadAloud: 'read-aloud',
 } as const;
 export type CompanionToolbarItem = typeof CompanionToolbarItem[keyof typeof CompanionToolbarItem];
 
@@ -12,7 +11,6 @@ export const COMPANION_TOOLBAR_VISIBLE_COUNT = 4;
 export const DEFAULT_COMPANION_TOOLBAR_ORDER: readonly CompanionToolbarItem[] = [
   CompanionToolbarItem.Translate,
   CompanionToolbarItem.Copy,
-  CompanionToolbarItem.ReadAloud,
   CompanionToolbarItem.Summarize,
   CompanionToolbarItem.Explain,
   CompanionToolbarItem.Ask,

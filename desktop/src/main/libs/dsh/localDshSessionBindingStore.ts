@@ -20,8 +20,12 @@ export const LocalDshExcludedReason = {
   SessionReset: 'session-reset',
   SideChat: 'side-chat',
   Btw: 'btw',
+  CompanionQuickAnswer: 'companion-quick-answer',
 } as const;
 export type LocalDshExcludedReason = typeof LocalDshExcludedReason[keyof typeof LocalDshExcludedReason];
+
+/** Resolved exclusion tombstones are kept briefly to prevent re-import races. */
+export const EXCLUDED_SESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface LocalDshSessionBinding {
   coworkSessionId: string;
@@ -329,6 +333,20 @@ export class LocalDshSessionBindingStore {
       .prepare('UPDATE local_dsh_excluded_sessions SET needs_file_cleanup = 0 WHERE dsh_session_id = ?')
       .run(normalized);
     return result.changes > 0;
+  }
+
+  /**
+   * Drop resolved exclusion tombstones after their retention window. Pending
+   * file cleanups keep their row until the files have been removed.
+   */
+  pruneExcludedSessions(now = Date.now()): number {
+    const result = this.db
+      .prepare(
+        `DELETE FROM local_dsh_excluded_sessions
+         WHERE needs_file_cleanup = 0 AND created_at < ?`,
+      )
+      .run(now - EXCLUDED_SESSION_RETENTION_MS);
+    return result.changes;
   }
 
   async cleanExcludedFiles(

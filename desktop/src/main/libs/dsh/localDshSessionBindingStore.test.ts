@@ -5,6 +5,7 @@ import { CoworkSessionSource } from '../../../shared/cowork/constants';
 import { CoworkMessageEditPhase } from '../../../shared/cowork/messageEdit';
 import {
   ensureLocalDshSessionBindingsTable,
+  EXCLUDED_SESSION_RETENTION_MS,
   LocalDshExcludedReason,
   LocalDshSessionBindingStore,
 } from './localDshSessionBindingStore';
@@ -184,6 +185,32 @@ describe('LocalDshSessionBindingStore', () => {
     // Exclusion persists even after disk files have been cleaned up.
     expect(store.isExcludedSession('sess-rotated')).toBe(true);
     expect(store.listPendingFileCleanupSessionIds()).toEqual(['sess-other']);
+  });
+
+  test('prunes resolved exclusion records older than seven days without dropping pending cleanups', () => {
+    const db = createTestDb();
+    const store = new LocalDshSessionBindingStore(db);
+    const now = 1_000_000_000_000;
+    const cutoff = now - EXCLUDED_SESSION_RETENTION_MS;
+    for (const id of ['old-cleaned', 'old-pending', 'boundary-cleaned', 'recent-pending']) {
+      store.recordExcludedSession(id, LocalDshExcludedReason.CompanionQuickAnswer);
+    }
+    store.markFileCleanupCompleted('old-cleaned');
+    store.markFileCleanupCompleted('boundary-cleaned');
+    const setCreatedAt = db.prepare(
+      'UPDATE local_dsh_excluded_sessions SET created_at = ? WHERE dsh_session_id = ?',
+    );
+    setCreatedAt.run(cutoff - 1, 'old-cleaned');
+    setCreatedAt.run(cutoff - 1, 'old-pending');
+    setCreatedAt.run(cutoff, 'boundary-cleaned');
+    setCreatedAt.run(cutoff - 1, 'recent-pending');
+
+    expect(store.pruneExcludedSessions(now)).toBe(1);
+    expect(store.isExcludedSession('old-cleaned')).toBe(false);
+    expect(store.isExcludedSession('old-pending')).toBe(true);
+    expect(store.isExcludedSession('boundary-cleaned')).toBe(true);
+    expect(store.isExcludedSession('recent-pending')).toBe(true);
+    db.close();
   });
 
   test('cleanExcludedFiles protects case-alias references, archived versions, retained journals, and unsafe directory names', async () => {
