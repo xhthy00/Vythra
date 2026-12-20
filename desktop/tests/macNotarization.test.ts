@@ -109,10 +109,11 @@ describe('macOS release notarization', () => {
     const env: Record<string, string> = { ...credentials };
     delete env[name];
     vi.stubEnv(name, undefined);
-    const { finishSigning, notarize } = fixture(env);
+    const { finishSigning, notarize, verifyMacWebAuthnEntitlements } = fixture(env);
 
     await finishSigning();
 
+    expect(verifyMacWebAuthnEntitlements).not.toHaveBeenCalled();
     expect(notarize).not.toHaveBeenCalled();
   });
 
