@@ -10,3 +10,6 @@ resources/sheet-licenses/NOTICE.txt -text -eol
 
 src/renderer/assets/fonts/OFL-NotoSerifSC.txt text eol=lf
 src/renderer/theme/css/themes.css text eol=lf
+
+# App Cast native cache files are verified by exact SHA-256.
+app-cast/native-cache/** -text

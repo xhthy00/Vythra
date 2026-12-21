@@ -4,15 +4,14 @@ Vythra 在 Windows x64 下使用 DeepSeek Harness 0.3.0-rc.4 的应用投屏。�
 
 ## 首次构建
 
-在 Windows x64 交互式桌面安装官方 DeepSeek Harness rc.4 后，在 desktop 目录执行以下命令。自定义安装位置时将环境变量设为实际的 resources 目录。
+Windows x64 的首次构建不需要先安装官方 DeepSeek Harness：`app-cast/native-cache` 中已提交经过 SHA-256 校验的 rc.4 采集助手、帧接收器和两个共享纹理模块。`native.cjs` 会再校验这些文件并复制到当前 Runtime，最终用户也无需安装 DSH Desktop。在 desktop 目录执行以下命令：
 
 ```powershell
-$env:DSH_DESKTOP_RESOURCES = 'D:\software\dsh\resources'
 npm run dsh:runtime:host
 npm run electron:dev
 ```
 
-native.cjs 校验采集助手、帧接收器和两个共享纹理模块的 SHA-256。已验证的文件缓存于 vendor/dsh-runtime/app-cast-rc4-cache，随 Windows Runtime 打包，最终用户无需安装 DSH Desktop。更新 DSH 时需复核二进制来源、帧转发协议及渲染接口。完整构建 Runtime 的其他前置条件仍适用，包括 CUA 动画组件使用的 .NET SDK。
+`native.cjs` 仍支持 `DSH_DESKTOP_RESOURCES` 指向官方 DSH Desktop 的 resources 目录，用于升级 DSH 时重新取得并核对原生文件。更新 DSH 时需复核二进制来源、帧转发协议及渲染接口，并同步更新 `native.cjs` 内的哈希。完整构建 Runtime 的其他前置条件仍适用，包括 CUA 动画组件使用的 .NET SDK。
 
 ## 实现与验证
 

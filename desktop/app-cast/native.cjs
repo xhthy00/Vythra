@@ -21,7 +21,9 @@ function stage(runtime) {
     path.join(process.env.LOCALAPPDATA || '', 'Programs/DeepSeek Harness/resources'),
     path.join(process.env.ProgramFiles || '', 'DeepSeek Harness/resources'),
   ].filter(Boolean);
-  const cache = path.join(__dirname, '../vendor/dsh-runtime/app-cast-rc4-cache');
+  // Checked in so clean checkouts (including CI) can build Windows without
+  // first installing the matching DSH Desktop build.
+  const cache = path.join(__dirname, 'native-cache');
   for (const [name, hash] of Object.entries(hashes)) {
     const dir = name.endsWith('.exe')
       ? 'node_modules/@deepseek-ai/dsh-app-cast/native/bin/win32-x64'

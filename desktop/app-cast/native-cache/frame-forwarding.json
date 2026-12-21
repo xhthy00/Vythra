@@ -1,0 +1,9 @@
+{
+  "platform": "win32-x64",
+  "protocolVersion": 2,
+  "capabilities": [
+    "transferable-tx",
+    "producer-local-handles"
+  ],
+  "sha256": "5447bf6eb0d14ad888750f57b9362ab413adc2344c20585ad06a6f22f7ef8738"
+}
