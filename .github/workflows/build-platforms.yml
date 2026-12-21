@@ -62,6 +62,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - if: runner.os == 'Windows'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - uses: ./.github/actions/setup-desktop
       - run: npm run electron:prepare
       - if: runner.os == 'Windows'

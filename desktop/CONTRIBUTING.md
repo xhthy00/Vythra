@@ -89,6 +89,12 @@ installs the target's production dependencies, bundles the pinned pnpm, applies
 prepares `vendor/dsh-runtime/current` for development. Set `DSH_NPM_REGISTRY`
 to use a different npm registry or `DSH_FORCE_BUILD=1` to force a rebuild.
 
+The build also compiles DSH's native CUA animator from the matching
+`dsh-cua-animations/native` source (Windows needs the .NET 10 SDK; macOS needs
+Xcode/Swift). Build each runtime on its target OS; a missing toolchain or
+animator fails the build instead of shipping a runtime whose pointer and
+window feedback silently disappear.
+
 The runtime includes the pinned pnpm at `package-manager/pnpm`. The app
 launcher passes this copy to `runCli({ packageManager })` for DSH plugin
 installs. On Windows it also adds `resources/mingit/cmd` to the plugin

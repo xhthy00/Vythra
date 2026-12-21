@@ -3,12 +3,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-  COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS,
-  ComputerUseKitId,
-  ComputerUseMcpServerName,
-  ComputerUseSkillId,
-} from '../../shared/computerUse/constants';
+import { ComputerUseKitId, ComputerUseSkillId } from '../../shared/computerUse/constants';
 import { KitStoreKey } from '../../shared/kit/constants';
 
 const fixture = vi.hoisted(() => ({ root: '', userData: '', temp: '' }));
@@ -93,7 +88,7 @@ function writeMacRuntimeAndSkillFixtures(): void {
   fs.writeFileSync(path.join(userSkillDir, 'SKILL.md'), skillMarkdown);
 }
 
-describe('Computer Use skills:setEnabled -> McpRuntime -> DSH sync policy', () => {
+describe('legacy Computer Use MCP is never forwarded to DSH', () => {
   let skillManager: SkillManager;
 
   beforeEach(() => {
@@ -117,7 +112,7 @@ describe('Computer Use skills:setEnabled -> McpRuntime -> DSH sync policy', () =
     }
   });
 
-  test('unmounts computer-use MCP on skills:setEnabled(false) and remounts with timeout on skills:setEnabled(true)', async () => {
+  test('never remounts the retired Computer Use MCP when its legacy skill is toggled', async () => {
     const kv = new Map<string, unknown>([
       [
         KitStoreKey.Installed,
@@ -182,15 +177,10 @@ describe('Computer Use skills:setEnabled -> McpRuntime -> DSH sync policy', () =
     const setEnabled = registeredHandlers.get('skills:setEnabled');
     expect(setEnabled).toBeTypeOf('function');
 
-    // Initial startup sync: installed kit + unset skills_state defaults to enabled.
+    // The legacy MCP entry may still resolve for the old UI, but DSH must not
+    // receive it: the native CUA provider replaced this tool surface.
     await runSync();
-    expect(syncedSpecs).toHaveLength(1);
-    expect(syncedSpecs[0]).toMatchObject({
-      name: ComputerUseMcpServerName.BuiltIn,
-      transport: 'stdio',
-      toolCallTimeoutMs: COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS,
-    });
-    expect(syncedSpecs[0].toolCallTimeoutMs).toBeGreaterThanOrEqual(180_000);
+    expect(syncedSpecs).toEqual([]);
 
     // Turning computer-use skill OFF via IPC immediately unmounts its MCP server.
     const disableResult = await setEnabled!({}, { id: ComputerUseSkillId.BuiltIn, enabled: false }) as {
@@ -198,21 +188,16 @@ describe('Computer Use skills:setEnabled -> McpRuntime -> DSH sync policy', () =
       skills: Array<{ id: string; enabled: boolean }>;
     };
     expect(disableResult.success).toBe(true);
-    expect(disableResult.skills.find(s => s.id === ComputerUseSkillId.BuiltIn)?.enabled).toBe(false);
+    expect(disableResult.skills.some(s => s.id === ComputerUseSkillId.BuiltIn)).toBe(false);
     expect(syncedSpecs).toEqual([]);
 
-    // Turning computer-use skill back ON via IPC immediately remounts it with timeout.
+    // Re-enabling the legacy skill must not resurrect the retired MCP server.
     const enableResult = await setEnabled!({}, { id: ComputerUseSkillId.BuiltIn, enabled: true }) as {
       success: boolean;
       skills: Array<{ id: string; enabled: boolean }>;
     };
     expect(enableResult.success).toBe(true);
-    expect(enableResult.skills.find(s => s.id === ComputerUseSkillId.BuiltIn)?.enabled).toBe(true);
-    expect(syncedSpecs).toHaveLength(1);
-    expect(syncedSpecs[0]).toMatchObject({
-      name: ComputerUseMcpServerName.BuiltIn,
-      transport: 'stdio',
-      toolCallTimeoutMs: COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS,
-    });
+    expect(enableResult.skills.some(s => s.id === ComputerUseSkillId.BuiltIn)).toBe(false);
+    expect(syncedSpecs).toEqual([]);
   });
 });

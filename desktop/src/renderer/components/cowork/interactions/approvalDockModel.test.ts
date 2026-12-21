@@ -14,6 +14,7 @@ import {
   isInlineDockedPermission,
   resolveApprovalDecisionLock,
 } from './approvalDockModel';
+import { isQuestionDockRequest } from './questionDockModel';
 
 const identityT = (key: string): string => key;
 
@@ -37,6 +38,25 @@ describe('approvalDockModel routing', () => {
     const agnostic = makeApproval({ sessionId: SESSION_AGNOSTIC_PERMISSION_SESSION_ID });
     expect(isApprovalDockRequest(agnostic)).toBe(false);
     expect(isInlineDockedPermission(agnostic)).toBe(false);
+  });
+
+  test('routes structured CUA approval intents to their dedicated inline card only', () => {
+    const cua: CoworkPermissionRequest = {
+      sessionId: 'session-1',
+      requestId: 'dsh-question-1',
+      toolName: ASK_USER_QUESTION_TOOL_NAME,
+      toolInput: { questions: [{ id: 'cua-app-access', question: 'Allow?', intent: { kind: 'approval' } }] },
+      cuaApproval: {
+        questionId: 'cua-app-access',
+        question: 'Allow?',
+        detail: 'The agent can read and operate this app.',
+        allowRemember: true,
+        labels: { allow: 'Allow for this session', deny: 'Deny', allowAlways: 'Always allow', denyAlways: 'Always deny' },
+      },
+    };
+    expect(isInlineDockedPermission(cua)).toBe(true);
+    expect(isApprovalDockRequest(cua)).toBe(false);
+    expect(isQuestionDockRequest(cua)).toBe(false);
   });
 
   test('excludes question tools from ApprovalDock while routing secret questions to modal fallback', () => {

@@ -645,6 +645,10 @@ export function discoverLobsterSkills(rootDirs, policy, allowedSkillIds, options
   const scannedRoots = new Set();
 
   const pushCandidate = (skillName, meta, skillDir, skillFile, invocation) => {
+    // Computer Use moved to DSH's native CUA provider, which registers its own
+    // runtime skill. Hide the retired Vythra MCP skill copy in the meantime so
+    // the model cannot see two conflicting instructions.
+    if (skillName === 'computer-use') return;
     // DSH scans the augmented user message, including excerpts and replayed history.
     // Only the built-in selected from raw input or the picker may accept this gesture.
     if (skillName === 'semantic') {

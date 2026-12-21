@@ -18,12 +18,10 @@ import type {
 } from '../../../shared/kit/constants';
 import { KitIpcChannel, KitStoreKey as KitStoreKeyValue } from '../../../shared/kit/constants';
 import {
-  buildComputerUseMarketplaceKit,
   buildInstalledComputerUseKitRecord,
   type ComputerUseKitBundleDescriptor,
   getCurrentComputerUseKitBundleDescriptor,
   getInstalledKitsMap,
-  isComputerUseKitSupportedPlatform,
   promptComputerUseAccessibilityPermission,
   removeComputerUseSkillArtifacts,
   resolveBundledComputerUseKitArchivePath,
@@ -228,9 +226,9 @@ export function registerKitHandlers(deps: KitHandlerDeps): void {
     notifySkillsChanged,
     syncOpenClawConfig,
   });
-  const getAdditionalBuiltInKits = (): Record<string, unknown>[] => (
-    isComputerUseKitSupportedPlatform() ? [buildComputerUseMarketplaceKit()] : []
-  );
+  // Computer Use is now a DSH-native capability configured in Settings. Do
+  // not offer the retired external-runtime MCP kit for new installations.
+  const getAdditionalBuiltInKits = (): Record<string, unknown>[] => [];
 
   // Fetch kit store catalog from overmind
   ipcMain.handle(KitIpcChannel.FetchStore, async (): Promise<KitStoreResponse> => {

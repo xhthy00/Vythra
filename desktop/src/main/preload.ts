@@ -2118,6 +2118,23 @@ contextBridge.exposeInMainWorld('electron', {
       };
     }) satisfies WatchSessionTasks,
     getStatus: () => ipcRenderer.invoke(DshHostIpc.GetStatus),
+    getComputerUseState: () => ipcRenderer.invoke(DshHostIpc.GetComputerUseState),
+    setComputerUseEnabled: (enabled: boolean) =>
+      ipcRenderer.invoke(DshHostIpc.SetComputerUseEnabled, enabled),
+    setComputerUseSystemInputBlocked: (blocked: boolean) =>
+      ipcRenderer.invoke(DshHostIpc.SetComputerUseSystemInputBlocked, blocked),
+    setComputerUseBlockAnimations: (blocked: boolean) =>
+      ipcRenderer.invoke(DshHostIpc.SetComputerUseBlockAnimations, blocked),
+    revokeComputerUseApplication: (id: string) =>
+      ipcRenderer.invoke(DshHostIpc.RevokeComputerUseApplication, id),
+    retryComputerUseApplication: (id: string) =>
+      ipcRenderer.invoke(DshHostIpc.RetryComputerUseApplication, id),
+    getComputerUseSessionApps: (sessionId: string) =>
+      ipcRenderer.invoke(DshHostIpc.GetComputerUseSessionApps, sessionId),
+    requestComputerUsePermission: (permission: 'accessibility' | 'screenRecording', locale: string) =>
+      ipcRenderer.invoke(DshHostIpc.RequestComputerUsePermission, permission, locale),
+    openComputerUsePermissionSettings: (permission: 'accessibility' | 'screenRecording', locale: string) =>
+      ipcRenderer.invoke(DshHostIpc.OpenComputerUsePermissionSettings, permission, locale),
     getSessionRecovery: (sessionId: string) => ipcRenderer.invoke(DshHostIpc.GetSessionRecovery, sessionId),
     onConnectionChanged: (listener: () => void) => {
       const notify = () => listener();

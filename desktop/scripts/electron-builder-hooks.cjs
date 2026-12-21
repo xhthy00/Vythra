@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const path = require('path');
 const { existsSync, readdirSync, statSync, mkdirSync, readFileSync, rmSync, cpSync, writeFileSync } = require('fs');
 const { spawnSync } = require('child_process');
@@ -397,6 +398,56 @@ function verifyPackagedDshRuntimeAsar(resourcesDir, { isWindows = false } = {}) 
   console.log(`[electron-builder-hooks] Verified app.asar/dsh-runtime, unpacked pnpm, and bundles in ${resourcesDir}`);
 }
 
+function verifyPackagedMacComputerUseHelper(resourcesDir, arch) {
+  const root = path.join(
+    resourcesDir, 'app.asar.unpacked', 'dsh-runtime', 'node_modules', '@deepseek-ai',
+    'dsh-cua-macos', 'native', 'bin', `darwin-${arch}`,
+  );
+  let receipt;
+  try {
+    receipt = JSON.parse(readFileSync(path.join(root, 'current.json'), 'utf8'));
+  } catch (error) {
+    throw new Error(
+      `[electron-builder-hooks] macOS Computer Use helper receipt is missing under ${root}: `
+      + `${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  const helper = path.join(root, String(receipt?.bundle ?? ''), 'DSH Computer Use.app', 'Contents', 'MacOS', 'dsh-cua-native');
+  if (!receipt?.bundle || !existsSync(helper)) {
+    throw new Error(`[electron-builder-hooks] macOS Computer Use helper is missing: ${helper}`);
+  }
+}
+
+function verifyPackagedCuaAnimator(resourcesDir, platform, arch) {
+  if (platform !== 'win32' && platform !== 'darwin') return;
+  const platformDir = platform === 'win32' ? 'win32' : 'darwin';
+  const directory = path.join(
+    resourcesDir, 'app.asar.unpacked', 'dsh-runtime', 'node_modules', '@deepseek-ai',
+    'dsh-cua-animations', 'native', 'bin', `${platformDir}-${arch}`,
+  );
+  const executable = path.join(directory, platform === 'win32' ? 'dsh-cua-animator.exe' : 'dsh-cua-animator');
+  if (!existsSync(executable)) {
+    throw new Error(`[electron-builder-hooks] Packaged DSH CUA animator is missing: ${executable}`);
+  }
+  let record;
+  try {
+    record = JSON.parse(readFileSync(path.join(directory, 'dsh-cua-animator.json'), 'utf8'));
+  } catch (error) {
+    throw new Error(
+      `[electron-builder-hooks] Packaged DSH CUA animator receipt is missing: `
+      + `${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  const expectedPlatform = `${platformDir}-${arch}`;
+  const actual = crypto.createHash('sha256').update(readFileSync(executable)).digest('hex');
+  if (record?.platform !== expectedPlatform || record?.sha256 !== actual) {
+    throw new Error(`[electron-builder-hooks] Packaged DSH CUA animator is invalid: ${executable}`);
+  }
+  if (platform === 'darwin' && !existsSync(path.join(directory, 'WindowBorder.metal'))) {
+    throw new Error(`[electron-builder-hooks] Packaged DSH CUA animator shader is missing: ${directory}`);
+  }
+}
+
 /**
  * Emit the build-time payload size metadata consumed by scripts/nsis-installer.nsh
  * (via `!include "${PROJECT_DIR}\build-tar\win-installer-payload-size.nsh"`).
@@ -473,6 +524,7 @@ async function afterPack(context) {
 
   if (isWindowsTarget(context)) {
     verifyPackagedDshRuntimeAsar(path.join(context.appOutDir, 'resources'), { isWindows: true });
+    verifyPackagedCuaAnimator(path.join(context.appOutDir, 'resources'), 'win32', 'x64');
     writeWindowsPayloadSizeFragment(context);
   }
 
@@ -483,6 +535,8 @@ async function afterPack(context) {
     if (existsSync(appPath)) {
       const resourcesDir = path.join(appPath, 'Contents', 'Resources');
       verifyPackagedDshRuntimeAsar(resourcesDir);
+      verifyPackagedMacComputerUseHelper(resourcesDir, resolveTargetArch(context));
+      verifyPackagedCuaAnimator(resourcesDir, 'darwin', resolveTargetArch(context));
       removeAllBinDirsInResourceTree(path.join(resourcesDir, 'app.asar.unpacked'), 'app.asar.unpacked');
       removeAllBinDirsInResourceTree(path.join(resourcesDir, 'dsh-bundles'), 'dsh-bundles');
       applyMacIconFix(appPath);

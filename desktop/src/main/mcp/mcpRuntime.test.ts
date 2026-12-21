@@ -520,13 +520,8 @@ describe('McpRuntime Computer Use timeout and skill toggle policy', () => {
         connectionTimeoutMs: srv.connectionTimeoutMs,
       })),
     );
-    expect(dshSpecs.servers).toHaveLength(1);
-    expect(dshSpecs.servers[0]).toMatchObject({
-      name: ComputerUseMcpServerName.BuiltIn,
-      transport: 'stdio',
-      toolCallTimeoutMs: COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS,
-    });
-    expect(dshSpecs.servers[0].toolCallTimeoutMs).toBeGreaterThanOrEqual(180_000);
+    // The old MCP tool is retired from DSH; native CUA owns that tool surface.
+    expect(dshSpecs.servers).toEqual([]);
 
     // Disable again -> immediately unmounts.
     kv.set('skills_state', { [ComputerUseSkillId.BuiltIn]: { enabled: false } });

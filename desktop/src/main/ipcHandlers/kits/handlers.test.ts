@@ -292,7 +292,9 @@ describe('kit catalog availability', () => {
     const result = await fetchStore();
     expect(result.success).toBe(true);
     expect(JSON.parse(result.data!).data.value.kits.map((kit: { id: string }) => kit.id))
-      .toEqual(['online-kit', SkinPackKitId.BuiltIn, ComputerUseKitId.BuiltIn]);
+      .toEqual(['online-kit', SkinPackKitId.BuiltIn]);
+    expect(JSON.parse(result.data!).data.value.kits.some((kit: { id: string }) => kit.id === ComputerUseKitId.BuiltIn))
+      .toBe(false);
     expect(net.fetch).toHaveBeenCalledWith('https://example.invalid/kits.json', {
       signal: expect.any(AbortSignal),
     });
@@ -304,7 +306,7 @@ describe('kit catalog availability', () => {
     const result = await fetchStore();
     expect(result).toMatchObject({ success: false, error: 'Request timeout' });
     expect(JSON.parse(result.data!).data.value.kits.map((kit: { id: string }) => kit.id))
-      .toEqual([SkinPackKitId.BuiltIn, ComputerUseKitId.BuiltIn]);
+      .toEqual([SkinPackKitId.BuiltIn]);
   });
 
   test('reports HTTP failures while keeping offline kits available', async () => {
@@ -316,7 +318,7 @@ describe('kit catalog availability', () => {
     vi.mocked(net.fetch).mockResolvedValue(new Response('not JSON'));
     const result = await fetchStore();
     expect(result.success).toBe(false);
-    expect(JSON.parse(result.data!).data.value.kits).toHaveLength(2);
+    expect(JSON.parse(result.data!).data.value.kits).toHaveLength(1);
   });
 });
 

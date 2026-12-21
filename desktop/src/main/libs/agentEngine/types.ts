@@ -1,6 +1,7 @@
 import type { OpenClawSessionPatch } from '../../../common/openclawSession';
 import type { UsageContext } from '../../../shared/analytics/usage';
 import type { CoworkStagedAttachmentInput } from '../../../shared/attachments/types';
+import type { CuaApprovalRequest } from '../../../shared/computerUse/native';
 import type { ApprovalDecisionOptions, ApprovalDecisionOutcome, ApprovalReconcileOptions, ApprovalState, RemoteInteractionConfiguration } from '../../../shared/cowork/approval';
 import type { CoworkBrowserAnnotationMessageBatch } from '../../../shared/cowork/browserAnnotations';
 import type {
@@ -49,6 +50,7 @@ export interface PermissionRequest {
   toolInput: Record<string, unknown>;
   toolUseId?: string | null;
   approval?: ApprovalState;
+  cuaApproval?: CuaApprovalRequest;
 }
 
 export const CoworkRuntimeDiagnosticEvent = { ExecutionAccepted: 'executionAccepted', RunReconciliationRequired: 'runReconciliationRequired' } as const;

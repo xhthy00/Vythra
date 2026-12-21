@@ -1,4 +1,3 @@
-import { resolveEffectiveDshReasoningEffort } from './dshModelSelection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -16,6 +15,7 @@ import {
   OpenClawProviderId,
   OpenClawThinkingLevel,
 } from '../../../shared/providers';
+import { resolveEffectiveDshReasoningEffort } from './dshModelSelection';
 import {
   buildDshMcpServerSpecs,
   buildDshProvidersPayload,
@@ -1153,21 +1153,16 @@ describe('buildDshMcpServerSpecs', () => {
       },
     ]);
 
-    expect(result.servers).toHaveLength(3);
+    expect(result.servers).toHaveLength(2);
+    expect(result.servers.some((server) => server.name === ComputerUseMcpServerName.BuiltIn)).toBe(false);
     expect(result.servers[0]).toMatchObject({
-      name: ComputerUseMcpServerName.BuiltIn,
-      transport: 'stdio',
-      toolCallTimeoutMs: COMPUTER_USE_MCP_TOOL_CALL_TIMEOUT_MS,
-      startupTimeoutMs: 45_000,
-    });
-    expect(result.servers[1]).toMatchObject({
       name: 'remote-slow',
       transport: 'streamable-http',
       toolCallTimeoutMs: 240_000,
       startupTimeoutMs: 15_000,
     });
-    expect(result.servers[2].toolCallTimeoutMs).toBeUndefined();
-    expect(result.servers[2].startupTimeoutMs).toBeUndefined();
+    expect(result.servers[1].toolCallTimeoutMs).toBeUndefined();
+    expect(result.servers[1].startupTimeoutMs).toBeUndefined();
   });
 });
 

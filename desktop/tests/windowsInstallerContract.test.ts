@@ -1500,6 +1500,8 @@ describe('Windows installer hardening contracts', () => {
     // place and the NSIS targets have not archived appOutDir yet.
     const afterPack = builderHooks.slice(builderHooks.indexOf('async function afterPack'));
     expect(afterPack).toContain('verifyPackagedDshRuntimeAsar(');
+    expect(builderHooks).toContain('function verifyPackagedMacComputerUseHelper');
+    expect(afterPack).toContain('verifyPackagedMacComputerUseHelper(');
     expect(afterPack).toContain('writeWindowsPayloadSizeFragment(context)');
 
     expect(builderHooks).toContain("path.join(context.appOutDir, 'resources', 'app.asar')");

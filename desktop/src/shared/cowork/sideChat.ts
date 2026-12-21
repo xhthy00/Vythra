@@ -1,4 +1,5 @@
 import type { CoworkStagedAttachmentInput } from '../attachments/types';
+import type { CuaApprovalRequest } from '../computerUse/native';
 import type { CoworkImageAttachmentPayload } from './imageAttachments';
 import type { CoworkSelectedTextSnippet } from './selectedText';
 import { stripNullChars } from './text';
@@ -78,6 +79,7 @@ export interface CoworkSideChatPermissionRequest {
   toolName: string;
   toolInput: Record<string, unknown>;
   toolUseId?: string | null;
+  cuaApproval?: CuaApprovalRequest;
 }
 
 export interface CoworkSideChatPermissionResult {

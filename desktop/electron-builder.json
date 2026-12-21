@@ -331,6 +331,8 @@
     "vendor/dsh-runtime/current/node_modules/@vscode/ripgrep*/**",
     "vendor/dsh-runtime/current/node_modules/@deepseek-ai/node-addon-system*/**",
     "vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-sandbox-windows-acl/**",
+    "vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-cua-macos/native/bin/**",
+    "vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-cua-animations/native/bin/**",
     "vendor/dsh-runtime/current/node_modules/node-addon-require-builtin*/**",
     "vendor/dsh-runtime/current/**/*.node",
     "vendor/dsh-runtime/current/**/*.dll",

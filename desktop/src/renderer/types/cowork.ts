@@ -1,4 +1,5 @@
 import type { UsageContext } from '../../shared/analytics/usage';
+import type { CuaApprovalRequest } from '../../shared/computerUse/native';
 import type { ApprovalState } from '../../shared/cowork/approval';
 import type { CoworkBrowserAnnotationMessageBatch } from '../../shared/cowork/browserAnnotations';
 import type {
@@ -393,6 +394,7 @@ export type CoworkMemoryStats = SharedCoworkMemoryStats;
 // Cowork pending permission request
 export interface CoworkPermissionRequest {
   approval?: ApprovalState;
+  cuaApproval?: CuaApprovalRequest;
   submissionState?: 'submitting' | 'unknown';
   submissionError?: string;
   sessionId: string;

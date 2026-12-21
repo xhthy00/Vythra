@@ -5,11 +5,19 @@
 import { clipboard, dialog, ipcMain, shell } from 'electron';
 import * as fs from 'fs';
 
+import type {
+  ComputerUseSessionAppsResponse,
+  ComputerUseState,
+  ComputerUseStateResponse,
+  CuaSessionAppView,
+  CuaSystemPermission,
+} from '../../../shared/computerUse/native';
 import {
   DEFAULT_DSH_AGENT_PRESET_ID,
   DEFAULT_DSH_PERMISSION_PRESET,
   DSH_BUILTIN_DEVELOPER_AGENT_PRESET_IDS,
   DshHostIpc,
+  DshOpsAction,
   DshPermissionPreset,
   DshPluginApplicationStatus,
   DshPluginUpdateOutcomeKind,
@@ -1051,4 +1059,107 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
       }
     },
   );
+
+  const callComputerUseState = async (
+    action: DshOpsAction,
+    payload?: Record<string, unknown>,
+  ): Promise<ComputerUseStateResponse> => {
+    const manager = deps.getHostManager();
+    if (!manager || !manager.isReady()) {
+      return { ok: false, error: 'DSH host is not ready' };
+    }
+    const client = manager.getClient?.();
+    if (!client) return { ok: false, error: 'DSH host client is unavailable' };
+    try {
+      const state = await client.callOps<ComputerUseState>(action, payload);
+      return { ok: true, state };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  ipcMain.handle(DshHostIpc.GetComputerUseState, () =>
+    callComputerUseState(DshOpsAction.GetComputerUseState));
+
+  ipcMain.handle(DshHostIpc.SetComputerUseEnabled, (_event, enabled: unknown) => {
+    if (typeof enabled !== 'boolean') {
+      return { ok: false, error: 'enabled must be a boolean' };
+    }
+    return callComputerUseState(DshOpsAction.SetComputerUseEnabled, { enabled });
+  });
+
+  ipcMain.handle(DshHostIpc.SetComputerUseSystemInputBlocked, (_event, blocked: unknown) => {
+    if (typeof blocked !== 'boolean') {
+      return { ok: false, error: 'blocked must be a boolean' };
+    }
+    return callComputerUseState(DshOpsAction.SetComputerUseSystemInputBlocked, { blocked });
+  });
+
+  ipcMain.handle(DshHostIpc.SetComputerUseBlockAnimations, (_event, blocked: unknown) => {
+    if (typeof blocked !== 'boolean') {
+      return { ok: false, error: 'blocked must be a boolean' };
+    }
+    return callComputerUseState(DshOpsAction.SetComputerUseBlockAnimations, { blocked });
+  });
+
+  ipcMain.handle(DshHostIpc.RevokeComputerUseApplication, (_event, id: unknown) => {
+    if (typeof id !== 'string') return { ok: false, error: 'Application id must be a string' };
+    return callComputerUseState(DshOpsAction.RevokeComputerUseApplication, { id });
+  });
+
+  ipcMain.handle(DshHostIpc.RetryComputerUseApplication, (_event, id: unknown) => {
+    if (typeof id !== 'string') return { ok: false, error: 'Application id must be a string' };
+    return callComputerUseState(DshOpsAction.RetryComputerUseApplication, { id });
+  });
+
+  ipcMain.handle(DshHostIpc.GetComputerUseSessionApps, async (
+    _event,
+    sessionId: unknown,
+  ): Promise<ComputerUseSessionAppsResponse> => {
+    if (typeof sessionId !== 'string' || !sessionId.trim()) {
+      return { ok: false, error: 'sessionId is required' };
+    }
+    const manager = deps.getHostManager();
+    if (!manager || !manager.isReady()) return { ok: false, error: 'DSH host is not ready' };
+    const client = manager.getClient?.();
+    if (!client) return { ok: false, error: 'DSH host client is unavailable' };
+    try {
+      const apps = await client.callOps<CuaSessionAppView[]>(
+        DshOpsAction.GetComputerUseSessionApps,
+        { sessionId },
+      );
+      return { ok: true, apps };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+
+  const runComputerUsePermissionAction = async (
+    action: DshOpsAction,
+    permission: unknown,
+    locale: unknown,
+  ): Promise<ComputerUseStateResponse> => {
+    if (permission !== 'accessibility' && permission !== 'screenRecording') {
+      return { ok: false, error: 'Unknown Computer Use system permission' };
+    }
+    const manager = deps.getHostManager();
+    if (!manager || !manager.isReady()) return { ok: false, error: 'DSH host is not ready' };
+    const client = manager.getClient?.();
+    if (!client) return { ok: false, error: 'DSH host client is unavailable' };
+    try {
+      const state = await client.callOps<ComputerUseState>(action, {
+        permission: permission as CuaSystemPermission,
+        locale: typeof locale === 'string' ? locale : 'en',
+      });
+      return { ok: true, state };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  ipcMain.handle(DshHostIpc.RequestComputerUsePermission, (_event, permission: unknown, locale: unknown) =>
+    runComputerUsePermissionAction(DshOpsAction.RequestComputerUsePermission, permission, locale));
+
+  ipcMain.handle(DshHostIpc.OpenComputerUsePermissionSettings, (_event, permission: unknown, locale: unknown) =>
+    runComputerUsePermissionAction(DshOpsAction.OpenComputerUsePermissionSettings, permission, locale));
 }

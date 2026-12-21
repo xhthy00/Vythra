@@ -58,6 +58,7 @@ import {
   getCopiedMessageImageFiles,
 } from '../cowork/clipboardAttachments';
 import ConversationTurnsView from '../cowork/ConversationTurnsView';
+import { CuaApprovalCard } from '../cowork/interactions/CuaApprovalDock';
 import { QuestionDockCard } from '../cowork/interactions/QuestionDock';
 import { permissionDockRequest } from '../cowork/interactions/questionDockModel';
 import { hasFileTransfer } from '../cowork/pageFileDrop';
@@ -121,6 +122,7 @@ const SideChatInlineApprovalCard: React.FC<{
       toolName: request.toolName,
       toolInput: request.toolInput,
       toolUseId: request.toolUseId ?? undefined,
+      ...(request.cuaApproval ? { cuaApproval: request.cuaApproval } : {}),
     };
     return permissionDockRequest(coworkPermission);
   }, [request]);
@@ -129,6 +131,19 @@ const SideChatInlineApprovalCard: React.FC<{
     () => formatSideChatApprovalPreview(request.toolInput),
     [request.toolInput],
   );
+
+  if (request.cuaApproval) {
+    return (
+      <div className="px-3 pb-2">
+        <CuaApprovalCard
+          requestId={request.requestId}
+          approval={request.cuaApproval}
+          queueCount={queueCount}
+          onRespond={(requestId, result) => onRespond(requestId, result)}
+        />
+      </div>
+    );
+  }
 
   if (dockRequest) {
     return (

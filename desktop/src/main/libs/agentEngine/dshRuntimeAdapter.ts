@@ -19,6 +19,11 @@ import type { OpenClawSessionPatch } from '../../../common/openclawSession';
 import { StagedAttachmentKind } from '../../../shared/attachments/constants';
 import type { CoworkStagedAttachmentInput } from '../../../shared/attachments/types';
 import {
+  type CuaApprovalDecision,
+  parseDshCuaApprovalRequest,
+  resolveDshCuaApprovalLabel,
+} from '../../../shared/computerUse/native';
+import {
   CleanupCapabilityKind,
   DECISION_MODEL_JEV_ITEM_ID,
 } from '../../../shared/contextCleanup/constants';
@@ -3256,7 +3261,34 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     if (!pending.localOnly) throw new Error('Could not verify the original decision record.');
     this.pendingInteractions.delete(requestId);
 
-    if (pending.kind === 'approval') {
+    if (pending.request.cuaApproval) {
+      if (result.behavior !== 'allow') {
+        pending.resolve({
+          kind: 'rejected',
+          error: { name: 'UserQuestionError', code: 'ASK_CANCELLED', message: 'The Computer Use permission request was declined.' },
+        });
+      } else {
+        const updated = result.updatedInput ?? {};
+        const action = updated.cuaApprovalAction;
+        const remember = updated.cuaApprovalRemember === true;
+        if (action !== 'allow' && action !== 'deny') {
+          pending.resolve({
+            kind: 'rejected',
+            error: { name: 'UserQuestionError', code: 'BAD_ANSWER', message: 'Expected a Computer Use approval decision.' },
+          });
+        } else {
+          const label = resolveDshCuaApprovalLabel(
+            pending.request.cuaApproval,
+            action as CuaApprovalDecision,
+            remember,
+          );
+          pending.resolve({
+            kind: 'result',
+            value: { answers: [{ id: pending.request.cuaApproval.questionId, selected: [label] }] },
+          });
+        }
+      }
+    } else if (pending.kind === 'approval') {
       await this.applyApprovalPolicy(pending, result);
       const outcomeValue = result.behavior === 'allow' ? 'allowed-once' : 'rejected';
       pending.resolve({ kind: 'result', value: outcomeValue });
@@ -3741,6 +3773,9 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     kind: 'approval' | 'user-questions',
     evt: DshWaterfallEvent,
   ): Promise<DshWaterfallOutcome> {
+    const cuaApproval = kind === 'user-questions'
+      ? parseDshCuaApprovalRequest(evt.request) ?? undefined
+      : undefined;
     const sideChatOwner = this.sideChatManager?.resolveSideChatOwner(evt.agentId);
     if (sideChatOwner && this.sideChatManager) {
       return this.sideChatManager.handleWaterfall(
@@ -3753,6 +3788,7 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
           callId ? this.hostManager.consumeApprovalCallContext?.(callId) : undefined,
           parentSessionId,
         ),
+        cuaApproval,
       );
     }
 
@@ -3801,6 +3837,7 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
       toolName,
       toolInput,
       toolUseId: callId,
+      ...(cuaApproval ? { cuaApproval } : {}),
     };
 
     return new Promise<DshWaterfallOutcome>((resolve) => {
@@ -3849,6 +3886,15 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
         }
       };
       evt.signal.addEventListener('abort', onAbort, { once: true });
+
+      // DSH CUA permissions are structured approval intents. They are
+      // intentionally local-only: the generic remote-question contract cannot
+      // carry or safely encode their fixed actions.
+      if (cuaApproval) {
+        pending.localOnly = true;
+        this.emit('permissionRequest', coworkSessionId, permissionRequest);
+        return;
+      }
 
       if (!canRegisterDshInteraction(this.dualConfiguration, kind)) { offer('capability_disabled'); return; }
       if (!this.supportsDualApproval() || !turn?.requestId) { offer('runtime_or_turn_unavailable'); return; }

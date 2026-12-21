@@ -13,7 +13,6 @@ import {
   SkillLoadIssue,
 } from '../../shared/skills/constants';
 import { SkinPackSkillId } from '../../shared/skin/kit';
-import { isComputerUseKitInstalled } from '../computerUse/computerUseKit';
 import { cpRecursiveSync } from '../fsCompat';
 import { t } from '../i18n';
 import { getElectronNodeRuntimePath } from '../libs/coworkUtil';
@@ -1778,9 +1777,9 @@ export class SkillManager {
       userDirs.forEach(dir => {
         const skillId = path.basename(dir);
         if (builtInSkillIds.has(skillId)) return;
-        if (skillId === ComputerUseSkillId.BuiltIn && !isComputerUseKitInstalled(store)) {
-          return;
-        }
+        // Computer Use is owned by the DSH-native CUA provider now. Never
+        // surface the retired MCP skill copy in Vythra's catalog.
+        if (skillId === ComputerUseSkillId.BuiltIn) return;
         if (skillId === SkinPackSkillId.BuiltIn && !isSkinPackKitInstalled(store)) {
           return;
         }

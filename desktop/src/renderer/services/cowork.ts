@@ -631,6 +631,7 @@ class CoworkService {
         requestId: request.requestId,
         toolUseId: request.toolUseId ?? null,
         approval: request.approval,
+        ...(request.cuaApproval ? { cuaApproval: request.cuaApproval } : {}),
       }));
     });
     this.streamListenerCleanups.push(permissionCleanup);

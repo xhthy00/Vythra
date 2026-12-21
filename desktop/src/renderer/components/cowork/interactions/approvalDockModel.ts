@@ -47,7 +47,9 @@ export function isApprovalDockRequest(permission: CoworkPermissionRequest): bool
  * presents this request instead of the global blocking modal.
  */
 export function isInlineDockedPermission(permission: CoworkPermissionRequest): boolean {
-  return isQuestionDockRequest(permission) || isApprovalDockRequest(permission);
+  return Boolean(permission.cuaApproval)
+    || isQuestionDockRequest(permission)
+    || isApprovalDockRequest(permission);
 }
 
 /** Return session-scoped approval requests belonging to `sessionId`. */

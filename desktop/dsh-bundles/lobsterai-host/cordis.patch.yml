@@ -46,6 +46,24 @@
 - id: harness-dev-context
   disabled: true
 
+# DSH owns native Computer Use. Ask its provider to register the packaged
+# computer-use skill too; the legacy Vythra MCP skill is retired below.
+- id: ui-cua
+  config:
+    # Keep the user-facing default off even if a future DSH release flips its
+    # own schema default. The Vythra Settings toggle writes an explicit override.
+    enabled: false
+
+- id: cua-macos
+  config:
+    agentPreset: ptc
+    offerSkill: true
+
+- id: cua-windows
+  config:
+    agentPreset: ptc
+    offerSkill: true
+
 - id: deliverable-file-references
   disabled: true
 

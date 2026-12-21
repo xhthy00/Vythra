@@ -153,6 +153,15 @@ export const DshOpsAction = {
   ListPluginSkills: 'listPluginSkills',
   MemoryStats: 'memoryStats',
   ReapIdleSessions: 'reapIdleSessions',
+  GetComputerUseState: 'getComputerUseState',
+  SetComputerUseEnabled: 'setComputerUseEnabled',
+  SetComputerUseSystemInputBlocked: 'setComputerUseSystemInputBlocked',
+  SetComputerUseBlockAnimations: 'setComputerUseBlockAnimations',
+  RevokeComputerUseApplication: 'revokeComputerUseApplication',
+  RetryComputerUseApplication: 'retryComputerUseApplication',
+  GetComputerUseSessionApps: 'getComputerUseSessionApps',
+  RequestComputerUsePermission: 'requestComputerUsePermission',
+  OpenComputerUsePermissionSettings: 'openComputerUsePermissionSettings',
 } as const;
 export type DshOpsAction = typeof DshOpsAction[keyof typeof DshOpsAction];
 
@@ -393,6 +402,15 @@ export const DshHostIpc = {
   CopyCliShimCommand: 'dshHost:copyCliShimCommand',
   GetPermissionPreset: 'dshHost:getPermissionPreset',
   SetPermissionPreset: 'dshHost:setPermissionPreset',
+  GetComputerUseState: 'dshHost:getComputerUseState',
+  SetComputerUseEnabled: 'dshHost:setComputerUseEnabled',
+  SetComputerUseSystemInputBlocked: 'dshHost:setComputerUseSystemInputBlocked',
+  SetComputerUseBlockAnimations: 'dshHost:setComputerUseBlockAnimations',
+  RevokeComputerUseApplication: 'dshHost:revokeComputerUseApplication',
+  RetryComputerUseApplication: 'dshHost:retryComputerUseApplication',
+  GetComputerUseSessionApps: 'dshHost:getComputerUseSessionApps',
+  RequestComputerUsePermission: 'dshHost:requestComputerUsePermission',
+  OpenComputerUsePermissionSettings: 'dshHost:openComputerUsePermissionSettings',
 } as const;
 export type DshHostIpc = typeof DshHostIpc[keyof typeof DshHostIpc];
 

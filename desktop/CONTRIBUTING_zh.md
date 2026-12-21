@@ -86,6 +86,8 @@ CI 只对 PR 中改动过的 TypeScript 文件执行 lint。请确保你改动�
 并准备开发使用的 `vendor/dsh-runtime/current`。
 可用 `DSH_NPM_REGISTRY` 指定 npm registry，用 `DSH_FORCE_BUILD=1` 强制重建。
 
+构建还会从同一版本的 `dsh-cua-animations/native` 源码编译原生 CUA animator（Windows 需要 .NET 10 SDK，macOS 需要 Xcode/Swift）。运行时必须在目标操作系统上构建；缺少工具链或 animator 时构建会失败，避免发布一个被静默关闭指针和窗口提示的运行时。
+
 运行时在 `package-manager/pnpm` 中内置锁定版本的 pnpm。应用启动 DSH 时，
 通过 `runCli({ packageManager })` 指定这份 pnpm，用于安装 DSH 插件。
 Windows 上如果有内置 Git，应用会将 `resources/mingit/cmd` 加入插件安装进程的 `PATH`。

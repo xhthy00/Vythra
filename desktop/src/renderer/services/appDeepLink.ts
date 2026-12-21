@@ -36,6 +36,7 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, string> = {
   [SettingsTabId.Im]: 'imBot',
   [SettingsTabId.RemoteDevices]: 'remoteDeviceManagement',
   [SettingsTabId.BrowserWebAccess]: 'browserWebAccessTab',
+  [SettingsTabId.ComputerUse]: 'computerUseTab',
   [SettingsTabId.Email]: 'emailTab',
   [SettingsTabId.CoworkMemory]: 'coworkMemoryTitle',
   [SettingsTabId.CoworkDreaming]: 'coworkMemoryTabDreaming',

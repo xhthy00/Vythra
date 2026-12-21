@@ -1,12 +1,11 @@
-import { localThinkingLevelMap } from '../../../shared/providers/modelThinking';
 // Pure translators converting LobsterAI's SQLite provider & MCP server
 // configuration into the live in-memory payloads consumed by
 // `@lobsterai/dsh-bundle` (`syncProviders` and `syncMcpServers`).
 //
 // Zero Electron imports — directly testable under Vitest.
-
 import crypto from 'crypto';
 
+import { ComputerUseMcpServerName } from '../../../shared/computerUse/constants';
 import { DshMcpTransport } from '../../../shared/dshEngine/hostConstants';
 import { type McpToolFilter, normalizeMcpToolFilter } from '../../../shared/mcp/toolFilter';
 import {
@@ -31,6 +30,7 @@ import {
   resolveOpenClawThinkingLevel,
   supportsLobsterAIRequestOptionsV1,
 } from '../../../shared/providers';
+import { localThinkingLevelMap } from '../../../shared/providers/modelThinking';
 import type { McpOAuthManager } from '../../mcp/mcpOAuthManager';
 import { stripOpenAIEndpointSuffix } from '../providerSelection';
 import type {
@@ -812,6 +812,11 @@ export async function buildDshMcpServerSpecs(
 
   for (const rec of records) {
     if (!rec.enabled) continue;
+    // The legacy built-in Computer Use MCP server is replaced by DSH's native
+    // CUA provider. Never send it to DSH alongside cua_run_code/cua.
+    if (rec.id === ComputerUseMcpServerName.BuiltIn || rec.name === ComputerUseMcpServerName.BuiltIn) {
+      continue;
+    }
     const label = rec.name || rec.id || '<unnamed>';
     const toolCallTimeoutMs = normalizeDshTimeoutMs(rec.requestTimeoutMs);
     const startupTimeoutMs = normalizeDshTimeoutMs(rec.connectionTimeoutMs);

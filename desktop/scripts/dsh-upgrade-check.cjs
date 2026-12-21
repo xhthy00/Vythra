@@ -66,6 +66,9 @@ const REQUIRED_ECOSYSTEM_PACKAGES = [
   '@deepseek-ai/dsh-experimental-liveshare',
   '@deepseek-ai/dsh-plugin-manager',
   '@deepseek-ai/dsh-mcp-manager',
+  '@deepseek-ai/dsh-computer-use',
+  '@deepseek-ai/dsh-cua',
+  '@deepseek-ai/dsh-cua-animations',
 ];
 
 const FORBIDDEN_HEAVY_PREFIXES = [
@@ -93,6 +96,57 @@ function checkRuntimePackages() {
     const depPkg = path.join(RUNTIME_DIR, 'node_modules', ...dep.split('/'), 'package.json');
     if (!fs.existsSync(depPkg)) {
       fail(`Expected DSH ecosystem package missing: ${dep}`);
+    }
+  }
+
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    const cuaPackage = process.platform === 'darwin' ? 'dsh-cua-macos' : 'dsh-cua-windows';
+    const cuaRoot = path.join(RUNTIME_DIR, 'node_modules', '@deepseek-ai', cuaPackage);
+    if (!fs.existsSync(path.join(cuaRoot, 'package.json'))) {
+      fail(`Platform Computer Use provider missing: ${cuaPackage}`);
+    }
+    if (process.platform === 'win32') {
+      const helper = path.join(cuaRoot, 'native', 'bin', 'win-x64', 'dsh-cua-windows.exe');
+      if (!fs.existsSync(helper)) fail(`Windows Computer Use helper missing: ${helper}`);
+    } else {
+      const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+      const nativeDir = path.join(cuaRoot, 'native', 'bin', `darwin-${arch}`);
+      let receipt;
+      try {
+        receipt = JSON.parse(fs.readFileSync(path.join(nativeDir, 'current.json'), 'utf8'));
+      } catch {
+        fail(`macOS Computer Use helper receipt missing: ${nativeDir}`);
+      }
+      const helper = path.join(nativeDir, receipt?.bundle ?? '', 'DSH Computer Use.app', 'Contents', 'MacOS', 'dsh-cua-native');
+      if (!receipt?.bundle || !fs.existsSync(helper)) {
+        fail(`macOS Computer Use helper missing for ${arch}: ${helper}`);
+      }
+    }
+  }
+
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+    const platformDir = process.platform === 'win32' ? 'win32' : 'darwin';
+    const animatorDir = path.join(
+      RUNTIME_DIR, 'node_modules', '@deepseek-ai', 'dsh-cua-animations', 'native', 'bin',
+      `${platformDir}-${arch}`,
+    );
+    const animatorExe = path.join(animatorDir, process.platform === 'win32' ? 'dsh-cua-animator.exe' : 'dsh-cua-animator');
+    if (!fs.existsSync(animatorExe)) {
+      fail(`Native Computer Use animator missing for ${platformDir}-${arch}: ${animatorExe}`);
+    }
+    let record;
+    try {
+      record = JSON.parse(fs.readFileSync(path.join(animatorDir, 'dsh-cua-animator.json'), 'utf8'));
+    } catch {
+      fail(`Native Computer Use animator build record missing in ${animatorDir}`);
+    }
+    const actual = crypto.createHash('sha256').update(fs.readFileSync(animatorExe)).digest('hex');
+    if (record?.platform !== `${platformDir}-${arch}` || record?.sha256 !== actual) {
+      fail(`Native Computer Use animator integrity check failed: ${animatorExe}`);
+    }
+    if (process.platform === 'darwin' && !fs.existsSync(path.join(animatorDir, 'WindowBorder.metal'))) {
+      fail(`Native Computer Use animator macOS shader missing in ${animatorDir}`);
     }
   }
 
@@ -252,6 +306,16 @@ function checkDumpConfig(env) {
     fail('Expected edit progress protection in the active LobsterAI agent preset');
   }
 
+  for (const id of ['cua-windows', 'cua-macos']) {
+    const provider = byId.get(id);
+    if (!provider || provider.config?.offerSkill !== true || provider.config?.agentPreset !== 'ptc') {
+      fail(`Native Computer Use provider "${id}" must keep agentPreset=ptc and offerSkill=true`);
+    }
+  }
+  if (byId.get('ui-cua')?.config?.enabled === true) {
+    fail('Native Computer Use must not be enabled by default in the bundled profile');
+  }
+
   log(`--dump-config gate passed (${REQUIRED_DISABLED_IDS.length} disabled rows verified, ${REQUIRED_LOBSTER_PLUGIN_IDS.length} LobsterAI plugins verified, default preset=lobsterai).`);
 }
 
@@ -395,6 +459,61 @@ async function checkLiveBoot(env) {
       throw new Error('Authenticated DSH waterfall decision receipts unavailable');
     }
     log('All 8 LobsterAI Cordis plugins, correlated run evidence, and owner decision receipts verified.');
+
+    // Optional native Computer Use smoke check. Enable only where an interactive
+    // Windows desktop exists; the default config-check stays headless-safe.
+    if (process.env.DSH_CUA_SMOKE === '1' && process.platform === 'win32') {
+      const initial = await callOps('getComputerUseState');
+      if (!initial.ok || initial.result?.supported !== true || initial.result?.enabled !== false
+        || initial.result?.applied !== false) {
+        throw new Error(`Computer Use should start disabled: ${JSON.stringify(initial)}`);
+      }
+      const changed = await callOps('setComputerUseEnabled', { enabled: true });
+      if (!changed.ok || changed.result?.enabled !== true) {
+        throw new Error(`Could not enable Computer Use: ${JSON.stringify(changed)}`);
+      }
+      let running = changed;
+      const deadline = Date.now() + 30_000;
+      while (running?.result?.applied !== true && Date.now() < deadline) {
+        await delay(500);
+        running = await callOps('getComputerUseState');
+      }
+      if (running?.result?.applied !== true) {
+        throw new Error(`Computer Use provider did not become ready: ${JSON.stringify(running)}`);
+      }
+      if (running.result.animationsAvailable !== true) {
+        throw new Error(`Native Computer Use animator did not register: ${JSON.stringify(running)}`);
+      }
+      log('Native Computer Use enabled and cuaAccess ready.');
+      const systemInput = await callOps('setComputerUseSystemInputBlocked', { blocked: false });
+      if (!systemInput.ok || systemInput.result?.access?.systemInput?.blocked !== false) {
+        throw new Error(`Could not enable the system input policy: ${JSON.stringify(systemInput)}`);
+      }
+      const systemInputOff = await callOps('setComputerUseSystemInputBlocked', { blocked: true });
+      if (!systemInputOff.ok || systemInputOff.result?.access?.systemInput?.blocked !== true) {
+        throw new Error(`Could not restore the system input policy: ${JSON.stringify(systemInputOff)}`);
+      }
+      log('Native Computer Use system-input policy toggle verified.');
+      const animations = await callOps('setComputerUseBlockAnimations', { blocked: true });
+      if (!animations.ok || animations.result?.blockAnimations !== true) {
+        throw new Error(`Could not switch to reduced-motion indicators: ${JSON.stringify(animations)}`);
+      }
+      const animationsOn = await callOps('setComputerUseBlockAnimations', { blocked: false });
+      if (!animationsOn.ok || animationsOn.result?.blockAnimations !== false) {
+        throw new Error(`Could not restore animated Computer Use feedback: ${JSON.stringify(animationsOn)}`);
+      }
+      log('Native Computer Use animation preference toggle verified.');
+      const activity = await callOps('getComputerUseSessionApps', { sessionId: 'smoke-session-1' });
+      if (!activity.ok || !Array.isArray(activity.result)) {
+        throw new Error(`Could not read Computer Use session activity: ${JSON.stringify(activity)}`);
+      }
+      log('Native Computer Use session activity snapshot verified.');
+      const disabled = await callOps('setComputerUseEnabled', { enabled: false });
+      if (!disabled.ok || disabled.result?.enabled !== false) {
+        throw new Error(`Could not disable Computer Use again: ${JSON.stringify(disabled)}`);
+      }
+      log('Native Computer Use switch off verified.');
+    }
 
     // 4. Verify syncProviders hot-registers provider and exposes it via Typert models.catalog.
     const syncProv = await callOps('syncProviders', {

@@ -143,6 +143,9 @@ test('dsh-runtime maps into app.asar/dsh-runtime without .bin symlinks, maps, or
   expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/node_modules/koffi/build/koffi/win32_x64/koffi.node'), dummyStat)).toBe(true);
   expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/node_modules/node-pty/lib/index.js'), dummyStat)).toBe(true);
   expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-sandbox-windows-acl/lib/acl.ps1'), dummyStat)).toBe(true);
+  expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-cua-macos/native/bin/darwin-arm64/bundle-hash/DSH Computer Use.app/Contents/MacOS/dsh-cua-native'), dummyStat)).toBe(true);
+  expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-cua-animations/native/bin/darwin-arm64/dsh-cua-animator'), dummyStat)).toBe(true);
+  expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-cua-animations/native/bin/win32-x64/dsh-cua-animator.exe'), dummyStat)).toBe(true);
   // Pure JS runtime files stay packed inside app.asar.
   expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/lib/bin.js'), dummyStat)).toBe(false);
   expect(unpackFilter(path.join(root, 'vendor/dsh-runtime/current/package.json'), dummyStat)).toBe(false);

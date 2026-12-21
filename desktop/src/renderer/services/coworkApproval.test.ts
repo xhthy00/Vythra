@@ -334,3 +334,39 @@ test('a DSH approval remains submittable on desktop after its remote expiry wind
   expect(await coworkService.respondToPermission(dshApproval.requestId, allow)).toBe(true);
   expect(respondToPermission).toHaveBeenCalledTimes(1);
 });
+
+test('a streamed DSH CUA approval keeps its structured intent for the dedicated card', () => {
+  let receive!: (event: { sessionId: string; request: CoworkPermissionRequest }) => void;
+  const noop = () => () => undefined;
+  vi.stubGlobal('window', { electron: { cowork: {
+    onStreamMessage: noop, onStreamMessageUpdate: noop, onStreamComplete: noop,
+    onStreamError: noop, onSessionsChanged: noop,
+    onStreamPermission: (listener: typeof receive) => { receive = listener; return () => undefined; },
+    onStreamPermissionDismiss: noop,
+  } } });
+  (coworkService as unknown as { setupStreamListeners: () => void }).setupStreamListeners();
+  const cuaApproval = {
+    questionId: 'cua-app-access',
+    question: 'Allow computer use to control Google Chrome?',
+    detail: 'The agent can view and operate this app.',
+    subjectName: 'Google Chrome',
+    allowRemember: true,
+    labels: {
+      allow: 'Allow for this session',
+      deny: 'Deny',
+      allowAlways: 'Always allow',
+      denyAlways: 'Always deny',
+    },
+  };
+  receive({
+    sessionId: 's',
+    request: {
+      requestId: 'dsh-question:cua-1',
+      sessionId: 's',
+      toolName: 'AskUserQuestion',
+      toolInput: {},
+      cuaApproval,
+    },
+  });
+  expect(store.getState().cowork.pendingPermissions[0]).toMatchObject({ cuaApproval });
+});

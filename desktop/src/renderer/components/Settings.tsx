@@ -84,6 +84,7 @@ import {
   AboutOpenSourceStarPrompt,
 } from './settings/AboutOpenSource';
 import BrowserWebAccessSettings from './settings/BrowserWebAccessSettings';
+import ComputerUseSettings from './settings/ComputerUseSettings';
 import { hasCloudSyncAttention } from './settings/CloudSyncSettingsCard';
 import DataMigrationDialogs from './settings/DataMigrationDialogs';
 import DataMigrationRestoreReportCard from './settings/DataMigrationRestoreReportCard';
@@ -4072,6 +4073,7 @@ const Settings: React.FC<SettingsProps> = ({
       { key: SettingsTabId.Model,            label: i18nService.t('settingsCustomModel'),   icon: <CubeIcon className="h-5 w-5" /> },
       { key: SettingsTabId.CoworkMemory,     label: i18nService.t('coworkMemoryTitle'),     icon: <BrainIcon className="h-5 w-5" /> },
       { key: SettingsTabId.BrowserWebAccess, label: i18nService.t('browserWebAccessTab'),   icon: <GlobeAltIcon className="h-5 w-5" /> },
+      { key: SettingsTabId.ComputerUse,      label: i18nService.t('computerUseTab'),         icon: <CpuChipIcon className="h-5 w-5" /> },
       { key: SettingsTabId.Im,               label: i18nService.t('imBot'),                 icon: <ChatBubbleLeftIcon className="h-5 w-5" /> },
       { key: SettingsTabId.RemoteDevices, label: i18nService.t('remoteDeviceManagement'), icon: <RemoteControlIcon className="h-5 w-5" /> },
       { key: SettingsTabId.Email,            label: i18nService.t('emailTab'),              icon: <EnvelopeIcon className="h-5 w-5" /> },
@@ -4978,6 +4980,9 @@ const Settings: React.FC<SettingsProps> = ({
             onRegisterDirtyGuard={registerDirtyGuard}
           />
         );
+
+      case 'computerUse':
+        return <ComputerUseSettings />;
 
       case 'model':
         return (

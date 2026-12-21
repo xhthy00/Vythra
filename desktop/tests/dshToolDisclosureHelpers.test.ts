@@ -42,7 +42,9 @@ describe('tool-disclosure-helpers', () => {
   test('classifies built-in progressive MCP prefixes and scoped host tools while leaving custom MCP & built-ins ungated', async () => {
     const h = await loadHelpers();
 
-    expect(h.resolveCapabilityForToolName('mcp__computer-use__desktop_click')).toBe('computer-use');
+    expect(h.resolveCapabilityForToolName('cua_run_code')).toBe('computer-use');
+    expect(h.resolveCapabilityForToolName('cua')).toBe('computer-use');
+    expect(h.resolveCapabilityForToolName('mcp__computer-use__desktop_click')).toBeNull();
     expect(h.resolveCapabilityForToolName('mcp__lobster-browser__browser_navigate')).toBe('browser');
     expect(h.resolveCapabilityForToolName('mcp__lobster-word__word_edit')).toBe('word');
     expect(h.resolveCapabilityForToolName('mcp__lobster-excel__excel_read')).toBe('excel');
@@ -86,7 +88,8 @@ describe('tool-disclosure-helpers', () => {
       'mcp__lobster-word__word_write',
       'mcp__lobster-word__word_read',
       'mcp__lobster-browser__navigate',
-      'mcp__computer-use__screenshot',
+      'cua_run_code',
+      'cua',
     ];
 
     expect(h.hasAnyProgressiveToolMounted(mounted)).toBe(true);
@@ -94,7 +97,8 @@ describe('tool-disclosure-helpers', () => {
 
     // Nothing unlocked yet: all built-in progressive MCP tools are denied, custom MCP stays visible.
     expect(h.computeDeniedProgressiveTools(mounted, new Set())).toEqual([
-      'mcp__computer-use__screenshot',
+      'cua',
+      'cua_run_code',
       'mcp__lobster-browser__navigate',
       'mcp__lobster-word__word_read',
       'mcp__lobster-word__word_write',
@@ -102,7 +106,8 @@ describe('tool-disclosure-helpers', () => {
 
     // Unlock word: word tools are admitted, others remain denied.
     expect(h.computeDeniedProgressiveTools(mounted, new Set(['word']))).toEqual([
-      'mcp__computer-use__screenshot',
+      'cua',
+      'cua_run_code',
       'mcp__lobster-browser__navigate',
     ]);
 
@@ -113,8 +118,9 @@ describe('tool-disclosure-helpers', () => {
     expect(h.groupMountedProgressiveTools(mounted)).toEqual({
       word: ['mcp__lobster-word__word_read', 'mcp__lobster-word__word_write'],
       browser: ['mcp__lobster-browser__navigate'],
-      'computer-use': ['mcp__computer-use__screenshot'],
+      'computer-use': ['cua', 'cua_run_code'],
     });
+    expect(h.listMountedToolsForCapability(mounted, 'computer-use')).toEqual(['cua', 'cua_run_code']);
   });
 
   test('normalizes capability IDs and recovers admitted capabilities from resumed session headers', async () => {
@@ -128,8 +134,9 @@ describe('tool-disclosure-helpers', () => {
       { name: 'mcp__custom-server__ping' },
       { name: 'mcp__lobster-browser__click' },
       { name: 'mcp__lobster-excel__write_cell' },
+      { name: 'cua_run_code' },
     ]);
-    expect(admitted.sort()).toEqual(['browser', 'excel']);
+    expect(admitted.sort()).toEqual(['browser', 'computer-use', 'excel']);
   });
 
   test('combines progressive denials with user toolFilter denials and never lets unlock override user filters', async () => {

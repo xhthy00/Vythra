@@ -22,7 +22,7 @@ const { spawnSync } = require('child_process');
 const { resolveTarCommand } = require('./dsh-tar.cjs');
 
 const LOG_TAG = '[build-dsh-runtime]';
-const BUILDER_VERSION = 4;
+const BUILDER_VERSION = 5;
 
 function log(message) {
   console.log(`${LOG_TAG} ${message}`);
@@ -315,6 +315,9 @@ const patchesDir = path.join(rootDir, 'scripts', 'dsh-patches', dshVersion);
 // Mirrors DSH_PNPM_PACKAGE_RELPATH in src/main/libs/dshRuntime.ts.
 const PNPM_PACKAGE_RELPATH = 'package-manager/pnpm';
 const pnpmPackageDir = path.join(outDir, ...PNPM_PACKAGE_RELPATH.split('/'));
+const CUA_ANIMATIONS_PACKAGE_DIR = path.join(
+  outDir, 'node_modules', '@deepseek-ai', 'dsh-cua-animations',
+);
 
 function runOrFail(command, args, options, description) {
   // `tar` is resolved to an absolute path by the caller, so it never needs a shell.
@@ -345,6 +348,108 @@ function computePatchHash() {
   return hash.digest('hex');
 }
 
+function getCuaAnimatorTarget() {
+  if (target.platform !== 'win32' && target.platform !== 'darwin') return null;
+  return {
+    platform: target.platform === 'win32' ? 'win32' : 'darwin',
+    arch: target.arch,
+    dir: path.join(CUA_ANIMATIONS_PACKAGE_DIR, 'native', 'bin',
+      `${target.platform === 'win32' ? 'win32' : 'darwin'}-${target.arch}`),
+    executable: target.platform === 'win32' ? 'dsh-cua-animator.exe' : 'dsh-cua-animator',
+  };
+}
+
+function validateCuaAnimatorArtifacts() {
+  const animator = getCuaAnimatorTarget();
+  if (!animator) return null;
+  const executablePath = path.join(animator.dir, animator.executable);
+  const recordPath = path.join(animator.dir, 'dsh-cua-animator.json');
+  if (!fs.existsSync(executablePath)) {
+    fail(
+      `DSH CUA animator is missing for ${targetId}: ${executablePath}. `
+      + 'Install the platform build toolchain (Windows: .NET 10 SDK; macOS: Xcode/Swift) '
+      + 'and rebuild the runtime on the target OS.',
+    );
+  }
+  let record;
+  try {
+    record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+  } catch (error) {
+    fail(`Cannot read DSH CUA animator build record ${recordPath}: ${error.message}`);
+  }
+  const expectedPlatform = `${animator.platform}-${animator.arch}`;
+  if (record?.platform !== expectedPlatform) {
+    fail(`DSH CUA animator record platform mismatch: expected ${expectedPlatform}, got ${JSON.stringify(record?.platform)}`);
+  }
+  const actualSha256 = crypto.createHash('sha256').update(fs.readFileSync(executablePath)).digest('hex');
+  if (record?.sha256 !== actualSha256) {
+    fail(`DSH CUA animator integrity check failed: ${executablePath}`);
+  }
+  if (target.platform === 'darwin') {
+    const shaderPath = path.join(animator.dir, 'WindowBorder.metal');
+    if (!fs.existsSync(shaderPath)) {
+      fail(`DSH CUA animator macOS shader is missing: ${shaderPath}`);
+    }
+  }
+  return { ...animator, executablePath, sha256: actualSha256 };
+}
+
+function isCuaAnimatorComplete() {
+  const animator = getCuaAnimatorTarget();
+  if (!animator) return true;
+  try {
+    const executablePath = path.join(animator.dir, animator.executable);
+    const record = JSON.parse(fs.readFileSync(path.join(animator.dir, 'dsh-cua-animator.json'), 'utf8'));
+    if (record?.platform !== `${animator.platform}-${animator.arch}` || !fs.existsSync(executablePath)) return false;
+    if (target.platform === 'darwin' && !fs.existsSync(path.join(animator.dir, 'WindowBorder.metal'))) return false;
+    return record.sha256 === crypto.createHash('sha256').update(fs.readFileSync(executablePath)).digest('hex');
+  } catch {
+    return false;
+  }
+}
+
+/** Build the DSH-owned native border/pointer overlay from the matching runtime source. */
+function buildCuaAnimator() {
+  const animator = getCuaAnimatorTarget();
+  if (!animator) return;
+  if (process.platform !== target.platform) {
+    fail(
+      `Cannot build the DSH CUA animator for ${targetId} on ${process.platform}. `
+      + 'Run this runtime target on its native build platform.',
+    );
+  }
+  const buildScript = path.join(CUA_ANIMATIONS_PACKAGE_DIR, 'native', 'build.mjs');
+  if (!fs.existsSync(buildScript)) {
+    fail(`DSH CUA animator source build script is missing: ${buildScript}`);
+  }
+  const buildEnv = {
+    ...installEnv,
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+    DOTNET_NOLOGO: '1',
+  };
+  log(`Building DSH CUA animator from ${dshVersion} source for ${animator.platform}-${animator.arch}...`);
+  const probe = spawnSync(process.execPath, [buildScript, '--check-toolchain'], {
+    cwd: CUA_ANIMATIONS_PACKAGE_DIR,
+    env: buildEnv,
+    stdio: 'inherit',
+  });
+  if (probe.error || probe.status !== 0) {
+    fail(
+      `DSH CUA animator toolchain is unavailable on ${process.platform}. `
+      + 'Install .NET 10 SDK on Windows or the Xcode/Swift toolchain on macOS, then rebuild.',
+    );
+  }
+  const result = spawnSync(process.execPath, [buildScript, '--arch', target.arch], {
+    cwd: CUA_ANIMATIONS_PACKAGE_DIR,
+    env: buildEnv,
+    stdio: 'inherit',
+  });
+  if (result.error) fail(`DSH CUA animator build failed to start: ${result.error.message}`);
+  if (result.status !== 0) fail(`DSH CUA animator build exited with code ${result.status}`);
+  const verified = validateCuaAnimatorArtifacts();
+  log(`Built DSH CUA animator (${verified.sha256.slice(0, 12)}) at ${path.relative(rootDir, verified.executablePath)}`);
+}
+
 function listPatchFileNames() {
   if (!fs.existsSync(patchesDir)) return [];
   return fs
@@ -363,7 +468,8 @@ function isRuntimeComplete() {
     fs.existsSync(path.join(outDir, 'node_modules')) &&
     (!sharedZodVersion || fs.existsSync(path.join(outDir, 'node_modules', 'zod', 'package.json'))) &&
     fs.existsSync(path.join(outDir, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist', 'index.html')) &&
-    fs.existsSync(path.join(pnpmPackageDir, 'package.json'))
+    fs.existsSync(path.join(pnpmPackageDir, 'package.json')) &&
+    isCuaAnimatorComplete()
   );
 }
 
@@ -465,6 +571,12 @@ if (firstInstall.status !== 0) {
   warn('npm install failed; retrying with --legacy-peer-deps');
   runOrFail('npm', [...installArgs, '--legacy-peer-deps'], { cwd: outDir, env: installEnv }, 'npm install (legacy peer deps)');
 }
+
+// [4b/7] Build DSH's native CUA border/pointer overlay from the same source
+// version as the runtime. npm packages omit native/bin; DSH's own Desktop
+// packaging supplies it. Without this binary dsh-cua-animations silently
+// returns and users never see the pointer or window feedback.
+buildCuaAnimator();
 
 // [5/7] Bundle the pinned pnpm. `dsh web` started directly hands pnpm
 // operations to `pnpm` on PATH, which GUI-launched apps do not have; the app
@@ -726,6 +838,7 @@ function pruneRuntime() {
 }
 
 function verifyRuntimeLayout() {
+  validateCuaAnimatorArtifacts();
   const mustExist = [
     ['lib/bin.js', 'CLI entry'],
     ['node_modules', 'dependency tree'],

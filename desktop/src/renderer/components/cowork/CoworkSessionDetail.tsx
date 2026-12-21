@@ -289,6 +289,8 @@ import {
   getSessionApprovalDockRequests,
   isInlineDockedPermission,
 } from './interactions/approvalDockModel';
+import CuaActivityBar from './interactions/CuaActivityBar';
+import CuaApprovalDock from './interactions/CuaApprovalDock';
 import QuestionDock from './interactions/QuestionDock';
 import LazyRenderTurn from './LazyRenderTurn';
 import { buildMediaTaskPresentations } from './mediaTaskPresentation';
@@ -8108,7 +8110,9 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
           </button>
         )}
         <div className={COWORK_DETAIL_CONTENT_CLASS}>
+          <CuaActivityBar sessionId={dshSessionId} />
           <ApprovalDock sessionId={currentSession.id} permissions={pendingPermissions} />
+          <CuaApprovalDock sessionId={currentSession.id} permissions={pendingPermissions} />
           <QuestionDock sessionId={currentSession.id} permissions={pendingPermissions} />
         </div>
         {recoveryPresentation.primaryNoticeKey && recoveryActions && (

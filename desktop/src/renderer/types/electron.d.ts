@@ -504,6 +504,7 @@ interface CoworkPermissionRequest {
   requestId: string;
   toolUseId?: string | null;
   approval?: ApprovalState;
+  cuaApproval?: import('../../shared/computerUse/native').CuaApprovalRequest;
 }
 
 type OpenClawEnginePhase = SharedOpenClawEnginePhase;
@@ -2648,6 +2649,21 @@ interface IElectronAPI {
       startedAt: number | null;
       restartCount: number;
     } | null>;
+    getComputerUseState: () => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    setComputerUseEnabled: (enabled: boolean) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    setComputerUseSystemInputBlocked: (blocked: boolean) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    setComputerUseBlockAnimations: (blocked: boolean) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    revokeComputerUseApplication: (id: string) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    retryComputerUseApplication: (id: string) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    getComputerUseSessionApps: (sessionId: string) => Promise<import('../../shared/computerUse/native').ComputerUseSessionAppsResponse>;
+    requestComputerUsePermission: (
+      permission: import('../../shared/computerUse/native').CuaSystemPermission,
+      locale: string,
+    ) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
+    openComputerUsePermissionSettings: (
+      permission: import('../../shared/computerUse/native').CuaSystemPermission,
+      locale: string,
+    ) => Promise<import('../../shared/computerUse/native').ComputerUseStateResponse>;
     restart: () => Promise<{ ok: boolean; error?: string }>;
     getWebUrl: () => Promise<{ ok: boolean; url?: string | null; error?: string }>;
     openEcosystemView: (routeHash?: string) => Promise<{ ok: boolean; url?: string; error?: string }>;

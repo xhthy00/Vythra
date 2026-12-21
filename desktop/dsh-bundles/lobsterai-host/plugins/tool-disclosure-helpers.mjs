@@ -19,7 +19,9 @@ const GOAL_TOOL_NAME_SET = new Set(GOAL_TOOL_NAMES);
 export const PROGRESSIVE_TOOL_GROUPS = Object.freeze([
   {
     id: 'computer-use',
-    prefix: 'mcp__computer-use__',
+    // DSH-native CUA exposes cua_run_code to Vythra's lobsterai preset and raw
+    // cua to an Agent running the ptc preset. The legacy MCP prefix is retired.
+    toolNames: ['cua_run_code', 'cua'],
     skills: ['computer-use'],
     label: '桌面键鼠与窗口自动化（仅限用户明确要求操控桌面软件时启用，严禁用于预览或校验文档）',
   },

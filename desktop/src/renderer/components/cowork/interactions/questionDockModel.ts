@@ -65,6 +65,9 @@ const pluginQuestionId = (question: Record<string, unknown>, index: number): str
  * payloads). Anything that returns null keeps using the global modal.
  */
 export function permissionDockRequest(permission: CoworkPermissionRequest): DockRequest | null {
+  // Structured CUA permission intents use their own local card. They must not
+  // be presented as generic questions (which allow free text and skipping).
+  if (permission.cuaApproval) return null;
   const native = permission.toolName === OpenClawQuestion.ToolName;
   if (!native && permission.toolName !== ASK_USER_QUESTION_TOOL_NAME) return null;
   const record = native ? parseOpenClawQuestionRecord(permission.toolInput) : null;

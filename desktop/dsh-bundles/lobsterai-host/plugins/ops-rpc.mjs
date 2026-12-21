@@ -25,6 +25,17 @@ import { interruptedTurnClosers } from '@deepseek-ai/dsh-session';
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store';
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths';
 import { attachSessionToWorkspace, createAgentWorkspaceSync } from './agent-workspace-sync.mjs';
+import {
+  getComputerUseState,
+  getComputerUseSessionApps,
+  openComputerUsePermissionSettings,
+  requestComputerUsePermission,
+  retryComputerUseApplication,
+  revokeComputerUseApplication,
+  setComputerUseBlockAnimations,
+  setComputerUseEnabled,
+  setComputerUseSystemInputBlocked,
+} from './cua-settings.mjs';
 import { createMcpSseBridge } from './mcp-sse-bridge.mjs';
 import { reconcileMcpServers } from './mcp-sync-helpers.mjs';
 import { normalizeMcpToolFilter } from './mcp-tool-filter-helpers.mjs';
@@ -410,6 +421,57 @@ export function apply(ctx) {
               memoryEnabled: state.memoryEnabled !== false,
             });
           }
+
+          case 'getComputerUseState':
+            return jsonResponse({ ok: true, result: await getComputerUseState(ctx) });
+
+          case 'setComputerUseEnabled':
+            return jsonResponse({
+              ok: true,
+              result: await setComputerUseEnabled(ctx, payload?.enabled),
+            });
+
+          case 'setComputerUseSystemInputBlocked':
+            return jsonResponse({
+              ok: true,
+              result: await setComputerUseSystemInputBlocked(ctx, payload?.blocked),
+            });
+
+          case 'setComputerUseBlockAnimations':
+            return jsonResponse({
+              ok: true,
+              result: await setComputerUseBlockAnimations(ctx, payload?.blocked),
+            });
+
+          case 'revokeComputerUseApplication':
+            return jsonResponse({
+              ok: true,
+              result: await revokeComputerUseApplication(ctx, payload?.id),
+            });
+
+          case 'retryComputerUseApplication':
+            return jsonResponse({
+              ok: true,
+              result: await retryComputerUseApplication(ctx, payload?.id),
+            });
+
+          case 'getComputerUseSessionApps':
+            return jsonResponse({
+              ok: true,
+              result: await getComputerUseSessionApps(ctx, payload?.sessionId),
+            });
+
+          case 'requestComputerUsePermission':
+            return jsonResponse({
+              ok: true,
+              result: await requestComputerUsePermission(ctx, payload?.permission, payload?.locale),
+            });
+
+          case 'openComputerUsePermissionSettings':
+            return jsonResponse({
+              ok: true,
+              result: await openComputerUsePermissionSettings(ctx, payload?.permission, payload?.locale),
+            });
 
           case 'syncProviders': {
             if (!state.syncProviders) {

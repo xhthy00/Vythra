@@ -3,6 +3,11 @@ import { EventEmitter } from 'events';
 
 import { StagedAttachmentKind } from '../../../shared/attachments/constants';
 import type { CoworkStagedAttachmentInput } from '../../../shared/attachments/types';
+import {
+  type CuaApprovalDecision,
+  type CuaApprovalRequest,
+  resolveDshCuaApprovalLabel,
+} from '../../../shared/computerUse/native';
 import { ASK_USER_QUESTION_TOOL_NAME, CoworkForkMode } from '../../../shared/cowork/constants';
 import {
   buildCoworkImageAttachmentPreviews,
@@ -803,6 +808,7 @@ export class DshSideChatManager extends EventEmitter {
       callId: string | null,
       parentSessionId: string,
     ) => Record<string, unknown>,
+    cuaApproval?: CuaApprovalRequest,
   ): Promise<DshWaterfallOutcome> {
     const requestId = `${kind === 'approval' ? DSH_APPROVAL_REQUEST_ID_PREFIX : DSH_QUESTION_REQUEST_ID_PREFIX}sc-${evt.eventId}`;
     const toolName = kind === 'approval'
@@ -820,6 +826,7 @@ export class DshSideChatManager extends EventEmitter {
       toolName,
       toolInput,
       toolUseId: callId,
+      ...(cuaApproval ? { cuaApproval } : {}),
     };
 
     return new Promise<DshWaterfallOutcome>((resolve) => {
@@ -855,7 +862,33 @@ export class DshSideChatManager extends EventEmitter {
     if (!pending || pending.sideChatId !== sideChatId) return false;
     this.pendingInteractions.delete(requestId);
 
-    if (pending.kind === 'approval') {
+    if (pending.request.cuaApproval) {
+      if (result.behavior !== 'allow') {
+        pending.resolve({
+          kind: 'rejected',
+          error: { name: 'UserQuestionError', code: 'ASK_CANCELLED', message: 'The Computer Use permission request was declined.' },
+        });
+      } else {
+        const updated = result.updatedInput ?? {};
+        const action = updated.cuaApprovalAction;
+        if (action !== 'allow' && action !== 'deny') {
+          pending.resolve({
+            kind: 'rejected',
+            error: { name: 'UserQuestionError', code: 'BAD_ANSWER', message: 'Expected a Computer Use approval decision.' },
+          });
+        } else {
+          const label = resolveDshCuaApprovalLabel(
+            pending.request.cuaApproval,
+            action as CuaApprovalDecision,
+            updated.cuaApprovalRemember === true,
+          );
+          pending.resolve({
+            kind: 'result',
+            value: { answers: [{ id: pending.request.cuaApproval.questionId, selected: [label] }] },
+          });
+        }
+      }
+    } else if (pending.kind === 'approval') {
       const outcomeValue = result.behavior === 'allow' ? 'allowed-once' : 'rejected';
       pending.resolve({ kind: 'result', value: outcomeValue });
     } else if (result.behavior !== 'allow') {
