@@ -26,6 +26,12 @@ if (!fs.existsSync(targetRuntimeDir)) {
   fail(`Target runtime does not exist: ${targetRuntimeDir}`);
 }
 
+if (targetId === 'win-x64') {
+  require('node:child_process').execFileSync(process.execPath, [
+    path.join(rootDir, 'app-cast/build.cjs'), targetRuntimeDir,
+  ], { stdio: 'inherit' });
+}
+
 try {
   const stat = fs.lstatSync(currentRuntimeDir);
   if (stat.isSymbolicLink()) {

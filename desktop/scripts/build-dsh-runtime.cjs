@@ -298,7 +298,7 @@ const dshVersion = dshMeta.version;
 const dshPackage = dshMeta.npm;
 // This release's Cordis plugins require the same exact Zod version. Pin it at
 // the runtime root so the plugins load a single copy during startup.
-const sharedZodVersion = dshVersion === '0.3.0-rc.2' ? '4.6.6' : null;
+const sharedZodVersion = ['0.3.0-rc.2', '0.3.0-rc.4'].includes(dshVersion) ? '4.6.6' : null;
 // Exact pnpm release bundled for dsh's plugin manager. Keep it on the major the
 // upstream repo pins in its own packageManager field: the manager reads pnpm 11
 // settings (allowBuilds) and output formats.

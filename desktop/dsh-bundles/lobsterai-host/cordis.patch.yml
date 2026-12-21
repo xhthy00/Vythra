@@ -230,6 +230,9 @@
               searchMaxQueries: 4
               searchTimeoutMs: 60000
 
+    - id: vythra-app-cast
+      name: './plugins/app-cast.mjs'
+
     - id: lobster-log-forwarder
       name: './plugins/log-forwarder.mjs'
 

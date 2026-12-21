@@ -86,6 +86,10 @@
   ],
   "extraResources": [
     {
+      "from": "app-cast/upstream/LICENSE",
+      "to": "licenses/DeepSeek-App-Cast.txt"
+    },
+    {
       "from": "resources/word-licenses",
       "to": "licenses/word",
       "filter": ["NOTICE.txt", "manifest.json"]
@@ -316,6 +320,8 @@
   "npmRebuild": false,
   "includeSubNodeModules": true,
   "asarUnpack": [
+    "vendor/dsh-runtime/current/lib/native/**",
+    "vendor/dsh-runtime/current/node_modules/@deepseek-ai/dsh-app-cast/native/bin/**",
     "dist-electron/remote*Worker.{js,cjs}",
     "node_modules/@img/**",
     "node_modules/@koromix/**",

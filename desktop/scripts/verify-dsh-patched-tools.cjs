@@ -33,18 +33,32 @@ async function verifyPatchedTools(runtime) {
     // Only exercise rejection paths. No shell executor is installed.
     let tool;
     let cwd = dir;
-    pwsh.apply({
+    const ctx = {
       shell: {},
       tools: { register(definition) { tool = definition; } },
       workingDirectory: { ensure: async () => cwd },
       systemPrompt: { section() {}, getSectionOrder: () => 0 },
-    }, { enableRunInBackground: false });
+    };
+    pwsh.apply(ctx, { enableRunInBackground: false });
     const args = { command: 'Get-Location', description: 'Report current directory' };
     const exec = { agent: {}, arguments: args, signal: new AbortController().signal };
     assert.equal(await tool[Symbol.for('lobsterai.pwshApproval.v1')](exec), dir);
     await assert.rejects(tool.execute({ ...args, command: 'Get-Date' }, exec), /arguments changed after approval/);
     cwd = path.dirname(dir);
     await assert.rejects(tool.execute(args, exec), /working directory changed after approval/);
+
+    // rc.4 keeps description in the model schema but accepts calls without it.
+    const bash = await load('dsh-tool-bash');
+    bash.apply({ ...ctx, inject() {} }, { enableRunInBackground: false });
+    assert.deepEqual(tool.parameters.required, ['description', 'command']);
+    cwd = dir;
+    const command = { command: 'pwd' };
+    const call = { ...exec, arguments: command };
+    assert.equal(await tool[Symbol.for('lobsterai.bashApprovalWorkdir.v1')](call), dir);
+    assert.equal(tool[Symbol.for('lobsterai.bashEscalationArguments.v1')](call), true);
+    await assert.rejects(tool.execute({ command: 'date' }, call), /arguments changed after sandbox approval/);
+    cwd = path.dirname(dir);
+    await assert.rejects(tool.execute(command, call), /working directory changed after approval/);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

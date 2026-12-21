@@ -282,6 +282,7 @@ import { type ShellGetBrowserAppsInput, ShellIpc, ShellOpenFailureReason } from 
 import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
 import { AgentManager } from './agentManager';
+import { registerAppCast } from './libs/dsh/appCast';
 import { APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
 import {
   createLocalFileProtocolResponse,
@@ -2386,6 +2387,11 @@ let imCommandModelBridge: {
 } | null = null;
 
 let dshBootstrap: DshBootstrap | null = null;
+const appCast = process.platform === 'win32' && process.arch === 'x64' && !disableGpu
+  ? registerAppCast(() => mainWindow, id => {
+    if (!canViewCoworkSession(id)) return null;
+    return dshBootstrap?.runtimeAdapter.resolveExistingDshSessionId(id) ?? null;
+  }) : undefined;
 let processMemoryMonitor: ProcessMemoryMonitor | null = null;
 let coworkEngineRouter: CoworkEngineRouter | null = null;
 let agentBrowserHost: AgentBrowserHost | null = null;
@@ -2848,6 +2854,12 @@ const getDshBootstrap = (): DshBootstrap => {
       if (server.registryId !== 'connector-github') continue;
       const token = dshBootstrap.mcpOAuthManager.getToken(server.id);
       if (token && !token.githubAppSlug) dshBootstrap.mcpOAuthManager.deleteToken(server.id);
+    }
+    if (appCast) {
+      appCast.bind(dshBootstrap.hostManager, dshBootstrap.runtimeDir);
+      dshBootstrap.runtimeAdapter.on('sessionStatus', (id: string, status: string) => {
+        if (status === 'running') appCast.turnStarted(id);
+      });
     }
     dshBootstrap.hostManager.on('connectionChange', () => {
       if (dshBootstrap?.hostManager.getDisconnectedAt() !== null) {
@@ -16658,6 +16670,7 @@ if (!gotTheLock) {
 
     // 处理渲染进程崩溃或退出
     mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      appCast?.reset();
       authCallbackRouter.markRendererUnavailable();
       console.error('Window render process gone:', details);
       scheduleReload('webContents-crashed');
@@ -16705,6 +16718,7 @@ if (!gotTheLock) {
     });
     mainWindow.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
       if (isMainFrame && !isInPlace) {
+        appCast?.reset();
         isOpenSessionFromNotificationReady = false;
       }
       authCallbackRouter.handleNavigationStarted({ isMainFrame, isInPlace });
@@ -16720,6 +16734,7 @@ if (!gotTheLock) {
 
     // 当窗口关闭时，清除引用
     mainWindow.on('closed', () => {
+      appCast?.reset();
       developmentLoadRecovery?.dispose();
       clearLoadWatchdog();
       clearTimeout(showFallbackTimer);

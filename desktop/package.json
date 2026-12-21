@@ -7,7 +7,7 @@
   "license": "MIT",
   "version": "0.3.0-rc2-1220",
   "dsh": {
-    "version": "0.3.0-rc.2",
+    "version": "0.3.0-rc.4",
     "npm": "@deepseek-ai/dsh",
     "pnpm": "11.28.5",
     "runtimes": {}
@@ -30,7 +30,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "preview": "vite preview",
-    "compile:electron": "tsc --project electron-tsconfig.json",
+    "compile:electron": "tsc --project electron-tsconfig.json && node app-cast/build.cjs",
     "build:skill:email": "cd SKILLs/imap-smtp-email && npm install --production",
     "build:skills": "npm run build:skill:email",
     "start:electron": "cross-env NODE_ENV=development ELECTRON_START_URL=http://localhost:5175 electron .",
@@ -69,6 +69,7 @@
     "dsh:runtime:url": "node scripts/set-dsh-runtime-url.cjs",
     "dsh:runtime:verify-urls": "node scripts/verify-dsh-runtime-urls.cjs",
     "dsh:e2e": "node scripts/e2e-dsh-foundation.cjs",
+    "dsh:cast:test": "npm run compile:electron && node scripts/run-app-cast-test.cjs",
     "regenerate:icon": "bash scripts/regenerate-mac-icon.sh",
     "fix:mac-icon": "bash scripts/fix-mac-icon-display.sh",
     "verify:word-licenses": "node scripts/word-third-party-notices.cjs",

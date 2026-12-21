@@ -11,7 +11,7 @@ type Block = {
 };
 type Message = { role: 'tool' | 'user'; content: Block[] };
 const { projectRepeatedImageReads: project, collectImageOffloadTargets: collect } = createRequire(import.meta.url)(
-  '../scripts/dsh-patches/0.3.0-rc.2/14-reuse-read-images.cjs',
+  '../scripts/dsh-patches/0.3.0-rc.4/14-reuse-read-images.cjs',
 ) as {
   projectRepeatedImageReads: (messages: Message[]) => Message[];
   collectImageOffloadTargets: (

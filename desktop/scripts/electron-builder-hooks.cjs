@@ -353,6 +353,7 @@ function verifyPackagedDshRuntimeAsar(resourcesDir, { isWindows = false } = {}) 
   for (const rel of [
     'dsh-runtime/package.json',
     'dsh-runtime/lib/bin.js',
+    ...(isWindows ? ['dsh-runtime/lib/vythra-texture-host.mjs', 'dist-electron/appCastBridge.cjs'] : []),
     'dsh-runtime/node_modules/@deepseek-ai/dsh-app-boot/package.json',
   ]) {
     try {
@@ -377,6 +378,13 @@ function verifyPackagedDshRuntimeAsar(resourcesDir, { isWindows = false } = {}) 
   if (isWindows) {
     requiredDiskPaths.push(path.join(resourcesDir, 'SKILLs'));
     requiredDiskPaths.push(path.join(resourcesDir, 'python-win'));
+    const runtime = path.join(resourcesDir, 'app.asar.unpacked', 'dsh-runtime');
+    requiredDiskPaths.push(
+      path.join(resourcesDir, 'dsh-bundles', 'lobsterai-host', 'plugins', 'app-cast.mjs'),
+      path.join(runtime, 'node_modules/@deepseek-ai/dsh-app-cast/native/bin/win32-x64/dsh-app-cast-helper.exe'),
+      ...['frame-forwarding.json', 'frame-forwarding.node', 'shared-texture-hop.node', 'shared-texture-ingress.node']
+        .map(file => path.join(runtime, 'lib/native/win32-x64', file)),
+    );
   }
 
   const missing = requiredDiskPaths.filter((candidate) => !existsSync(candidate));

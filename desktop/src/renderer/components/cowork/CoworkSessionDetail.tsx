@@ -2570,6 +2570,17 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
     () => extractDshSessionId(currentSession?.claudeSessionId),
     [currentSession?.claudeSessionId],
   );
+  useEffect(() => {
+    const cast = (window as Window & { vythraCast?: { watch(id: string | null): void } }).vythraCast;
+    if (!cast || !sessionId) return;
+    const watch = () => cast.watch(document.hidden ? null : sessionId);
+    watch();
+    document.addEventListener('visibilitychange', watch);
+    return () => {
+      document.removeEventListener('visibilitychange', watch);
+      cast.watch(null);
+    };
+  }, [sessionId]);
   const effectiveSessionViewMode = resolveEffectiveSessionViewMode({
     requestedMode: sessionViewMode,
     developerModeEnabled,

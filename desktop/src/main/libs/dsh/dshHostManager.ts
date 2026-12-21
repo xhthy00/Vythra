@@ -1488,13 +1488,16 @@ export class DshHostManager extends EventEmitter {
       '0',
     ];
     fs.mkdirSync(this.dshHomeDir, { recursive: true, mode: 0o700 });
+    const cast = process.platform === 'win32' && this.listenerCount('castChild') > 0
+      && fs.existsSync(path.join(this.options.runtimeDir, 'lib/vythra-texture-host.mjs'));
     const child = spawn(this.options.executablePath, args, {
       cwd: this.dshHomeDir,
-      env: childEnv,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      env: cast ? { ...childEnv, VYTHRA_CAST_RUNTIME: this.options.runtimeDir } : childEnv,
+      stdio: cast ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
     this.child = child;
+    if (cast) this.emit('castChild', child);
     const spawnStartedAt = performance.now();
 
     const bootTimeoutMs = this.options.bootTimeoutMs ?? resolveDefaultDshBootTimeoutMs();

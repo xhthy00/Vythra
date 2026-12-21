@@ -380,7 +380,7 @@ export function runPreBootLegacyOpenClawMigration(options: {
 }
 
 export function mapDshHostStatusToEngineStatus(hostStatus: DshHostStatus): DshCompatEngineStatus {
-  const version = hostStatus.runtimeVersion ?? '0.3.0-rc.2';
+  const version = hostStatus.runtimeVersion ?? '0.3.0-rc.4';
   switch (hostStatus.phase) {
     case DshHostPhase.Ready:
       return { phase: OpenClawEnginePhase.Running, version };
@@ -1020,7 +1020,7 @@ export class DshBootstrap {
     console.error(
       `[DshBootstrap] loopback self-test blocked across ${loopback.attempts} attempts (${code}, ${loopback.last.elapsedMs}ms); pausing DSH start`,
     );
-    const version = this.hostManager.getStatus().runtimeVersion ?? '0.3.0-rc.2';
+    const version = this.hostManager.getStatus().runtimeVersion ?? '0.3.0-rc.4';
     const status: DshCompatEngineStatus = {
       phase: OpenClawEnginePhase.Error,
       version,

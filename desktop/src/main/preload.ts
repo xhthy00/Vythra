@@ -2119,8 +2119,11 @@ contextBridge.exposeInMainWorld('electron', {
     }) satisfies WatchSessionTasks,
     getStatus: () => ipcRenderer.invoke(DshHostIpc.GetStatus),
     getComputerUseState: () => ipcRenderer.invoke(DshHostIpc.GetComputerUseState),
-    setComputerUseEnabled: (enabled: boolean) =>
-      ipcRenderer.invoke(DshHostIpc.SetComputerUseEnabled, enabled),
+    setComputerUseEnabled: async (enabled: boolean) => {
+      const result = await ipcRenderer.invoke(DshHostIpc.SetComputerUseEnabled, enabled);
+      if (result.ok) ipcRenderer.send('cast:refresh');
+      return result;
+    },
     setComputerUseSystemInputBlocked: (blocked: boolean) =>
       ipcRenderer.invoke(DshHostIpc.SetComputerUseSystemInputBlocked, blocked),
     setComputerUseBlockAnimations: (blocked: boolean) =>

@@ -669,7 +669,7 @@ async function checkLiveBoot(env) {
 async function main() {
   checkRuntimePackages();
   await require('./verify-dsh-patched-tools.cjs').verifyPatchedTools(RUNTIME_DIR);
-  log('Edit recovery and PowerShell approval binding verified.');
+  log('Edit recovery, Bash and PowerShell approval binding verified.');
   const { tempRoot, dshHome, workspacesDir, skillsDir } = createTempProfile();
   const env = {
     ...process.env,

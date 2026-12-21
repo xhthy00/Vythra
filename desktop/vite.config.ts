@@ -142,6 +142,12 @@ export default defineConfig(({ command }) => {
         entry: 'src/main/preload.ts',
         vite: {
           build: {
+            rollupOptions: {
+              output: {
+                footer: async () =>
+                  (await require(path.resolve(__dirname, 'app-cast/build.cjs')).compile()) ?? '',
+              },
+            },
             sourcemap: false,
             outDir: 'dist-electron',
             minify: productionMinify,
