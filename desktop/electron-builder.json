@@ -139,6 +139,15 @@
         "!**/*.test.*",
         "!**/*.spec.*"
       ]
+    },
+    {
+      "from": "dsh-bundles/vythra-workbench-embed",
+      "to": "dsh-bundles/vythra-workbench-embed",
+      "filter": [
+        "**/*",
+        "!**/*.test.*",
+        "!**/*.spec.*"
+      ]
     }
   ],
   "protocols": [

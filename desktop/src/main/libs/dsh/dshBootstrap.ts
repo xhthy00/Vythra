@@ -266,6 +266,7 @@ export interface DshBootstrapOptions {
     runtimeDir: string;
     hostBundleDir: string;
     channelsBundleDir: string | null;
+    workbenchBundleDir?: string | null;
   };
   /** Optional Node/Electron executable override (useful in tests). */
   executablePath?: string;
@@ -559,6 +560,7 @@ export class DshBootstrap {
   readonly runtimeDir: string;
   readonly hostBundleDir: string;
   readonly channelsBundleDir: string | null;
+  readonly workbenchBundleDir: string | null;
   readonly executablePath: string;
   readonly nodeToolchain: DshNodeToolchain;
   readonly workspacesDir: string;
@@ -613,6 +615,7 @@ export class DshBootstrap {
     this.runtimeDir = bundled.runtimeDir;
     this.hostBundleDir = bundled.hostBundleDir;
     this.channelsBundleDir = bundled.channelsBundleDir;
+    this.workbenchBundleDir = bundled.workbenchBundleDir ?? null;
     this.executablePath = options.executablePath ?? getElectronNodeRuntimePath();
     this.nodeToolchain = resolveDshNodeToolchain(this.executablePath);
     this.workspacesDir = path.join(options.userDataDir, WORKSPACES_DIR_NAME);
@@ -679,6 +682,7 @@ export class DshBootstrap {
       runtimeDir: this.runtimeDir,
       hostBundleDir: this.hostBundleDir,
       channelsBundleDir: this.channelsBundleDir,
+      workbenchBundleDir: this.workbenchBundleDir,
       skillsDir: options.skillsDir,
       emailConfigDir: options.emailConfigDir,
       executablePath: this.executablePath,

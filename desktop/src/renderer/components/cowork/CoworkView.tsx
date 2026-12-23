@@ -93,7 +93,7 @@ import {
   resolveCoworkStartBlock,
   shouldShowCoworkEngineNotice,
 } from './coworkStartRequest';
-import { resolveEffectiveNewSessionDshAgentPresetId } from './dshAgentPresetViewModel';
+import { resolveAppDraftPresetId, resolveEffectiveNewSessionDshAgentPresetId } from './dshAgentPresetViewModel';
 import HomeArtifactPanelHeader from './HomeArtifactPanelHeader';
 import {
   COWORK_DETAIL_CONTENT_CLASS,
@@ -129,6 +129,14 @@ export interface CoworkViewProps {
   minimizedPermission?: CoworkPermissionRequest | null;
   onRestorePermission?: () => void;
   onRespondToPermission?: (result: CoworkPermissionResult) => void;
+  /** One-shot request to start a new draft under an application's agent preset. */
+  appConversationRequest?: {
+    requestId: number;
+    packageName: string;
+    title: string;
+    agentPreset: string;
+  } | null;
+  onAppConversationRequestConsumed?: (requestId: number) => void;
 }
 
 const CoworkView: React.FC<CoworkViewProps> = ({
@@ -142,6 +150,8 @@ const CoworkView: React.FC<CoworkViewProps> = ({
   minimizedPermission,
   onRestorePermission,
   onRespondToPermission,
+  appConversationRequest,
+  onAppConversationRequestConsumed,
 }) => {
   const dispatch = useDispatch();
   const isMac = window.electron.platform === 'darwin';
@@ -151,12 +161,39 @@ const CoworkView: React.FC<CoworkViewProps> = ({
     DEFAULT_DSH_AGENT_PRESET_SETTINGS,
   );
   const [dshAgentPresets, setDshAgentPresets] = useState<DshAgentPresetInfo[]>([]);
+  const [dshAgentPresetsLoaded, setDshAgentPresetsLoaded] = useState(false);
   const [draftDshAgentPresetOverride, setDraftDshAgentPresetOverride] = useState<string | null>(null);
-  const selectedDshAgentPreset = resolveEffectiveNewSessionDshAgentPresetId({
+  const [appConversation, setAppConversation] = useState<{
+    requestId: number;
+    packageName: string;
+    title: string;
+    agentPreset: string;
+  } | null>(null);
+  const [pendingAppConversation, setPendingAppConversation] = useState<{
+    requestId: number;
+    packageName: string;
+    title: string;
+    agentPreset: string;
+  } | null>(null);
+  // An application conversation is an explicit request: it must not be dropped
+  // by the global runtime-mode switch.
+  const appDraftPresetId = resolveAppDraftPresetId({
+    request: appConversation,
+    presets: dshAgentPresets,
+  });
+  // An application conversation never starts under an unresolved preset.
+  const appContextBlocked = !!appConversation && !appDraftPresetId;
+  const selectedDshAgentPreset = appDraftPresetId ?? resolveEffectiveNewSessionDshAgentPresetId({
     settings: dshAgentPresetSettings,
     draftPresetId: draftDshAgentPresetOverride,
     presets: dshAgentPresets,
   });
+
+  useEffect(() => {
+    if (!appConversationRequest) return;
+    setPendingAppConversation(appConversationRequest);
+    onAppConversationRequestConsumed?.(appConversationRequest.requestId);
+  }, [appConversationRequest, onAppConversationRequestConsumed]);
 
   useEffect(() => {
     let active = true;
@@ -189,6 +226,8 @@ const CoworkView: React.FC<CoworkViewProps> = ({
         }
       } catch {
         // Best-effort preset discovery.
+      } finally {
+        if (active) setDshAgentPresetsLoaded(true);
       }
     };
     void loadPresets();
@@ -236,6 +275,25 @@ const CoworkView: React.FC<CoworkViewProps> = ({
   useEffect(() => {
     currentSessionIdRef.current = currentSession?.id ?? null;
   }, [currentSession?.id]);
+
+  // The application request applies only to a fresh blank draft; it waits for
+  // an open session to clear instead of rewriting it.
+  useEffect(() => {
+    if (!pendingAppConversation || currentSession) return;
+    setAppConversation(pendingAppConversation);
+    setPendingAppConversation(null);
+  }, [currentSession, pendingAppConversation]);
+
+  // An open session never carries an application context.
+  useEffect(() => {
+    if (currentSession) setAppConversation(null);
+  }, [currentSession]);
+
+  const handleDshAgentPresetChange = useCallback((presetId: string) => {
+    // Choosing a preset by hand ends the application context.
+    setAppConversation(null);
+    setDraftDshAgentPresetOverride(presetId);
+  }, []);
 
   useEffect(() => {
     if (!isHomeView || !hasEnterpriseAccount) return;
@@ -434,6 +492,9 @@ const CoworkView: React.FC<CoworkViewProps> = ({
     titleInput: string = buildSessionTitleInput(prompt),
     stagedAttachments?: CoworkStagedAttachmentInput[],
   ): Promise<boolean | void> => {
+    // An application conversation must run under its declared preset; it is
+    // never started under the default preset by accident.
+    if (appContextBlocked) return false;
     console.log('[CoworkView] handleStartSession: imageAttachments diagnosis', {
       hasImageAttachments: !!imageAttachments,
       count: imageAttachments?.length ?? 0,
@@ -630,6 +691,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
       dispatch(setDraftSkillIds({ draftKey: '__home__', skillIds: [] }));
       dispatch(clearSelection());
       setDraftDshAgentPresetOverride(null);
+      setAppConversation(null);
 
       // Start the actual session immediately with fallback title
       logCoworkViewModel(
@@ -1146,13 +1208,41 @@ const CoworkView: React.FC<CoworkViewProps> = ({
                     </button>
                   )}
                   <div className={COWORK_DETAIL_CONTENT_CLASS}>
+                    {appConversation && !currentSession && (
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs text-secondary">
+                          <span>{i18nService.t('workbenchFromApp')}</span>
+                          <span className="font-medium text-foreground">{appConversation.title}</span>
+                          <span className="text-muted">{appConversation.agentPreset}</span>
+                        </span>
+                        {appContextBlocked && !dshAgentPresetsLoaded && (
+                          <span className="text-xs text-secondary">
+                            {i18nService.t('workbenchChecking')}
+                          </span>
+                        )}
+                        {appContextBlocked && dshAgentPresetsLoaded && (
+                          <span className="text-xs text-amber-600 dark:text-amber-400">
+                            {i18nService.t('workbenchAppPresetUnavailable')}
+                          </span>
+                        )}
+                        {appContextBlocked && (
+                          <button
+                            type="button"
+                            onClick={() => setAppConversation(null)}
+                            className="text-xs text-secondary underline-offset-2 transition-colors hover:text-foreground hover:underline"
+                          >
+                            {i18nService.t('cancel')}
+                          </button>
+                        )}
+                      </div>
+                    )}
                     <CoworkPromptInput
                       ref={promptInputRef}
                       onSubmit={handleStartSession}
                       onStop={handleStopSession}
                       isStreaming={isStreaming}
                       disabled={!isEngineReady}
-                      submitDisabled={Boolean(blockingHomeQuotaReason)}
+                      submitDisabled={Boolean(blockingHomeQuotaReason) || appContextBlocked}
                       placeholder={i18nService.t('coworkPlaceholder')}
                       size={homePanel.isArtifactPanelExpanded ? 'compact' : 'large'}
                       workingDirectory={currentAgentWorkingDirectory}
@@ -1163,7 +1253,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
                       showModelSelector={true}
                       showAgentSelector={true}
                       dshAgentPreset={selectedDshAgentPreset}
-                      onDshAgentPresetChange={setDraftDshAgentPresetOverride}
+                      onDshAgentPresetChange={handleDshAgentPresetChange}
                       enablePageFileDrop={true}
                       onManageSkills={() => onShowSkills?.()}
                       onManageKits={() => onShowKits?.()}

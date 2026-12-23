@@ -1,4 +1,4 @@
-import { PuzzlePieceIcon } from '@heroicons/react/24/outline';
+import { PuzzlePieceIcon, Squares2X2Icon } from '@heroicons/react/24/outline';
 import { AgentId } from '@shared/agent';
 import { ENABLE_EXPERT_PLAZA_UI, ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '@shared/featureFlags';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -97,6 +97,9 @@ interface SidebarProps {
   onShowConnectors: () => void;
   onShowExperts: () => void;
   onShowLibrary: () => void;
+  onShowWorkbench?: () => void;
+  /** Package names of applications served by the workbench; they never occupy legacy plugin rows. */
+  workbenchAppNames?: readonly string[];
   activePluginPanelKey?: string | null;
   onSelectPluginPanel?: (plugin: DshEmbeddedPluginTarget) => void;
   onNewChat: () => void;
@@ -236,6 +239,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onShowConnectors,
   onShowExperts,
   onShowLibrary,
+  onShowWorkbench,
+  workbenchAppNames,
   activePluginPanelKey,
   onSelectPluginPanel,
   onNewChat,
@@ -439,9 +444,16 @@ const Sidebar: React.FC<SidebarProps> = ({
     () => getSidebarPluginPanels(orderedDshPlugins, sidebarLanguage, (key) => i18nService.t(key)),
     [orderedDshPlugins, sidebarLanguage],
   );
+  // Workbench applications are opened from the workbench entry, so they must
+  // not consume the legacy plugin rows. The legacy list itself is unchanged.
+  const legacySidebarPluginPanels = useMemo(() => {
+    if (!workbenchAppNames || workbenchAppNames.length === 0) return sidebarPluginPanels;
+    const names = new Set(workbenchAppNames);
+    return sidebarPluginPanels.filter(panel => !names.has(panel.name));
+  }, [sidebarPluginPanels, workbenchAppNames]);
   const { visiblePanels: visiblePluginPanels, overflowPanels: overflowPluginPanels } = useMemo(
-    () => partitionSidebarPluginPanels(sidebarPluginPanels),
-    [sidebarPluginPanels],
+    () => partitionSidebarPluginPanels(legacySidebarPluginPanels),
+    [legacySidebarPluginPanels],
   );
   const handleSelectPluginPanel = useCallback((panel: SidebarPluginPanelItem) => {
     reportSidebarAction('open_plugin_panel', { activeView, isCollapsed });
@@ -959,6 +971,22 @@ const Sidebar: React.FC<SidebarProps> = ({
             />
             <span className="min-w-0 truncate">{i18nService.t('librarySidebarTitle')}</span>
           </button>
+          {onShowWorkbench && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsSearchOpen(false);
+                onShowWorkbench();
+              }}
+              className={activeView === MainView.Workbench ? activeSidebarNavItemClassName : sidebarNavItemClassName}
+              aria-current={activeView === MainView.Workbench ? 'page' : undefined}
+            >
+              <Squares2X2Icon
+                className={activeView === MainView.Workbench ? activeSidebarNavIconClassName : sidebarNavIconClassName}
+              />
+              <span className="min-w-0 truncate">{i18nService.t('workbenchSidebarTitle')}</span>
+            </button>
+          )}
           {!(activeView === MainView.Cowork && remoteSession) && (
             <SemanticDataControl
               sessionId={activeView === MainView.Cowork ? currentSessionId ?? undefined : undefined}

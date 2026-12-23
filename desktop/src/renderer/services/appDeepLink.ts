@@ -17,7 +17,9 @@ export const AppDeepLinkEvent = {
 const SETTINGS_TABS: readonly SettingsTab[] = Object.values(SettingsTabId);
 
 const MAIN_VIEWS: readonly MainView[] = Object.values(MainView).filter(
-  (view) => view !== MainView.PluginPanel,
+  // The workbench opens through its own sidebar entry so it always starts on
+  // the application catalog; deep links keep their existing destinations.
+  (view) => view !== MainView.PluginPanel && view !== MainView.Workbench,
 );
 
 export type AppDeepLinkTarget =
@@ -55,6 +57,7 @@ const MAIN_VIEW_LABEL_KEYS: Record<MainView, string> = {
   [MainView.Connectors]: 'connectors',
   [MainView.ScheduledTasks]: 'scheduledTasks',
   [MainView.Library]: 'librarySidebarTitle',
+  [MainView.Workbench]: 'workbenchSidebarTitle',
   [MainView.PluginPanel]: 'pluginsTab',
 };
 

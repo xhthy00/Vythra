@@ -2808,6 +2808,13 @@ interface IElectronAPI {
     dismissReport: () => Promise<{ ok: boolean }>;
     openBackupDir: () => Promise<{ ok: boolean; backupDir?: string }>;
   };
+  workbench: {
+    listApplications: () => Promise<{
+      ok: boolean;
+      applications: Array<import('../../shared/workbench/types').WorkbenchApplicationRecord>;
+      error?: string;
+    }>;
+  };
 }
 
 interface DshHostPluginLocalizedText {

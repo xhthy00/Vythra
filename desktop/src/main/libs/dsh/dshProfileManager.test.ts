@@ -11,6 +11,7 @@ import {
   DSH_HOST_BUNDLE_NAME,
   DSH_PROFILE_NAME,
   DSH_WEB_APP_BUNDLE_NAME,
+  DSH_WORKBENCH_BUNDLE_NAME,
 } from '../../../shared/dshEngine/hostConstants';
 import {
   buildIsolatedDshBaseEnv,
@@ -158,6 +159,72 @@ describe('ensureAppOwnedProfile', () => {
 
     ensureAppOwnedProfile({ profileDir, hostBundleDir });
     expect(fs.readFileSync(first.patchPath, 'utf8')).toBe(userPatch);
+  });
+});
+
+describe('workbench bundle wiring', () => {
+  test('omitting the option leaves the profile untouched', () => {
+    const result = mergeAppOwnedProfileManifest(null, {
+      hostBundleDir: '/opt/lobsterai/dsh-bundles/lobsterai-host',
+    });
+
+    expect(result.bundles).not.toContain(DSH_WORKBENCH_BUNDLE_NAME);
+    expect(result.manifest.dependencies?.[DSH_WORKBENCH_BUNDLE_NAME]).toBeUndefined();
+  });
+
+  test('adds the bundle, its dependency and its link when a directory is provided', () => {
+    const root = createTempDir();
+    const profileDir = path.join(root, 'profile');
+    const hostBundleDir = path.join(root, 'host');
+    const workbenchBundleDir = path.join(root, 'workbench');
+    for (const dir of [hostBundleDir, workbenchBundleDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: path.basename(dir) }));
+    }
+
+    const result = ensureAppOwnedProfile({ profileDir, hostBundleDir, workbenchBundleDir });
+
+    expect(result.bundles).toContain(DSH_WORKBENCH_BUNDLE_NAME);
+    const manifest = JSON.parse(fs.readFileSync(result.manifestPath, 'utf8'));
+    expect(manifest.dependencies[DSH_WORKBENCH_BUNDLE_NAME]).toContain('workbench');
+    expect(JSON.parse(fs.readFileSync(
+      path.join(profileDir, 'node_modules', DSH_WORKBENCH_BUNDLE_NAME, 'package.json'),
+      'utf8',
+    ))).toEqual({ name: 'workbench' });
+  });
+
+  test('drops the bundle when its directory disappears', () => {
+    const root = createTempDir();
+    const profileDir = path.join(root, 'profile');
+    const hostBundleDir = path.join(root, 'host');
+    const workbenchBundleDir = path.join(root, 'workbench');
+    for (const dir of [hostBundleDir, workbenchBundleDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: path.basename(dir) }));
+    }
+    ensureAppOwnedProfile({ profileDir, hostBundleDir, workbenchBundleDir });
+
+    const result = ensureAppOwnedProfile({ profileDir, hostBundleDir, workbenchBundleDir: null });
+
+    expect(result.bundles).not.toContain(DSH_WORKBENCH_BUNDLE_NAME);
+    const manifest = JSON.parse(fs.readFileSync(result.manifestPath, 'utf8'));
+    expect(manifest.dependencies[DSH_WORKBENCH_BUNDLE_NAME]).toBeUndefined();
+    expect(fs.lstatSync(
+      path.join(profileDir, 'node_modules', DSH_WORKBENCH_BUNDLE_NAME),
+      { throwIfNoEntry: false },
+    )).toBeUndefined();
+    // The host bundle link is untouched.
+    expect(fs.existsSync(path.join(profileDir, 'node_modules', DSH_HOST_BUNDLE_NAME, 'package.json'))).toBe(true);
+  });
+
+  test('never preserves a stale workbench entry as a user bundle', () => {
+    const result = mergeAppOwnedProfileManifest({
+      dsh: { profile: { bundles: [DSH_WORKBENCH_BUNDLE_NAME, '@user/plugin'] } },
+    }, {
+      hostBundleDir: '/opt/lobsterai/dsh-bundles/lobsterai-host',
+    });
+
+    expect(result.preservedUserBundles).toEqual(['@user/plugin']);
   });
 });
 

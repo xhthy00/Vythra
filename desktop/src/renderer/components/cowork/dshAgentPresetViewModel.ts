@@ -157,6 +157,24 @@ export function resolveEffectiveNewSessionDshAgentPresetId(params: {
   return DEFAULT_DSH_AGENT_PRESET_ID;
 }
 
+/**
+ * Resolves the preset an application workbench conversation must run under.
+ *
+ * This deliberately bypasses `DshAgentPresetSettings.enabled`: an application
+ * conversation is an explicit request, so the global runtime-mode switch must
+ * not silently drop it. Returns `null` when the requested preset is missing or
+ * broken, so the caller can report it instead of falling back unnoticed.
+ */
+export function resolveAppDraftPresetId(params: {
+  request: { agentPreset: string } | null | undefined;
+  presets: readonly DshAgentPresetInfo[];
+}): string | null {
+  const requested = params.request?.agentPreset?.trim() ?? '';
+  if (!requested) return null;
+  const usable = getUsableDshAgentPresets(params.presets);
+  return usable.some(preset => preset.id === requested) ? requested : null;
+}
+
 export function getDshAgentPresetDisplayName(
   presetId: string | null | undefined,
   presets: readonly DshAgentPresetInfo[],

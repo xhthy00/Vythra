@@ -9,10 +9,11 @@ import { pathToFileURL } from 'url';
 import {
   DSH_BASE_BUNDLE_NAME,
   DSH_CHANNELS_BUNDLE_NAME,
-  DSH_SEMANTIC_BUNDLE_NAME,
   DSH_HOST_BUNDLE_NAME,
   DSH_PROFILE_NAME,
+  DSH_SEMANTIC_BUNDLE_NAME,
   DSH_WEB_APP_BUNDLE_NAME,
+  DSH_WORKBENCH_BUNDLE_NAME,
 } from '../../../shared/dshEngine/hostConstants';
 import {
   buildDshLauncherSource,
@@ -234,6 +235,11 @@ export interface EnsureAppOwnedProfileOptions {
   hostBundleDir: string;
   /** Optional absolute path to `@lobsterai/dsh-channels` when enabled. */
   channelsBundleDir?: string | null;
+  /**
+   * Optional absolute path to `@vythra/dsh-workbench-embed`. Omit to leave the
+   * profile untouched; pass `null` to drop a previously linked workbench bundle.
+   */
+  workbenchBundleDir?: string | null;
 }
 
 export interface EnsureAppOwnedProfileResult {
@@ -351,6 +357,7 @@ const ALL_MANAGED_BUNDLE_NAMES = new Set<string>([
   ...CORE_MANAGED_BUNDLES,
   DSH_CHANNELS_BUNDLE_NAME,
   DSH_SEMANTIC_BUNDLE_NAME,
+  DSH_WORKBENCH_BUNDLE_NAME,
 ]);
 
 /**
@@ -364,6 +371,7 @@ export function mergeAppOwnedProfileManifest(
   options: {
     hostBundleDir: string;
     channelsBundleDir?: string | null;
+    workbenchBundleDir?: string | null;
   }
 ): {
   manifest: DshProfileManifest;
@@ -392,6 +400,7 @@ export function mergeAppOwnedProfileManifest(
   const semanticDir = path.resolve(options.hostBundleDir, '../vythra-datasemantic');
   const hasSemantic = fs.existsSync(path.join(semanticDir, 'package.json'));
   if (hasSemantic) managedBundles.push(DSH_SEMANTIC_BUNDLE_NAME);
+  if (options.workbenchBundleDir) managedBundles.push(DSH_WORKBENCH_BUNDLE_NAME);
   const bundles = [...managedBundles, ...preservedUserBundles];
 
   const existingDeps = isRecord(base.dependencies)
@@ -414,6 +423,11 @@ export function mergeAppOwnedProfileManifest(
 
   if (hasSemantic) dependencies[DSH_SEMANTIC_BUNDLE_NAME] = toFileSpecifier(semanticDir);
   else delete dependencies[DSH_SEMANTIC_BUNDLE_NAME];
+  if (options.workbenchBundleDir) {
+    dependencies[DSH_WORKBENCH_BUNDLE_NAME] = toFileSpecifier(options.workbenchBundleDir);
+  } else if (options.workbenchBundleDir === null) {
+    delete dependencies[DSH_WORKBENCH_BUNDLE_NAME];
+  }
   const manifest: DshProfileManifest = {
     ...base,
     name: typeof base.name === 'string' && base.name.trim() ? base.name : 'lobsterai-dsh-profile',
@@ -438,7 +452,7 @@ export function mergeAppOwnedProfileManifest(
  * `cordis.patch.yml`.
  */
 export function ensureAppOwnedProfile(options: EnsureAppOwnedProfileOptions): EnsureAppOwnedProfileResult {
-  const { profileDir, hostBundleDir, channelsBundleDir } = options;
+  const { profileDir, hostBundleDir, channelsBundleDir, workbenchBundleDir } = options;
   fs.mkdirSync(profileDir, { recursive: true, mode: 0o700 });
 
   const manifestPath = path.join(profileDir, 'package.json');
@@ -455,6 +469,7 @@ export function ensureAppOwnedProfile(options: EnsureAppOwnedProfileOptions): En
   const { manifest, bundles, preservedUserBundles } = mergeAppOwnedProfileManifest(existing, {
     hostBundleDir,
     channelsBundleDir,
+    workbenchBundleDir,
   });
 
   const nextManifestText = `${JSON.stringify(manifest, null, 2)}\n`;
@@ -481,6 +496,9 @@ export function ensureAppOwnedProfile(options: EnsureAppOwnedProfileOptions): En
   // `dsh-app-boot` resolves them immediately without invoking pnpm or network.
   ensureScopedBundleLink(profileDir, DSH_HOST_BUNDLE_NAME, hostBundleDir);
   ensureScopedBundleLink(profileDir, DSH_CHANNELS_BUNDLE_NAME, channelsBundleDir);
+  if (workbenchBundleDir !== undefined) {
+    ensureScopedBundleLink(profileDir, DSH_WORKBENCH_BUNDLE_NAME, workbenchBundleDir);
+  }
   if (bundles.includes(DSH_SEMANTIC_BUNDLE_NAME)) {
     ensureScopedBundleLink(profileDir, DSH_SEMANTIC_BUNDLE_NAME, path.resolve(hostBundleDir, '../vythra-datasemantic'));
   }

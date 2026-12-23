@@ -82,6 +82,8 @@ import { shouldShowAppUpdateNotice } from './components/update/appUpdateNoticeSt
 import { resolveWhatsNewInfo } from './components/update/appUpdateStageModel';
 import AppUpdateWhatsNewDialog from './components/update/AppUpdateWhatsNewDialog';
 import WindowsAppTitleBar from './components/window/WindowsAppTitleBar';
+import { WorkbenchAppHost } from './components/workbench/WorkbenchAppHost';
+import { WorkbenchView } from './components/workbench/WorkbenchView';
 import { defaultConfig, getProviderDisplayName, ShortcutAction } from './config';
 import { LocalModelSettings } from './providers/LocalModelSettings';
 import { SkinProvider } from './providers/SkinProvider';
@@ -124,6 +126,14 @@ import { getMouseButtonHistoryDirection, sessionNavigationService } from './serv
 import { isTextEditingSafeShortcut, matchesShortcut } from './services/shortcuts';
 import { themeService } from './services/theme';
 import { watchWecomRecovery } from './services/wecomRecovery';
+import { listWorkbenchApplications, type WorkbenchApplicationRecord } from './services/workbench';
+import {
+  buildWorkbenchCatalog,
+  collectWorkbenchAppNames,
+  type WorkbenchAppItem,
+  type WorkbenchPanelFailure,
+  type WorkbenchPresetInfo,
+} from './services/workbenchCatalog';
 import { RootState, store } from './store';
 import {
   selectCurrentSessionId,
@@ -249,6 +259,20 @@ const App: React.FC = () => {
     if (mainView !== MainView.Skills) setOpenSkillMarketplace(false);
   }, [mainView]);
   const [activePluginPanel, setActivePluginPanel] = useState<DshEmbeddedPluginTarget | null>(null);
+  const [workbenchRoute, setWorkbenchRoute] = useState<
+    { kind: 'catalog' } | { kind: 'panel'; packageName: string }
+  >({ kind: 'catalog' });
+  const [workbenchRecords, setWorkbenchRecords] = useState<WorkbenchApplicationRecord[]>([]);
+  const [workbenchPresets, setWorkbenchPresets] = useState<WorkbenchPresetInfo[] | null>(null);
+  const [workbenchLoading, setWorkbenchLoading] = useState(false);
+  const [workbenchError, setWorkbenchError] = useState<string | null>(null);
+  const [workbenchPanelFailure, setWorkbenchPanelFailure] = useState<WorkbenchPanelFailure | null>(null);
+  const [workbenchConversationRequest, setWorkbenchConversationRequest] = useState<{
+    requestId: number;
+    packageName: string;
+    title: string;
+    agentPreset: string;
+  } | null>(null);
   const [expertRequest, setExpertRequest] = useState<{ presetId: string }>();
   const [libraryNavigationRequest, setLibraryNavigationRequest] = useState<{
     source: LibrarySourceFilter;
@@ -818,6 +842,88 @@ const App: React.FC = () => {
     setMainView(MainView.PluginPanel);
   }, []);
 
+  const loadWorkbenchCatalog = useCallback(async () => {
+    setWorkbenchLoading(true);
+    try {
+      const [applications, presets] = await Promise.all([
+        listWorkbenchApplications(),
+        dshHostService.listAgentPresets().catch(() => null),
+      ]);
+      setWorkbenchRecords(applications.applications);
+      // A fresh catalog read supersedes a previous runtime panel failure.
+      setWorkbenchPanelFailure(null);
+      setWorkbenchError(
+        applications.ok ? null : (applications.error ?? i18nService.t('workbenchIssueUnknown')),
+      );
+      // An unreadable roster leaves the action in its checking state; an
+      // empty list would incorrectly report every declared preset as missing.
+      setWorkbenchPresets(presets?.ok ? presets.presets : null);
+    } finally {
+      setWorkbenchLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      if (active) void loadWorkbenchCatalog();
+    };
+    refresh();
+    const offHostPlugins = dshHostService.onPluginsChanged(refresh);
+    const offConnection = dshHostService.onConnectionChanged(refresh);
+    window.addEventListener(DSH_PLUGINS_CHANGED_EVENT, refresh);
+    return () => {
+      active = false;
+      offHostPlugins();
+      offConnection();
+      window.removeEventListener(DSH_PLUGINS_CHANGED_EVENT, refresh);
+    };
+  }, [loadWorkbenchCatalog]);
+
+  const handleShowWorkbench = useCallback(() => {
+    setWorkbenchRoute({ kind: 'catalog' });
+    setWorkbenchPanelFailure(null);
+    setMainView(MainView.Workbench);
+    // The startup read may have happened before the DSH host was ready (profile
+    // manifest fallback has no versions or preset roster). Re-read on entry.
+    void loadWorkbenchCatalog();
+  }, [loadWorkbenchCatalog]);
+
+  const handleOpenWorkbenchPanel = useCallback((item: WorkbenchAppItem) => {
+    if (!item.panelKey || item.panel?.kind !== 'available') return;
+    setWorkbenchPanelFailure(null);
+    setWorkbenchRoute({ kind: 'panel', packageName: item.packageName });
+    setMainView(MainView.Workbench);
+  }, []);
+
+  const handleBackToWorkbench = useCallback(() => {
+    setWorkbenchRoute({ kind: 'catalog' });
+  }, []);
+
+  const handleWorkbenchConversationRequestConsumed = useCallback((requestId: number) => {
+    setWorkbenchConversationRequest(current => (current?.requestId === requestId ? null : current));
+  }, []);
+
+  // A panel whose application was disabled or removed falls back to the catalog.
+  useEffect(() => {
+    if (workbenchRoute.kind !== 'panel') return;
+    const record = workbenchRecords.find(item => item.packageName === workbenchRoute.packageName);
+    if (record && record.enabled) return;
+    setWorkbenchRoute({ kind: 'catalog' });
+    setToastMessage({ message: i18nService.t('workbenchAppUnavailableNotice') });
+  }, [workbenchRecords, workbenchRoute]);
+
+  const workbenchItems = buildWorkbenchCatalog({
+    records: workbenchRecords,
+    presets: workbenchPresets,
+    language: i18nService.getLanguage() === 'en' ? 'en' : 'zh',
+    panelFailure: workbenchPanelFailure,
+  });
+  const workbenchAppNames = collectWorkbenchAppNames(workbenchRecords);
+  const activeWorkbenchItem = workbenchRoute.kind === 'panel'
+    ? workbenchItems.find(item => item.packageName === workbenchRoute.packageName) ?? null
+    : null;
+
   useEffect(() => {
     const handleOpenEmbeddedPlugin = (event: Event): void => {
       const detail = (event as CustomEvent<DshEmbeddedPluginTarget>).detail;
@@ -1115,6 +1221,18 @@ const App: React.FC = () => {
       }));
     }, 0);
   }, [dispatch, mainView, currentSessionId]);
+
+  const handleStartWorkbenchConversation = useCallback((item: WorkbenchAppItem) => {
+    if (!item.agentPreset || item.conversation?.kind !== 'available') return;
+    // Start from a blank draft; CoworkView applies the preset to that draft only.
+    handleNewChat();
+    setWorkbenchConversationRequest({
+      requestId: Date.now(),
+      packageName: item.packageName,
+      title: item.title,
+      agentPreset: item.agentPreset,
+    });
+  }, [handleNewChat]);
 
   const handleCreateSkillByChat = useCallback(() => {
     dispatch(setDraftPrompt({ sessionId: '__home__', draft: i18nService.t('skillCreatorPrompt') }));
@@ -2365,6 +2483,8 @@ const App: React.FC = () => {
           onShowConnectors={handleShowMcp}
           onShowExperts={handleShowExperts}
           onShowLibrary={handleShowLibrary}
+          onShowWorkbench={handleShowWorkbench}
+          workbenchAppNames={workbenchAppNames}
           activePluginPanelKey={activePluginPanel ? getDshPluginPanelKey(activePluginPanel) : null}
           onSelectPluginPanel={handleSelectPluginPanel}
           onNewChat={handleNewChat}
@@ -2432,6 +2552,36 @@ const App: React.FC = () => {
                 requestedSource={libraryNavigationRequest.source}
                 navigationRequestId={libraryNavigationRequest.requestId}
               />
+            ) : mainView === MainView.Workbench ? (
+              activeWorkbenchItem && activeWorkbenchItem.panelKey ? (
+                <WorkbenchAppHost
+                  packageName={activeWorkbenchItem.packageName}
+                  panelKey={activeWorkbenchItem.panelKey}
+                  title={activeWorkbenchItem.title}
+                  icon={activeWorkbenchItem.icon}
+                  isSidebarCollapsed={isSidebarCollapsed}
+                  onToggleSidebar={handleToggleSidebar}
+                  onNewChat={handleNewChat}
+                  updateBadge={collapsedHeaderUpdateBadge}
+                  onBack={handleBackToWorkbench}
+                  onPanelFailure={setWorkbenchPanelFailure}
+                  onManagePlugins={() => handleShowSettings({ initialTab: SettingsTabId.Plugins })}
+                />
+              ) : (
+                <WorkbenchView
+                  items={workbenchItems}
+                  loading={workbenchLoading}
+                  error={workbenchError}
+                  onRetry={() => void loadWorkbenchCatalog()}
+                  onOpenPanel={handleOpenWorkbenchPanel}
+                  onStartConversation={handleStartWorkbenchConversation}
+                  onManagePlugins={() => handleShowSettings({ initialTab: SettingsTabId.Plugins })}
+                  isSidebarCollapsed={isSidebarCollapsed}
+                  onToggleSidebar={handleToggleSidebar}
+                  onNewChat={handleNewChat}
+                  updateBadge={collapsedHeaderUpdateBadge}
+                />
+              )
             ) : mainView === MainView.PluginPanel && activePluginPanel ? (
               <DshEmbeddedPluginView
                 plugin={activePluginPanel}
@@ -2453,6 +2603,8 @@ const App: React.FC = () => {
                 minimizedPermission={isPendingPermissionMinimized ? pendingPermission : null}
                 onRestorePermission={handleRestorePermission}
                 onRespondToPermission={handlePermissionResponse}
+                appConversationRequest={workbenchConversationRequest}
+                onAppConversationRequestConsumed={handleWorkbenchConversationRequestConsumed}
               />
             )}
           </div>

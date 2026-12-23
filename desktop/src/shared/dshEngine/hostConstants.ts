@@ -6,6 +6,7 @@ export const DSH_ECOSYSTEM_PARTITION = 'persist:dsh-ecosystem';
 export const DSH_HOST_BUNDLE_NAME = '@lobsterai/dsh-bundle';
 export const DSH_CHANNELS_BUNDLE_NAME = '@lobsterai/dsh-channels';
 export const DSH_SEMANTIC_BUNDLE_NAME = '@vythra/dsh-datasemantic';
+export const DSH_WORKBENCH_BUNDLE_NAME = '@vythra/dsh-workbench-embed';
 export const DSH_BASE_BUNDLE_NAME = '@deepseek-ai/dsh-base';
 export const DSH_WEB_APP_BUNDLE_NAME = '@deepseek-ai/dsh-web-app';
 export const DSH_OPS_ROUTE_PATH = '/api/lobsterai/ops';
@@ -413,6 +414,13 @@ export const DshHostIpc = {
   OpenComputerUsePermissionSettings: 'dshHost:openComputerUsePermissionSettings',
 } as const;
 export type DshHostIpc = typeof DshHostIpc[keyof typeof DshHostIpc];
+
+/** Read-only IPC for the Vythra application workbench. Kept separate from
+ * `DshHostIpc` so the existing plugin list contract stays untouched. */
+export const WorkbenchIpc = {
+  ListApplications: 'workbench:listApplications',
+} as const;
+export type WorkbenchIpc = typeof WorkbenchIpc[keyof typeof WorkbenchIpc];
 
 export const DshRecoveryPhase = { Pending: 'pending', Checking: 'checking', Waiting: 'waiting' } as const;
 export type DshRecoveryPhase = typeof DshRecoveryPhase[keyof typeof DshRecoveryPhase];

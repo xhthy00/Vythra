@@ -412,6 +412,7 @@ import { registerSiteIpcHandlers } from './ipcHandlers/site';
 import { registerSkillHandlers } from './ipcHandlers/skills';
 import { registerSubscriptionTrialIpcHandlers } from './ipcHandlers/subscriptionTrial';
 import { registerWordPanelHandlers } from './ipcHandlers/wordPanel';
+import { registerWorkbenchHandlers } from './ipcHandlers/workbench/handlers';
 import { LibraryFileAccessError, LibraryFileAccessPolicy } from './library/libraryFileAccess';
 import { LibraryIndexService } from './library/libraryIndexService';
 import { registerLibraryIpcHandlers } from './library/libraryIpc';
@@ -11301,6 +11302,10 @@ if (!gotTheLock) {
 
   registerMigrationV2Handlers({
     getDb: () => (store ? store.getDatabase() : null),
+  });
+
+  registerWorkbenchHandlers({
+    getHostManager: () => getDshBootstrap().hostManager,
   });
 
   // Cowork IPC handlers

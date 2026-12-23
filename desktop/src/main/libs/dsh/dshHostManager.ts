@@ -380,6 +380,8 @@ export interface DshHostManagerOptions {
   hostBundleDir: string;
   /** Optional bundled `@lobsterai/dsh-channels` directory. */
   channelsBundleDir?: string | null;
+  /** Optional bundled `@vythra/dsh-workbench-embed` directory. */
+  workbenchBundleDir?: string | null;
   /** Path to LobsterAI's `SKILLs` directory. */
   skillsDir: string;
   /** Optional directory storing decoupled email skill credentials (`accounts.json` / `.env`). */
@@ -509,6 +511,7 @@ export function resolveBundledDshPaths(options: {
   runtimeDir: string;
   hostBundleDir: string;
   channelsBundleDir: string | null;
+  workbenchBundleDir: string | null;
 } {
   const baseDir = options.isPackaged && options.resourcesDir
     ? options.resourcesDir
@@ -521,7 +524,11 @@ export function resolveBundledDshPaths(options: {
   const channelsBundleDir = fs.existsSync(path.join(candidateChannels, 'package.json'))
     ? candidateChannels
     : null;
-  return { runtimeDir, hostBundleDir, channelsBundleDir };
+  const candidateWorkbench = path.join(baseDir, 'dsh-bundles', 'vythra-workbench-embed');
+  const workbenchBundleDir = fs.existsSync(path.join(candidateWorkbench, 'package.json'))
+    ? candidateWorkbench
+    : null;
+  return { runtimeDir, hostBundleDir, channelsBundleDir, workbenchBundleDir };
 }
 
 /**
@@ -775,6 +782,7 @@ export class DshHostManager extends EventEmitter {
       profileDir: this.profileDir,
       hostBundleDir: this.options.hostBundleDir,
       channelsBundleDir: this.options.channelsBundleDir,
+      workbenchBundleDir: this.options.workbenchBundleDir,
     });
   }
 

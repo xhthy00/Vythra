@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { DEFAULT_DSH_AGENT_PRESET_ID } from '../../../shared/dshEngine/hostConstants';
 import {
   DEFAULT_DSH_AGENT_PRESET_SETTINGS,
   type DshAgentPresetInfo,
@@ -14,6 +15,7 @@ import {
   resolveDshAgentPresetCopy,
   resolveEffectiveDshAgentPresetId,
   resolveEffectiveNewSessionDshAgentPresetId,
+  resolveAppDraftPresetId,
   shouldShowLockedDshAgentPresetBadge,
 } from './dshAgentPresetViewModel';
 
@@ -161,5 +163,27 @@ describe('dshAgentPresetViewModel', () => {
       name: 'Pi+模式',
       description: 'Code Mode',
     });
+  });
+});
+
+describe('resolveAppDraftPresetId', () => {
+  test('returns the requested application preset even when the runtime-mode switch is off', () => {
+    expect(resolveEffectiveNewSessionDshAgentPresetId({
+      settings: { ...DEFAULT_DSH_AGENT_PRESET_SETTINGS, enabled: false },
+      draftPresetId: 'pi',
+      presets: SAMPLE_PRESETS,
+    })).toBe(DEFAULT_DSH_AGENT_PRESET_ID);
+
+    expect(resolveAppDraftPresetId({
+      request: { agentPreset: 'pi' },
+      presets: SAMPLE_PRESETS,
+    })).toBe('pi');
+  });
+
+  test('refuses a missing, broken or absent request instead of falling back', () => {
+    expect(resolveAppDraftPresetId({ request: { agentPreset: 'unknown' }, presets: SAMPLE_PRESETS })).toBeNull();
+    expect(resolveAppDraftPresetId({ request: { agentPreset: 'broken-preset' }, presets: SAMPLE_PRESETS })).toBeNull();
+    expect(resolveAppDraftPresetId({ request: { agentPreset: '  ' }, presets: SAMPLE_PRESETS })).toBeNull();
+    expect(resolveAppDraftPresetId({ request: null, presets: SAMPLE_PRESETS })).toBeNull();
   });
 });

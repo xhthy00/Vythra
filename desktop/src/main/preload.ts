@@ -150,7 +150,7 @@ import { CompanionPermissionGuideIpc } from '../shared/desktopCompanion/permissi
 import { CompanionResultIpc } from '../shared/desktopCompanion/results';
 import { CompanionScreenshotIpc } from '../shared/desktopCompanion/screenshot';
 import { DialogIpc } from '../shared/dialog/constants';
-import { DshHostIpc } from '../shared/dshEngine/hostConstants';
+import { DshHostIpc, WorkbenchIpc } from '../shared/dshEngine/hostConstants';
 import type { SessionTaskUpdate, WatchSessionTasks } from '../shared/dshEngine/sessionTasks';
 import {
   EnterpriseAccountIpcChannel,
@@ -2255,5 +2255,8 @@ contextBridge.exposeInMainWorld('electron', {
     getReport: () => ipcRenderer.invoke(MigrationV2Ipc.GetReport),
     dismissReport: () => ipcRenderer.invoke(MigrationV2Ipc.DismissReport),
     openBackupDir: () => ipcRenderer.invoke(MigrationV2Ipc.OpenBackupDir),
+  },
+  workbench: {
+    listApplications: () => ipcRenderer.invoke(WorkbenchIpc.ListApplications),
   },
 });
