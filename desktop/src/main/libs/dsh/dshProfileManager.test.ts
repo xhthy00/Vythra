@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
   DSH_BASE_BUNDLE_NAME,
+  DSH_AUDIT_WORKPAPER_BUNDLE_NAME,
   DSH_CHANNELS_BUNDLE_NAME,
   DSH_HOST_BUNDLE_NAME,
   DSH_PROFILE_NAME,
@@ -14,6 +15,7 @@ import {
   DSH_WORKBENCH_BUNDLE_NAME,
 } from '../../../shared/dshEngine/hostConstants';
 import {
+  AUDIT_WORKPAPER_SEED_MARKER,
   buildIsolatedDshBaseEnv,
   buildIsolatedPnpmCacheEnv,
   ensureAppOwnedProfile,
@@ -225,6 +227,116 @@ describe('workbench bundle wiring', () => {
     });
 
     expect(result.preservedUserBundles).toEqual(['@user/plugin']);
+  });
+
+  test('installs the bundled audit workpaper app for a new profile alongside the embed', () => {
+    const root = createTempDir();
+    const profileDir = path.join(root, 'profile');
+    const hostBundleDir = path.join(root, 'host');
+    const workbenchBundleDir = path.join(root, 'workbench');
+    const auditBundleDir = path.join(root, 'vythra-audit-workpaper');
+    for (const dir of [hostBundleDir, workbenchBundleDir, auditBundleDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: path.basename(dir) }));
+    }
+    const result = ensureAppOwnedProfile({ profileDir, hostBundleDir, workbenchBundleDir });
+    expect(result.bundles).toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    const manifest = JSON.parse(fs.readFileSync(result.manifestPath, 'utf8'));
+    expect(manifest.dependencies[DSH_AUDIT_WORKPAPER_BUNDLE_NAME]).toContain('vythra-audit-workpaper');
+    expect(fs.existsSync(path.join(profileDir, 'node_modules', DSH_AUDIT_WORKPAPER_BUNDLE_NAME, 'package.json'))).toBe(true);
+    expect(result.preservedUserBundles).not.toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+  });
+
+  test('a disabled bundled audit workpaper app is not re-enabled by a later reconcile', () => {
+    const root = createTempDir();
+    const profileDir = path.join(root, 'profile');
+    const hostBundleDir = path.join(root, 'host');
+    const workbenchBundleDir = path.join(root, 'workbench');
+    const auditBundleDir = path.join(root, 'vythra-audit-workpaper');
+    for (const dir of [hostBundleDir, workbenchBundleDir, auditBundleDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: path.basename(dir) }));
+    }
+    ensureAppOwnedProfile({ profileDir, hostBundleDir, workbenchBundleDir });
+    const manifestPath = path.join(profileDir, 'package.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+      (name: string) => name !== DSH_AUDIT_WORKPAPER_BUNDLE_NAME,
+    );
+    const result = mergeAppOwnedProfileManifest(manifest, { hostBundleDir, workbenchBundleDir });
+    expect(result.bundles).not.toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    expect(result.manifest.dependencies?.[DSH_AUDIT_WORKPAPER_BUNDLE_NAME]).toContain('vythra-audit-workpaper');
+  });
+
+  test('a removed bundled audit workpaper app stays removed and its stale link is cleaned', () => {
+    const root = createTempDir();
+    const profileDir = path.join(root, 'profile');
+    const hostBundleDir = path.join(root, 'host');
+    const workbenchBundleDir = path.join(root, 'workbench');
+    const auditBundleDir = path.join(root, 'vythra-audit-workpaper');
+    for (const dir of [hostBundleDir, workbenchBundleDir, auditBundleDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: path.basename(dir) }));
+    }
+    const options = { profileDir, hostBundleDir, workbenchBundleDir };
+    const first = ensureAppOwnedProfile(options);
+    expect(first.bundles).toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    expect(fs.existsSync(path.join(profileDir, AUDIT_WORKPAPER_SEED_MARKER))).toBe(true);
+
+    // Simulate DSH's removePluginBundle: the dependency and bundle selection
+    // are removed together (the node_modules junction may still be present).
+    const manifestPath = path.join(profileDir, 'package.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    delete manifest.dependencies[DSH_AUDIT_WORKPAPER_BUNDLE_NAME];
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+      (name: string) => name !== DSH_AUDIT_WORKPAPER_BUNDLE_NAME,
+    );
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const auditLink = path.join(profileDir, 'node_modules', ...DSH_AUDIT_WORKPAPER_BUNDLE_NAME.split('/'));
+    expect(fs.lstatSync(auditLink, { throwIfNoEntry: false })).toBeDefined();
+
+    const second = ensureAppOwnedProfile(options);
+    expect(second.bundles).not.toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    expect(second.bundles).toContain(DSH_WORKBENCH_BUNDLE_NAME);
+    const afterRemoval = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    expect(afterRemoval.dependencies[DSH_AUDIT_WORKPAPER_BUNDLE_NAME]).toBeUndefined();
+    expect(afterRemoval.dsh.profile.bundles).not.toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    expect(fs.lstatSync(auditLink, { throwIfNoEntry: false })).toBeUndefined();
+
+    // Further reconciles must not bring it back either.
+    const third = ensureAppOwnedProfile(options);
+    expect(third.bundles).not.toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+  });
+
+  test('an already-installed audit workpaper app writes the seed marker so a later removal sticks', () => {
+    const root = createTempDir();
+    const profileDir = path.join(root, 'profile');
+    const hostBundleDir = path.join(root, 'host');
+    const workbenchBundleDir = path.join(root, 'workbench');
+    const auditBundleDir = path.join(root, 'vythra-audit-workpaper');
+    for (const dir of [hostBundleDir, workbenchBundleDir, auditBundleDir]) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: path.basename(dir) }));
+    }
+    const options = { profileDir, hostBundleDir, workbenchBundleDir };
+    ensureAppOwnedProfile(options);
+    const markerPath = path.join(profileDir, AUDIT_WORKPAPER_SEED_MARKER);
+    // A profile created by the previous version has the app installed but no
+    // marker; the first reconcile under the new version records it as seeded.
+    fs.rmSync(markerPath, { force: true });
+    const migrated = ensureAppOwnedProfile(options);
+    expect(migrated.bundles).toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    expect(fs.existsSync(markerPath)).toBe(true);
+
+    const manifestPath = path.join(profileDir, 'package.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    delete manifest.dependencies[DSH_AUDIT_WORKPAPER_BUNDLE_NAME];
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+      (name: string) => name !== DSH_AUDIT_WORKPAPER_BUNDLE_NAME,
+    );
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+    const afterRemoval = ensureAppOwnedProfile(options);
+    expect(afterRemoval.bundles).not.toContain(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
   });
 });
 

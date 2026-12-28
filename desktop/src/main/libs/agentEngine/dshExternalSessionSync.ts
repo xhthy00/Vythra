@@ -129,6 +129,8 @@ export interface DshExternalSyncCoworkStorePort {
 
 export interface DshExternalSyncRuntimeBridge {
   isLocallyActiveTurn(coworkSessionId: string): boolean;
+  isResumingDesktopQueue?(coworkSessionId: string, dshSessionId: string): boolean;
+  settleDesktopQueue?(coworkSessionId: string, dshSessionId: string): boolean;
   isInternalDshSession(dshSessionId: string): boolean;
   registerDshSessionMapping(dshSessionId: string, coworkSessionId: string): void;
   emitMessage(sessionId: string, message: CoworkMessage): void;
@@ -300,6 +302,11 @@ export class DshExternalSessionSync {
       this.summaryCache.set(dshSessionId, summary);
       const coworkSessionId = this.resolveCoworkSessionId(dshSessionId);
       if (!coworkSessionId && this.bindingStore.isExcludedSession(dshSessionId)) return;
+      if (!running && coworkSessionId && this.runtimeBridge.settleDesktopQueue?.(coworkSessionId, dshSessionId)) {
+        // The queue driver can span several turns. Reconcile any tail events
+        // that were still in transit when its idle status arrived.
+        this.stopPassiveFollow(dshSessionId);
+      }
       if (coworkSessionId && this.runtimeBridge.isLocallyActiveTurn(coworkSessionId)) {
         return;
       }
@@ -1445,9 +1452,14 @@ export class DshExternalSessionSync {
     let maxSeq = syncedSeq;
     let ingestedAny = false;
     let latestTitle: Extract<TranslatedDshDurableEvent, { kind: 'title' }> | null = null;
+    let lastTurnEnd: ExternalTurnEnd | null = null;
+    const resumingQueue = this.runtimeBridge.isResumingDesktopQueue?.(state.coworkSessionId, state.dshSessionId);
     for (const item of translated) {
       if (item.seq > maxSeq) maxSeq = item.seq;
       if (item.seq <= syncedSeq) continue;
+      if (item.kind === 'turnStart' || item.kind === 'turnEnd') {
+        lastTurnEnd = item.kind === 'turnEnd' ? item : null;
+      }
       if (item.kind === 'title') {
         latestTitle = item;
         continue;
@@ -1463,6 +1475,12 @@ export class DshExternalSessionSync {
           this.runtimeBridge.emitMessage(state.coworkSessionId, persisted);
         }
       }
+    }
+    if (state.abortController.signal.aborted) return;
+    if (resumingQueue && lastTurnEnd) {
+      // A fast queued turn can already be terminal in the first snapshot.
+      ingestedAny = this.persistExternalTurnError(state.dshSessionId, state.coworkSessionId, lastTurnEnd) || ingestedAny;
+      this.applyExternalTurnEnd(state.coworkSessionId, lastTurnEnd, { touchUpdatedAt: false });
     }
     if (maxSeq > syncedSeq) {
       this.bindingStore.advanceSyncedSeq(state.dshSessionId, maxSeq);
@@ -1601,7 +1619,7 @@ export class DshExternalSessionSync {
         this.runtimeBridge.emitComplete(state.coworkSessionId, formatStoredDshSessionId(state.dshSessionId));
       }
       this.runtimeBridge.notifySessionsChanged([state.coworkSessionId]);
-      return true;
+      return !this.runtimeBridge.isResumingDesktopQueue?.(state.coworkSessionId, state.dshSessionId);
     }
 
     if (translated.seq <= syncedSeq) return false;

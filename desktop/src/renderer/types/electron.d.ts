@@ -1257,6 +1257,8 @@ interface IElectronAPI {
       onStreamPermission: (callback: (data: CoworkSideChatPermissionRequest) => void) => () => void;
       onStreamPermissionResolved: (callback: (data: CoworkSideChatStreamPermissionResolvedEvent) => void) => () => void;
     };
+    inspectQueue: (sessionId: string) => Promise<{ cursor: number; count: number } | null>;
+    resumeQueue: (sessionId: string, cursor: number) => Promise<boolean | null>;
     submitSteer: (options: { sessionId: string; text: string; clientSteerId: string }) => Promise<{
       success: boolean;
       status: 'pending' | 'accepted' | 'rejected';

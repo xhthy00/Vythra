@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, test, vi } from 'vitest';
 import * as vm from 'vm';
+import { buildDshEmbeddedPluginHash } from '../src/renderer/components/dsh/pluginViewModel';
+import { DshPluginPanelKind } from '../src/shared/dshEngine/hostConstants';
 
 const EMBED_SHELL_CLIENT_PATH = path.resolve(
   __dirname,
@@ -221,6 +223,20 @@ function createEmbedShellHarness(initialHash: string) {
 }
 
 describe('lobster-embed-shell client.js', () => {
+  test('opens the native Models settings from the auxiliary settings entry', () => {
+    const hash = buildDshEmbeddedPluginHash({
+      panelId: 'models', panelKind: DshPluginPanelKind.SettingsSection, theme: 'light', language: 'en',
+    });
+    const harness = createEmbedShellHarness(`#${hash}`);
+    const settings = createMockSettingsStore();
+    harness.setSlotEntries('sidebar.settings', [{ store: settings.handle }]);
+    harness.setSlotEntries('settings.section', [{ options: { id: 'models' } }]);
+    harness.apply();
+    expect(settings.instance.getSnapshot()).toEqual({ open: true, activeId: 'models' });
+    expect(harness.dataset.lobsterEmbedReady).toBe('true');
+    harness.cleanup();
+  });
+
   test('opens a settings.section plugin once sidebar.settings and settings.section register and keeps it open', () => {
     const harness = createEmbedShellHarness(
       '#lobster-embed=1&panel=pocket&panelKind=settings-section&theme=light&lang=zh',

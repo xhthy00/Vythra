@@ -2,13 +2,15 @@ node_modules/
 dist/
 dist-electron/
 release/
+promo/
 vendor/dsh-runtime/
 *.log
 .env*
+.research
 !.env.example
 *.tsbuildinfo
 test-results/
 desktop/resources/PortableGit-*.download
 .DS_Store
 .idea
-promo
+docs/research

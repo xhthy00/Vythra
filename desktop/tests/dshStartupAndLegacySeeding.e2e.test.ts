@@ -53,7 +53,16 @@ interface MockOpenAiServer {
   close: () => Promise<void>;
 }
 
-async function startMockOpenAiServer(replyText = 'Mock reply: acknowledged'): Promise<MockOpenAiServer> {
+function latestUserText(request: Record<string, unknown>): string {
+  const messages = request.messages as Array<{ role: string; content: string | Array<{ text?: string }> }> | undefined;
+  const content = messages?.findLast(message => message.role === 'user')?.content;
+  return typeof content === 'string' ? content : content?.map(part => part.text ?? '').join('') ?? '';
+}
+
+async function startMockOpenAiServer(
+  replyText = 'Mock reply: acknowledged',
+  respond?: (request: Record<string, unknown>) => { text?: string; finish?: 'length' | 'hold' },
+): Promise<MockOpenAiServer> {
   const capturedRequests: Array<Record<string, unknown>> = [];
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -67,6 +76,7 @@ async function startMockOpenAiServer(replyText = 'Mock reply: acknowledged'): Pr
       }
 
       if (req.url?.includes('/chat/completions')) {
+        const reply = respond?.(capturedRequests[capturedRequests.length - 1]);
         res.writeHead(200, {
           'content-type': 'text/event-stream; charset=utf-8',
           'cache-control': 'no-cache',
@@ -80,7 +90,7 @@ async function startMockOpenAiServer(replyText = 'Mock reply: acknowledged'): Pr
           choices: [
             {
               index: 0,
-              delta: { role: 'assistant', content: replyText },
+              delta: { role: 'assistant', content: reply?.text ?? replyText },
               finish_reason: null,
             },
           ],
@@ -94,12 +104,13 @@ async function startMockOpenAiServer(replyText = 'Mock reply: acknowledged'): Pr
             {
               index: 0,
               delta: {},
-              finish_reason: 'stop',
+              finish_reason: reply?.finish === 'length' ? 'length' : 'stop',
             },
           ],
           usage: { prompt_tokens: 42, completion_tokens: 8, total_tokens: 50 },
         };
         res.write(`data: ${JSON.stringify(chunk1)}\n\n`);
+        if (reply?.finish === 'hold') return;
         res.write(`data: ${JSON.stringify(chunk2)}\n\n`);
         res.write('data: [DONE]\n\n');
         res.end();
@@ -123,7 +134,10 @@ async function startMockOpenAiServer(replyText = 'Mock reply: acknowledged'): Pr
   return {
     baseUrl: `http://127.0.0.1:${addr.port}/v1`,
     capturedRequests,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: () => new Promise<void>((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    }),
   };
 }
 
@@ -213,10 +227,21 @@ afterEach(async () => {
 
 describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Upgrade Legacy Seeding', () => {
   test(
-    'Test A (Fresh): deduplicates concurrent DshBootstrap.start(), gates turns on initial config sync, and completes a live turn against mock OpenAI',
+    'Test A (Fresh): starts once, completes live turns, and resumes a stopped queue once per cursor',
     async () => {
-      const mockServer = await startMockOpenAiServer('Fresh E2E reply OK');
+      let outputMode: 'normal' | 'long' | 'limit' = 'normal';
+      let outputRequests = 0;
+      const mockServer = await startMockOpenAiServer('Fresh E2E reply OK', request => {
+        if (outputMode !== 'normal') {
+          const part = ++outputRequests;
+          return { text: `Long response part ${part}.`, finish: outputMode === 'limit' || part < 3 ? 'length' : undefined };
+        }
+        const text = latestUserText(request);
+        return text.includes('HOLD_INITIAL_TURN') || text.includes('HOLD_QUEUED_TURN') ? { finish: 'hold' } : {};
+      });
       cleanups.push(() => mockServer.close());
+      const titleServer = await startMockOpenAiServer('**Separate title model**');
+      cleanups.push(() => titleServer.close());
 
       const userDataDir = createTempDir('lobsterai-e2e-fresh-');
       const projectDir = path.join(userDataDir, 'workspace');
@@ -266,6 +291,13 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
               apiFormat: 'openai',
               models: [{ id: 'mock-gpt', name: 'Mock GPT' }],
             },
+            'mock-title': {
+              enabled: true,
+              apiKey: 'sk-mock-title',
+              baseUrl: titleServer.baseUrl,
+              apiFormat: 'openai',
+              models: [{ id: 'mock-gpt', name: 'Mock title GPT' }],
+            },
           },
           mcpServers: [],
           skillsPolicy: { enabledIds: [], disabledIds: [], skillsDir },
@@ -293,25 +325,129 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
       // Create a live session, select the synced provider/model, and execute a real turn.
       const client = bootstrap.hostManager.getClient();
       const created = await client.createSession({ cwd: projectDir });
+      const coworkSessionId = randomUUID();
+      await client.callOps(DshOpsAction.BindSessionContext, {
+        sessionId: created.sessionId, coworkSessionId,
+        sessionTitle: { desktopTitle: 'Original title' },
+      });
+      const catalog = await client.call<{ auxiliarySlots: Array<{ id: string; settingsNs: string }> }>('models/catalog');
+      const ns = 'auxiliary-model-session-title';
+      expect(catalog.auxiliarySlots).toContainEqual(expect.objectContaining({ id: 'session-title', settingsNs: ns }));
+      const settings = await client.call<{ writable: boolean; namespaces: Array<{ ns: string; revision: number }> }>('settings/describe');
+      expect(settings.writable).toBe(true);
+      const titleSetting = settings.namespaces.find(row => row.ns === ns);
+      expect(titleSetting).toBeDefined();
+      const sharedSetting = settings.namespaces.find(row => row.ns === 'auxiliary-model');
+      expect(sharedSetting).toBeDefined();
+      await client.call('settings/mutate', {
+        ns: 'auxiliary-model',
+        expectedRevision: sharedSetting!.revision,
+        ops: [{ op: 'set', path: ['model'], value: { provider: 'mock-title', model: 'mock-gpt' } }],
+      });
       const selection = { provider: 'mock-openai', model: 'mock-gpt' };
       const operation = { sessionId: created.sessionId, operationId: randomUUID(), targetHash: 'a'.repeat(64) };
       await expect(client.callOps(DshOpsAction.ApplyModelOperation, { ...operation, selection })).resolves.toMatchObject({ matched: true });
       await expect(client.callOps(DshOpsAction.InspectModelOperation, operation)).resolves.toMatchObject({ matched: true });
       await expect(client.callOps(DshOpsAction.InspectModelOperation, { ...operation, operationId: randomUUID() })).resolves.toMatchObject({ matched: false });
 
-      const turnResult = await sendPromptAndCollectReply({
-        client,
-        sessionId: created.sessionId,
-        prompt: 'Hello fresh DSH host!',
-      });
+      const titleRequest = { sessionId: created.sessionId, coworkSessionId, text: 'Clean title input' };
+      const [turnResult, generatedTitle] = await Promise.all([
+        sendPromptAndCollectReply({ client, sessionId: created.sessionId, prompt: 'Hello fresh DSH host!' }),
+        client.callOps(DshOpsAction.GenerateDesktopSessionTitle, titleRequest),
+      ]);
 
       expect(turnResult.sawTurnEnd).toBe(true);
       expect(turnResult.assistantText).toContain('Fresh E2E reply OK');
       expect(mockServer.capturedRequests.length).toBeGreaterThanOrEqual(1);
       const bodyStr = JSON.stringify(mockServer.capturedRequests[0]);
       expect(bodyStr).toContain('Hello fresh DSH host!');
+
+      expect(generatedTitle).toEqual({ title: 'Separate title model' });
+      expect(titleServer.capturedRequests).toHaveLength(1);
+      expect(JSON.stringify(titleServer.capturedRequests[0])).toContain('Clean title input');
+      expect(JSON.stringify(titleServer.capturedRequests[0])).not.toContain('Hello fresh DSH host!');
+      expect(mockServer.capturedRequests).toHaveLength(1);
+      expect(fs.readFileSync(path.join(userDataDir, 'dsh-profile', 'profiles', 'lobsterai', 'cordis.patch.yml'), 'utf8'))
+        .toContain('mock-title');
+
+      await expect(client.callOps(DshOpsAction.GenerateDesktopSessionTitle, { ...titleRequest, coworkSessionId: randomUUID() }))
+        .rejects.toThrow('Desktop title session binding changed');
+      const { revision } = await client.call<{ revision: number }>('settings/mutate', {
+        ns,
+        expectedRevision: titleSetting!.revision,
+        ops: [{ op: 'set', path: ['model'], value: 'primary' }],
+      });
+      await expect(client.callOps(DshOpsAction.GenerateDesktopSessionTitle, titleRequest))
+        .resolves.toEqual({ title: 'Fresh E2E reply OK' });
+      expect(mockServer.capturedRequests).toHaveLength(2);
+      await client.call('settings/mutate', {
+        ns, expectedRevision: revision,
+        ops: [{ op: 'set', path: ['reasoningEffort'], value: 'unsupported-effort' }],
+      });
+      await expect(client.callOps(DshOpsAction.GenerateDesktopSessionTitle, titleRequest))
+        .rejects.toThrow(/does not support reasoning effort/);
+      expect(titleServer.capturedRequests).toHaveLength(1);
+      expect(mockServer.capturedRequests).toHaveLength(2);
+
+      outputMode = 'limit';
+      const capped = await sendPromptAndCollectReply({ client, sessionId: created.sessionId, prompt: 'Persistent provider output limit' });
+      expect(capped).toEqual({
+        assistantText: 'Long response part 1.Long response part 2.Long response part 3.', sawTurnEnd: true,
+      });
+      expect(outputRequests).toBe(3);
+
+      outputMode = 'long';
+      outputRequests = 0;
+      const completed = await sendPromptAndCollectReply({ client, sessionId: created.sessionId, prompt: 'Long response on the next turn' });
+      expect(completed).toEqual(capped);
+      expect(outputRequests).toBe(3);
+      outputMode = 'normal';
+
+      const queueBinding = { sessionId: created.sessionId, coworkSessionId };
+      const inspectQueue = () => client.callOps<{ cursor: number; count: number } | null>(DshOpsAction.InspectDesktopQueue, queueBinding);
+      const resumeQueue = (cursor: number) => client.callOps<boolean>(DshOpsAction.ResumeDesktopQueue, { ...queueBinding, cursor });
+      const submit = (message: string) => client.promptSession({
+        sessionId: created.sessionId, requestId: randomUUID(), mode: 'queue', content: [{ type: 'text', text: message }],
+      });
+      const sent = () => mockServer.capturedRequests.map(latestUserText);
+      const initialTurn = 'HOLD_INITIAL_TURN';
+      const firstQueued = 'HOLD_QUEUED_TURN';
+      const lastQueued = 'COMPLETE_FINAL_QUEUED_TURN';
+
+      await expect(submit(initialTurn)).resolves.toMatchObject({ accepted: true });
+      await vi.waitFor(() => expect(sent().at(-1)).toContain(initialTurn), 5_000);
+      await expect(submit(firstQueued)).resolves.toMatchObject({ accepted: true });
+      await expect(submit(lastQueued)).resolves.toMatchObject({ accepted: true });
+      await expect(inspectQueue()).resolves.toBeNull();
+      await expect(client.cancelSession(created.sessionId)).resolves.toMatchObject({ accepted: true });
+      const first = await vi.waitFor(async () => {
+        const queue = await inspectQueue();
+        expect(queue?.count).toBe(2);
+        return queue!;
+      }, 5_000);
+      expect(sent().at(-1)).toContain(initialTurn);
+      await expect(client.callOps(DshOpsAction.ResumeDesktopQueue, { ...queueBinding, coworkSessionId: randomUUID(), cursor: first.cursor }))
+        .resolves.toBe(false);
+      await expect(resumeQueue(first.cursor - 1)).resolves.toBe(false);
+      expect((await Promise.all([resumeQueue(first.cursor), resumeQueue(first.cursor)])).filter(Boolean)).toHaveLength(1);
+      await vi.waitFor(() => expect(sent().at(-1)).toContain(firstQueued), 5_000);
+      await expect(client.callOps(DshOpsAction.StopResumedDesktopQueue, queueBinding)).resolves.toBe(true);
+
+      const second = await vi.waitFor(async () => {
+        const queue = await inspectQueue();
+        expect(queue?.count).toBe(1);
+        return queue!;
+      }, 5_000);
+      expect(second.cursor).toBeGreaterThan(first.cursor);
+      expect(sent().at(-1)).toContain(firstQueued);
+      await expect(resumeQueue(first.cursor)).resolves.toBe(false);
+      await expect(resumeQueue(second.cursor)).resolves.toBe(true);
+      await vi.waitFor(() => expect(sent().at(-1)).toContain(lastQueued), 5_000);
+      await expect(resumeQueue(second.cursor)).resolves.toBe(false);
+      expect(sent().filter(text => text.includes(firstQueued))).toHaveLength(1);
+      expect(sent().filter(text => text.includes(lastQueued))).toHaveLength(1);
     },
-    45_000,
+    75_000,
   );
 
   test(

@@ -1560,6 +1560,14 @@ class CoworkService {
     return true;
   }
 
+  async inspectQueue(sessionId: string): Promise<{ cursor: number; count: number } | null> {
+    return (await accountBoundRequest(async () => window.electron?.cowork?.inspectQueue(sessionId))) ?? null;
+  }
+
+  async resumeQueue(sessionId: string, cursor: number): Promise<boolean> {
+    return (await accountBoundRequest(async () => window.electron?.cowork?.resumeQueue(sessionId, cursor))) === true;
+  }
+
   async submitSteer(options: CoworkSteerRequest): Promise<boolean> {
     const cowork = window.electron?.cowork;
     if (!cowork?.submitSteer) {

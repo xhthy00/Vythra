@@ -48,6 +48,8 @@ import {
 } from './ops-rpc-helpers.mjs';
 import { applyModelOperation, inspectModelOperation } from './remote-model.mjs';
 import { inspectDecisionReceipt, inspectSessionIdle, remoteTurnOperation, repairInterruptedRemoteTurn } from './remote-turn.mjs';
+import { createDesktopSessionTitle } from './session-title.mjs';
+import { createDesktopQueueActions } from './desktop-queue.mjs';
 import { getHostState } from './shared-state.mjs';
 import { DSH_SEARCH_POLICY, normalizeHostnamePolicyList } from './web-access-guard-helpers.mjs';
 
@@ -130,6 +132,8 @@ async function removeSessionDirectories(sessionId) {
 
 export function apply(ctx) {
   const state = getHostState(ctx);
+  const generateDesktopSessionTitle = createDesktopSessionTitle(ctx, state);
+  const desktopQueue = createDesktopQueueActions(ctx, state);
   const syncAgentWorkspaces = createAgentWorkspaceSync(ctx, dshHomePath('lobsterai-agent-workspaces.json'));
   /** @type {Map<string, { fingerprint: string, dispose: () => unknown }>} */
   const managedMcpEntries = new Map();
@@ -421,6 +425,15 @@ export function apply(ctx) {
               memoryEnabled: state.memoryEnabled !== false,
             });
           }
+
+          case 'generateDesktopSessionTitle':
+            return jsonResponse({ ok: true, result: await generateDesktopSessionTitle(payload, request.signal) });
+          case 'inspectDesktopQueue':
+            return jsonResponse({ ok: true, result: desktopQueue.inspect(payload) });
+          case 'resumeDesktopQueue':
+            return jsonResponse({ ok: true, result: await desktopQueue.resume(payload) });
+          case 'stopResumedDesktopQueue':
+            return jsonResponse({ ok: true, result: await desktopQueue.stop(payload) });
 
           case 'getComputerUseState':
             return jsonResponse({ ok: true, result: await getComputerUseState(ctx) });

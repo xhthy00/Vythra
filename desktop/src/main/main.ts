@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   app,
   BrowserWindow,
@@ -133,6 +134,7 @@ import {
   CoworkIpcChannel,
   CoworkOnboardingMessageKind,
   CoworkSessionErrorCode,
+  CoworkSessionSource,
   desktopRequestId,
   SESSION_AGNOSTIC_PERMISSION_SESSION_ID,
 } from '../shared/cowork/constants';
@@ -424,6 +426,7 @@ import {
   type CoworkAgentEngine,
   CoworkEngineRouter,
   CoworkRuntimeLifecycleEvent,
+  type DshRuntimeAdapter,
 } from './libs/agentEngine';
 import { prepareMessageEdit, type PrepareMessageEditDeps } from './libs/agentEngine/prepareMessageEdit';
 import { getRetryableUserMessage } from './libs/agentEngine/prepareUnsentRetry';
@@ -11314,16 +11317,50 @@ if (!gotTheLock) {
     if (!isMediaAccountScopeSnapshotCurrent(scope, getCurrentMediaAccountScope())) throw new Error(t('authAccountChanged'));
   };
   const submissionOwner = (scope: MediaAccountScope | null) => JSON.stringify([getServerApiBaseUrl(), scope?.ownerAccountKey ?? null]);
+  const getTitleAccountKey = () => {
+    const sessionKey = getAuthSessionKey();
+    return remoteCredentialsAllowed && sessionKey ? JSON.stringify([sessionKey, getRemoteAccountEpoch()]) : null;
+  };
   const sessionTitleGenerator = new SessionTitleGenerator({
-    getAuth: () => {
-      const tokens = getAuthTokens();
-      const sessionKey = getAuthSessionKey();
-      return tokens && sessionKey
-        ? { sessionKey, accessToken: tokens.accessToken, headers: getEnterpriseAccountHeaders() }
-        : null;
+    getAccountKey: getTitleAccountKey,
+    requestTitle: async ({ sessionId, text, expectedTitle }, signal) => {
+      const scopedHost = dshBootstrap;
+      const accountKey = getTitleAccountKey();
+      if (!scopedHost || !accountKey || !scopedHost.hostManager.isReady()) return null;
+      const assertCurrent = () => {
+        signal.throwIfAborted();
+        if (dshBootstrap !== scopedHost || getTitleAccountKey() !== accountKey || !canViewCoworkSession(sessionId)) {
+          throw new Error('Title request session is no longer accessible');
+        }
+        const session = getCoworkStore().getSession(sessionId, 0);
+        if (!session || session.title !== expectedTitle || session.imPlatform || session.scheduledTaskId
+          || (session.source ?? CoworkSessionSource.Desktop) !== CoworkSessionSource.Desktop) {
+          throw new Error('Title request session changed');
+        }
+        getCoworkStore().remote.assertActor(sessionId, getCurrentRemoteOwner());
+      };
+
+      // The renderer starts title generation as soon as the first turn is dispatched.
+      assertCurrent();
+      let nativeId = scopedHost.runtimeAdapter.resolveExistingDshSessionId(sessionId);
+      while (!nativeId) {
+        await delay(50, undefined, { signal });
+        assertCurrent();
+        nativeId = scopedHost.runtimeAdapter.resolveExistingDshSessionId(sessionId);
+      }
+      const assertBinding = () => {
+        assertCurrent();
+        if (scopedHost.runtimeAdapter.resolveExistingDshSessionId(sessionId) !== nativeId) {
+          throw new Error('Title request session binding changed');
+        }
+      };
+      const result = await scopedHost.hostManager.getClient().callOps<{ title: string | null }>(
+        DshOpsAction.GenerateDesktopSessionTitle, { sessionId: nativeId, coworkSessionId: sessionId, text },
+        signal, assertBinding,
+      );
+      assertBinding();
+      return result.title;
     },
-    getBaseUrl: getServerApiBaseUrl,
-    fetch: (url, options) => net.fetch(url, options),
     getSession: sessionId => canViewCoworkSession(sessionId) ? getCoworkStore().getSession(sessionId) : null,
     setTitle: (sessionId, title) => {
       getCoworkStore().remote.assertActor(sessionId, getCurrentRemoteOwner());
@@ -12498,6 +12535,37 @@ if (!gotTheLock) {
       return hasAccess() ? result ?? null : null;
     },
   );
+
+  const withDesktopQueue = async <T>(
+    event: Electron.IpcMainInvokeEvent,
+    sessionId: string,
+    operation: (adapter: DshRuntimeAdapter, checkAccess: () => void) => Promise<T>,
+  ): Promise<T | null> => {
+    if (event.sender !== mainWindow?.webContents || typeof sessionId !== 'string' || !sessionId) return null;
+    const adapter = dshBootstrap?.runtimeAdapter;
+    const epoch = getRemoteAccountEpoch();
+    const checkAccess = () => {
+      if (!remoteCredentialsAllowed || epoch !== getRemoteAccountEpoch() || !canViewCoworkSession(sessionId)) {
+        throw new Error(t('authAccountChanged'));
+      }
+      getCoworkStore().remote.assertActor(sessionId, getCurrentRemoteOwner());
+    };
+    try {
+      if (!adapter) return null;
+      checkAccess();
+      const result = await operation(adapter, checkAccess);
+      checkAccess();
+      return result;
+    } catch {
+      return null;
+    }
+  };
+  ipcMain.handle(CoworkIpcChannel.InspectQueue, (event, sessionId: string) =>
+    withDesktopQueue(event, sessionId, (adapter, checkAccess) => adapter.inspectDesktopQueue(sessionId, checkAccess)));
+  ipcMain.handle(CoworkIpcChannel.ResumeQueue, (event, sessionId: string, cursor: number) =>
+    Number.isSafeInteger(cursor)
+      ? withDesktopQueue(event, sessionId, (adapter, checkAccess) => adapter.resumeDesktopQueue(sessionId, cursor, checkAccess))
+      : false);
 
   ipcMain.handle(CoworkIpcChannel.StopSession, async (_event, sessionId: string) => {
     try {

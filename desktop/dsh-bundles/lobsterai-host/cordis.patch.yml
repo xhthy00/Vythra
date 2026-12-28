@@ -82,9 +82,17 @@
 - id: schedule
   disabled: true
 
-# Desktop sessions already generate their title through /api/desktop-tools/session-title.
+# Vythra submits its clean title input through lobster-ops-rpc.
 - id: session-title-llm
   disabled: true
+
+- id: auxiliary-model
+  config:
+    candidates:
+      - provider: lobsterai-server
+        model: deepseek-flash
+      - provider: deepseek-official
+        model: deepseek-flash
 
 # None of LobsterAI's built-in MCP servers use MCP Resources; disabling this
 # avoids injecting 3 unused resource tools + an extra prompt section per turn.
@@ -125,15 +133,14 @@
     default: lobsterai
 
 # ── Context compaction policy ────────────────────────────────────────────────
-# DSH's default headroomTokens (65536) causes TargetPressureConfigError on
-# <=64K context windows (64000 - 16384 - 65536 <= 0, silently disabling
-# pre-step auto-compaction) and triggers premature compaction at ~36% on 128K
-# models. Setting 8192 keeps 64K, 128K, and 200K+ models compacting smoothly
-# around ~75-80% while keeping the derived summary maxTokens within 8K caps.
+# Keep Vythra's previous pressure ratio and reserve 8K tokens for summaries.
+# The stock DSH engine also needs a minimum summary cap that fits that reserve.
 
 - id: compaction-basic
   config:
+    thresholdRatio: 0.8
     headroomTokens: 8192
+    minSummaryTokens: 4096
 
 # ── LobsterAI Default Agent Preset & Host Cordis Plugins ─────────────────────
 
@@ -200,7 +207,9 @@
               - id: compaction-basic
                 name: '@lobsterai/dsh-bundle/plugins/compaction-engine.mjs'
                 config:
+                  thresholdRatio: 0.8
                   headroomTokens: 8192
+                  minSummaryTokens: 4096
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'
               - id: tool-result-pruner

@@ -1,7 +1,7 @@
 'use strict';
 
 // Build a self-contained DeepSeek Harness (dsh) runtime under
-// vendor/dsh-runtime/<target-id>, mirroring the OpenClaw runtime pipeline but
+// vendor/dsh-runtime/<version>/<target-id>, mirroring the OpenClaw runtime pipeline but
 // starting from the published npm package instead of a source checkout:
 //
 //   npm pack @deepseek-ai/dsh@<pinned> -> extract -> npm install --omit=dev
@@ -86,7 +86,13 @@ const PATCH_SENTINELS = [
   {
     patch: '17-continue-truncated-step.cjs',
     file: 'node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js',
-    expect: 'return continueTruncatedStep(this, decision, message, signal);',
+    expect: 'return continueTruncatedStep(this, turn, finish, decision, message, signal);',
+    occurrences: 1,
+  },
+  {
+    patch: '17-continue-truncated-step.cjs',
+    file: 'node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js',
+    expect: 'discardTruncatedStepNotice(this, turn);',
     occurrences: 1,
   },
   {
@@ -105,6 +111,12 @@ const PATCH_SENTINELS = [
     patch: '16-worktree-snapshot-filters.cjs',
     file: 'node_modules/@deepseek-ai/dsh-workspace-changes/lib/index.js',
     expect: 'const added = await addWorkspaceFiles(git, workspace, env, pathspec, signal);',
+    occurrences: 1,
+  },
+  {
+    patch: '16-worktree-snapshot-sparse.cjs',
+    file: 'node_modules/@deepseek-ai/dsh-workspace-changes/lib/index.js',
+    expect: 'const checkedOut = entries.filter(entry => !entry.startsWith("S ")).map(entry => entry.slice(2));',
     occurrences: 1,
   },
   ...[
@@ -298,7 +310,7 @@ const dshVersion = dshMeta.version;
 const dshPackage = dshMeta.npm;
 // This release's Cordis plugins require the same exact Zod version. Pin it at
 // the runtime root so the plugins load a single copy during startup.
-const sharedZodVersion = ['0.3.0-rc.2', '0.3.0-rc.4'].includes(dshVersion) ? '4.6.6' : null;
+const sharedZodVersion = ['0.3.0-rc.2', '0.3.0-rc.4', '0.4.0-rc.1'].includes(dshVersion) ? '4.6.6' : null;
 // Exact pnpm release bundled for dsh's plugin manager. Keep it on the major the
 // upstream repo pins in its own packageManager field: the manager reads pnpm 11
 // settings (allowBuilds) and output formats.
@@ -308,8 +320,8 @@ if (!/^\d+\.\d+\.\d+$/.test(pnpmVersion)) {
 }
 const registry = process.env.DSH_NPM_REGISTRY || dshMeta.registry || '';
 
-const runtimeBaseDir = path.join(rootDir, 'vendor', 'dsh-runtime');
-const outDir = path.join(runtimeBaseDir, targetId);
+const { dshRuntimeTargetDir } = require('./dsh-runtime-layout.cjs');
+const outDir = dshRuntimeTargetDir(targetId);
 const buildInfoPath = path.join(outDir, 'runtime-build-info.json');
 const patchesDir = path.join(rootDir, 'scripts', 'dsh-patches', dshVersion);
 // Mirrors DSH_PNPM_PACKAGE_RELPATH in src/main/libs/dshRuntime.ts.
@@ -539,7 +551,7 @@ if (!fs.existsSync(path.join(extractedDir, 'package.json'))) {
 // [3/7] Lay down the runtime root and neutralize the manifest: devDependencies
 // must not resolve and the CLI package's own lifecycle scripts must never run.
 fs.rmSync(outDir, { recursive: true, force: true });
-fs.mkdirSync(runtimeBaseDir, { recursive: true });
+fs.mkdirSync(path.dirname(outDir), { recursive: true });
 fs.cpSync(extractedDir, outDir, { recursive: true });
 
 const runtimePkgPath = path.join(outDir, 'package.json');

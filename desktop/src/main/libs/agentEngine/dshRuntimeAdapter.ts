@@ -1060,6 +1060,7 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
   private readonly settlingTurns = new Map<string, ActiveTurnState>();
   private readonly startingTurns = new Map<string, { controller: AbortController; since: number; messageId?: string; notDispatched?: () => void }>();
   private readonly pendingCancels = new Map<string, Promise<void>>();
+  private readonly desktopQueueResumes = new Map<string, { sessionId: string; client: DshTypertClient }>();
   private readonly lastCancelledTurnBySession = new Map<string, CancelledTurnRecord>();
   private readonly dshToCoworkSession = new Map<string, string>();
   private readonly internalDshSessionIds = new Set<string>();
@@ -1475,6 +1476,14 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     return this.activeTurns.has(coworkSessionId) || this.startingTurns.has(coworkSessionId);
   }
 
+  isResumingDesktopQueue(coworkSessionId: string, dshSessionId: string): boolean {
+    return this.desktopQueueResumes.get(coworkSessionId)?.sessionId === dshSessionId;
+  }
+
+  settleDesktopQueue(coworkSessionId: string, dshSessionId: string): boolean {
+    return this.isResumingDesktopQueue(coworkSessionId, dshSessionId) && this.desktopQueueResumes.delete(coworkSessionId);
+  }
+
   isInternalDshSession(dshSessionId: string): boolean {
     const sid = stripDshSessionPrefix(dshSessionId).trim();
     if (!sid) return false;
@@ -1679,6 +1688,55 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
       throw new Error(`No DSH session found for ${sessionId}`);
     }
     return client.updateQueue({ sessionId: dshSessionId, itemId, action });
+  }
+
+  async inspectDesktopQueue(sessionId: string, checkAccess: () => void): Promise<{ cursor: number; count: number } | null> {
+    return this.desktopQueueOperation<{ cursor: number; count: number } | null>(sessionId, DshOpsAction.InspectDesktopQueue, checkAccess);
+  }
+
+  async resumeDesktopQueue(sessionId: string, cursor: number, checkAccess: () => void): Promise<boolean> {
+    let dispatched: { sessionId: string; client: DshTypertClient } | undefined;
+    let previous: typeof dispatched;
+    const accepted = await this.desktopQueueOperation<boolean>(sessionId, DshOpsAction.ResumeDesktopQueue, checkAccess, cursor,
+      (nativeId, client) => {
+        if (dispatched) return; // An expired peer may retry before admission.
+        previous = this.desktopQueueResumes.get(sessionId);
+        // A lost acknowledgement can still leave a native driver running.
+        dispatched = { sessionId: nativeId, client };
+        this.desktopQueueResumes.set(sessionId, dispatched);
+      });
+    if (accepted === false && dispatched && this.desktopQueueResumes.get(sessionId) === dispatched) {
+      if (previous?.sessionId === dispatched.sessionId && previous.client === dispatched.client) {
+        this.desktopQueueResumes.set(sessionId, previous);
+      } else {
+        this.desktopQueueResumes.delete(sessionId);
+      }
+    }
+    return accepted ?? false;
+  }
+
+  private async desktopQueueOperation<T>(
+    coworkSessionId: string,
+    action: typeof DshOpsAction.InspectDesktopQueue | typeof DshOpsAction.ResumeDesktopQueue | typeof DshOpsAction.StopResumedDesktopQueue,
+    checkAccess?: () => void,
+    cursor?: number,
+    onDispatch?: (sessionId: string, client: DshTypertClient) => void,
+  ): Promise<T | null> {
+    if (!this.hostManager.isReady()) return null;
+    const sessionId = this.resolveExistingDshSessionId(coworkSessionId);
+    if (!sessionId) return null;
+    const client = this.hostManager.getClient();
+    const assertCurrent = () => {
+      checkAccess?.();
+      if (this.resolveExistingDshSessionId(coworkSessionId) !== sessionId || this.hostManager.getClient() !== client
+        || this.isLocallyActiveTurn(coworkSessionId) || this.pendingCancels.has(coworkSessionId)) {
+        throw new Error('Desktop queue session changed');
+      }
+    };
+    return client.callOps<T>(action, { sessionId, coworkSessionId, cursor }, AbortSignal.timeout(4_000), () => {
+      assertCurrent();
+      onDispatch?.(sessionId, client);
+    });
   }
 
   /**
@@ -3044,6 +3102,19 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     ) {
       return false;
     }
+    const resumedQueue = this.desktopQueueResumes.get(sessionId);
+    if (resumedQueue && !this.isLocallyActiveTurn(sessionId) && this.hostManager.isReady()
+      && resumedQueue.client === this.hostManager.getClient()
+      && resumedQueue.sessionId === this.resolveExistingDshSessionId(sessionId)) {
+      try {
+        if (await this.desktopQueueOperation<boolean>(sessionId, DshOpsAction.StopResumedDesktopQueue, checkAccess) !== false) {
+          return false; // The native stop settles through the existing session follower.
+        }
+        if (this.desktopQueueResumes.get(sessionId) === resumedQueue) this.desktopQueueResumes.delete(sessionId);
+      } catch {
+        return false;
+      }
+    }
     const hadStarting = this.startingTurns.has(sessionId);
     this.stopSession(sessionId);
     if (!hadStarting && !this.isSessionActive(sessionId)) {
@@ -3591,6 +3662,7 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     this.unwireClientHandlers = [];
     this.stopProjectionControlStream();
     this.wiredClient = client;
+    this.desktopQueueResumes.clear();
     this.turnEvidenceCapable = undefined;
     this.receiptCapable = undefined;
     this.emit(CoworkRuntimeLifecycleEvent.GatewayReady);
@@ -3802,6 +3874,7 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
     // yield approval / question waterfalls so the driving client handles them.
     if (
       !this.activeTurns.has(coworkSessionId)
+      && !this.isResumingDesktopQueue(coworkSessionId, evt.agentId)
       && (
         this.externalSessionSync?.hasActivePassiveFollow(evt.agentId)
         || this.externalSessionSync?.hasActivePassiveFollowForCoworkSession(coworkSessionId)
@@ -6325,6 +6398,7 @@ function extractTurnEndError(reason: unknown): ExtractedTurnEndError | null {
     if (code === 'LOBSTER_EDIT_REPEATED_FAILURE') return { message: t('coworkEditRepeatedFailure'), code };
     if (code === 'LOBSTER_EDIT_NO_PROGRESS') return { message: t('coworkEditNoProgress'), code };
     if (code === 'LOBSTER_OUTPUT_NO_PROGRESS') return { message: t('coworkOutputNoProgress'), code };
+    if (code === 'LOBSTER_OUTPUT_CONTINUATION_LIMIT') return { message: t('coworkOutputContinuationLimit'), code };
     if (typeof record.error.message === 'string' && record.error.message.trim()) {
       return { message: record.error.message.trim(), ...(code ? { code } : {}) };
     }

@@ -1,6 +1,6 @@
 'use strict';
 
-// Pack a built dsh runtime (vendor/dsh-runtime/<target>) into a distributable
+// Pack a built dsh runtime (vendor/dsh-runtime/<version>/<target>) into a distributable
 // archive + manifest. The archive is what later uploads to the CDN for
 // kit-triggered on-demand install; until then the local file stands in.
 //
@@ -16,6 +16,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const { resolveTarCommand } = require('./dsh-tar.cjs');
+const { dshRuntimeTargetDir } = require('./dsh-runtime-layout.cjs');
 
 const LOG_TAG = '[pack-dsh-runtime]';
 
@@ -34,7 +35,7 @@ if (!targetId) {
 }
 
 const rootDir = path.resolve(__dirname, '..');
-const runtimeDir = path.join(rootDir, 'vendor', 'dsh-runtime', targetId);
+const runtimeDir = dshRuntimeTargetDir(targetId);
 const buildInfoPath = path.join(runtimeDir, 'runtime-build-info.json');
 if (!fs.existsSync(buildInfoPath)) {
   fail(`No built runtime at ${runtimeDir}. Run \`npm run dsh:runtime:${targetId}\` first.`);

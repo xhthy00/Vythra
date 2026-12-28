@@ -48,7 +48,7 @@ import {
 } from '@/services/dshHost';
 import { i18nService } from '@/services/i18n';
 
-import { DshHostPhase, DshPluginSurface } from '../../../shared/dshEngine/hostConstants';
+import { BUNDLED_DSH_VERSION, DshHostPhase, DshPluginSurface } from '../../../shared/dshEngine/hostConstants';
 import Modal from '../common/Modal';
 import AgentPresetIcon from '../icons/AgentPresetIcon';
 import {
@@ -573,7 +573,7 @@ export const DshPluginEcosystemView: React.FC = () => {
                       {t(resolveHostPhaseLabelKey(status.phase))}
                     </span>
                     <span className="font-mono opacity-80">
-                      DSH {status.runtimeVersion ?? '0.3.0-rc.4'}
+                      DSH {status.runtimeVersion ?? BUNDLED_DSH_VERSION}
                     </span>
                   </div>
                 )}

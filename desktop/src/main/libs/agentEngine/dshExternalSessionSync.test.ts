@@ -43,6 +43,7 @@ function createHarness(options: {
   agents?: Array<{ id: string; workingDirectory?: string | null; enabled?: boolean }>;
   localActiveSessionIds?: Set<string>;
   internalDshSessionIds?: Set<string>;
+  resumingDesktopQueues?: Set<string>;
   deleteSessionFiles?: (dshSessionId: string) => Promise<Record<string, unknown> | void>;
   cleanDeletedSessionFiles?: () => Promise<void>;
 } = {}) {
@@ -177,6 +178,8 @@ function createHarness(options: {
 
   const runtimeBridge: DshExternalSyncRuntimeBridge = {
     isLocallyActiveTurn: (coworkSessionId) => localActive.has(coworkSessionId),
+    isResumingDesktopQueue: (_, dshSessionId) => options.resumingDesktopQueues?.has(dshSessionId) ?? false,
+    settleDesktopQueue: (_, dshSessionId) => options.resumingDesktopQueues?.delete(dshSessionId) ?? false,
     isInternalDshSession: (dshSessionId) => internalDsh.has(dshSessionId),
     registerDshSessionMapping: (dshSessionId, coworkSessionId) => {
       emitted.mappedDshToCowork.set(dshSessionId, coworkSessionId);
@@ -590,11 +593,10 @@ describe('DshExternalSessionSync', () => {
     const h = createHarness();
     const expectedTitle = '测'.repeat(40);
     h.seedSession({ id: 'cw', claudeSessionId: 'dsh:native', title: expectedTitle });
-    const response = Promise.withResolvers<Response>();
+    const response = Promise.withResolvers<string>();
     const generator = new SessionTitleGenerator({
-      getAuth: () => ({ sessionKey: 'owner', accessToken: 'token', headers: {} }),
-      getBaseUrl: () => 'https://example.test',
-      fetch: () => response.promise,
+      getAccountKey: () => 'owner',
+      requestTitle: () => response.promise,
       getSession: id => h.sessions.get(id) ?? null,
       setTitle: (id, title) => h.coworkStore.updateSession(id, { title }),
     });
@@ -602,7 +604,7 @@ describe('DshExternalSessionSync', () => {
     h.sync.handleTitleProjection('native', '测'.repeat(26), { isBaseline: false });
     expect(h.sessions.get('cw')?.title).toBe(expectedTitle);
     expect(h.emitted.sessionsChanged).toHaveLength(0);
-    response.resolve(Response.json({ code: 0, data: { title: '生成的标题' } }));
+    response.resolve('生成的标题');
     await expect(pending).resolves.toBe('生成的标题');
     expect(h.sessions.get('cw')?.title).toBe('生成的标题');
     h.sync.dispose();
@@ -1025,6 +1027,59 @@ describe('DshExternalSessionSync', () => {
       status: RemoteRunStatus.Cancelled,
     });
   });
+
+  test('keeps following subsequent turns of a desktop-resumed queue until the native driver is idle', async () => {
+    const resumingDesktopQueues = new Set(['queue']);
+    const h = createHarness({ resumingDesktopQueues });
+    h.seedSession({ id: 'cw-queue', claudeSessionId: 'dsh:queue' });
+    h.bindingStore.upsertBinding({ coworkSessionId: 'cw-queue', dshSessionId: 'queue', syncedSeq: 1 });
+    const client = new FakeDshClient();
+    const finalTurn = Promise.withResolvers<void>();
+    client.followSession.mockImplementation(async function* () {
+      yield { type: 'event', event: { seq: 2, type: DshDurableEventType.TurnStart, data: {} } };
+      yield { type: 'event', event: { seq: 3, type: DshDurableEventType.TurnEnd, data: { reason: { kind: 'completed' } } } };
+      yield { type: 'event', event: { seq: 4, type: DshDurableEventType.TurnStart, data: {} } };
+      await finalTurn.promise;
+      yield { type: 'event', event: { seq: 5, type: DshDurableEventType.TurnEnd, data: { reason: { kind: 'aborted', reason: { kind: 'user' } } } } };
+    });
+
+    h.sync.attachClient(client as unknown as DshExternalSyncClient);
+    client.emit('remote:api-session/status', 'queue', true);
+    await flushMicrotasks(20);
+    expect(h.emitted.completes).toHaveLength(1);
+    expect(h.sessions.get('cw-queue')?.status).toBe(CoworkSessionStatusValue.Running);
+    expect(h.sync.hasActivePassiveFollow('queue')).toBe(true);
+    finalTurn.resolve();
+    await flushMicrotasks(20);
+    client.emit('remote:api-session/status', 'queue', false);
+    expect(h.sessions.get('cw-queue')?.status).toBe(CoworkSessionStatusValue.Idle);
+    expect(h.sync.hasActivePassiveFollow('queue')).toBe(false);
+    expect(resumingDesktopQueues.size).toBe(0);
+    expect(client.followSession).toHaveBeenCalledOnce();
+    h.sync.dispose();
+  });
+
+  test('settles a desktop-resumed turn already completed in its first follow snapshot', async () => {
+    const h = createHarness({ resumingDesktopQueues: new Set(['queue']) });
+    h.seedSession({ id: 'cw-queue', claudeSessionId: 'dsh:queue' });
+    h.bindingStore.upsertBinding({ coworkSessionId: 'cw-queue', dshSessionId: 'queue', syncedSeq: 1 });
+    const client = new FakeDshClient();
+    client.followSession.mockImplementation(async function* () {
+      yield { type: 'snapshot', records: [
+        { event: { seq: 2, type: DshDurableEventType.TurnStart, data: {} } },
+        { event: { seq: 3, type: DshDurableEventType.TurnEnd, data: { reason: { kind: 'completed' } } } },
+      ] };
+    });
+
+    h.sync.attachClient(client as unknown as DshExternalSyncClient);
+    client.emit('remote:api-session/status', 'queue', true);
+    await flushMicrotasks(20);
+    client.emit('remote:api-session/status', 'queue', false);
+    expect(h.sessions.get('cw-queue')?.status).toBe(CoworkSessionStatusValue.Completed);
+    expect(h.bindingStore.getByCoworkSessionId('cw-queue')?.syncedSeq).toBe(3);
+    h.sync.dispose();
+  });
+
   test('does not apply an earlier terminal event when a newer turn has already started', async () => {
     const h = createHarness();
     h.seedSession({ id: 'cw-next', claudeSessionId: 'dsh:next', status: CoworkSessionStatusValue.Running });

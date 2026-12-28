@@ -1670,6 +1670,43 @@ describe('DshRuntimeAdapter', () => {
     ]);
   });
 
+  test('stops a desktop-resumed native queue without reporting idle before native settlement', async () => {
+    const { store, session } = createInMemoryStore({
+      id: 'cw-queue', cwd: '/tmp/work', agentId: 'main', claudeSessionId: 'dsh:native', status: CoworkSessionStatusValue.Idle,
+    });
+    let resumeCalls = 0;
+    const callOps = vi.fn(async (action: DshOpsAction, _payload: unknown, _signal: AbortSignal, beforeSend: () => void) => {
+      beforeSend();
+      if (action === DshOpsAction.InspectDesktopQueue) return { cursor: 16, count: 2 };
+      if (action === DshOpsAction.ResumeDesktopQueue) {
+        beforeSend(); // Reauthorized before dispatch.
+        return ++resumeCalls === 1;
+      }
+      return true;
+    });
+    const client = { callOps, cancelSession: vi.fn() };
+    const adapter = new DshRuntimeAdapter({
+      hostManager: { start: vi.fn(), isReady: () => true, getClient: () => client as unknown as DshTypertClient,
+        bindSessionContext: vi.fn(), deleteSessionFiles: vi.fn() },
+      store, getBaseInstructions: () => '',
+    });
+    const checkAccess = vi.fn();
+
+    await expect(adapter.inspectDesktopQueue(session.id, checkAccess)).resolves.toEqual({ cursor: 16, count: 2 });
+    await expect(adapter.resumeDesktopQueue(session.id, 16, checkAccess)).resolves.toBe(true);
+    await expect(adapter.resumeDesktopQueue(session.id, 16, checkAccess)).resolves.toBe(false);
+    session.status = CoworkSessionStatusValue.Running;
+    const updateSession = vi.spyOn(store, 'updateSession');
+    await expect(adapter.stopDesktopSession(session.id, checkAccess)).resolves.toBe(false);
+    expect(callOps).toHaveBeenLastCalledWith(DshOpsAction.StopResumedDesktopQueue,
+      expect.objectContaining({ sessionId: 'native', coworkSessionId: session.id }), expect.anything(), expect.any(Function));
+    expect(session.status).toBe(CoworkSessionStatusValue.Running);
+    expect(updateSession).not.toHaveBeenCalled();
+    expect(client.cancelSession).not.toHaveBeenCalled();
+    expect(adapter.settleDesktopQueue(session.id, 'native')).toBe(true);
+    expect(adapter.isResumingDesktopQueue(session.id, 'native')).toBe(false);
+  });
+
   test('stopSession finalizes streaming message, awaits cancelSession before next prompt, and ignores stale aborted turn/end', async () => {
     const { store, messages } = createInMemoryStore({
       id: 'cw-interrupt',

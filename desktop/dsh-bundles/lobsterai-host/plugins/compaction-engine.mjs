@@ -3,7 +3,7 @@
  *
  * Subclasses DSH's `BasicCompactionEngine` directly in `preset-lobsterai`'s
  * isolated `compaction` group so BOTH automatic compaction (`agent/pre-step`,
- * `agent/request`, `agent/request-error`) and manual `/compact` (`compactNow`)
+ * `agent/request`, `agent/request-finish`) and manual `/compact` (`compactNow`)
  * share one unified, session-window-aware engine with:
  * - Explicit `agent.session.id` window lookup (never relying on ambient
  *   `currentInitiator()`, which is `undefined` during manual `/compact`)
@@ -128,7 +128,6 @@ function resolvePolicy(config, target) {
     summarizationProvider: override?.summarizationProvider ?? config.summarizationProvider,
     summarizationModel: override?.summarizationModel ?? config.summarizationModel,
     maxTokens: override?.maxTokens ?? config.maxTokens,
-    compactionRetries: override?.compactionRetries ?? config.compactionRetries,
     maxOverflowRetries: override?.maxOverflowRetries ?? config.maxOverflowRetries,
   };
 }
@@ -304,7 +303,7 @@ function selectFullHistoryBalancedRange(session) {
 }
 
 export class LobsterCompactionEngine extends BasicCompactionEngine {
-  static inject = ['llm', 'tokenMeter', 'sessions', 'agents', 'attachments'];
+  static inject = ['llm', 'tokenMeter', 'sessions', 'sessionProjections', 'agents', 'attachments'];
   static Config = BasicCompactionEngine.Config;
 
   constructor(ctx, config = {}) {
@@ -489,8 +488,10 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
       if (agent !== undefined) this.overflowRetries.delete(agent);
     });
 
-    ctx.on('agent/request-error', async ({ agent, failure, signal }, next) => {
-      if (failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next();
+    ctx.on('agent/request-finish', async ({ agent, reason, signal }, next) => {
+      const contextCut = reason.kind === 'max-tokens' && reason.maxTokens !== undefined;
+      const failure = reason.kind === 'error' || reason.kind === 'aborted' ? reason.failure : undefined;
+      if ((!contextCut && failure?.code !== CONTEXT_WINDOW_EXCEEDED_CODE) || signal.aborted) return next();
       // Pressure already tried to summarize this history twice in this step. If
       // the main request also overflows, let the caller see that failure instead
       // of starting the entire paid summary over. A new step can try again.
@@ -501,6 +502,25 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
       const policy = resolvePolicy(this.config, target);
       const retries = this.overflowRetries.get(agent) ?? 0;
       if (retries >= policy.maxOverflowRetries) return next();
+
+      if (contextCut) {
+        if (this._selectOverflowRange(agent) === null) return next();
+        this.overflowRetries.set(agent, retries + 1);
+        return {
+          kind: 'retry',
+          beforeResend: async () => {
+            signal.throwIfAborted();
+            try {
+              const result = await this._withTrigger(agent.session.id, COMPACTION_TRIGGER.ContextOverflow,
+                () => this.compactIfNeeded(agent, 'context-overflow', signal));
+              if (result !== null) logResult(result, 'context-limited response recovery');
+            } catch (error) {
+              signal.throwIfAborted();
+              ctx.logger.warn(`[LobsterAI:Compaction] context-limited response recovery failed: ${error instanceof Error ? error.message : String(error)}`);
+            }
+          },
+        };
+      }
 
       const generation = agent.session.surface.replaceGeneration;
       let result = null;
@@ -562,7 +582,7 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
    *   (preventing premature compaction on CJK text) while preserving previous
    *   header usage across model switches and accounting for incoming messages
    * - Uses DSH `toolResultPruner`, `tokenMeter` node pricing, and
-   *   `compactionRetries` loop
+   *   bounded two-attempt pressure loop
    */
   async compactPressure(agent, header, signal, requireBelowThreshold, extra = {}) {
     const target = header?.config;
@@ -734,7 +754,8 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
     };
 
     let result = null;
-    for (let attempt = 0; attempt <= policy.compactionRetries; attempt += 1) {
+    const maxAttempts = 2;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const compactAllHistory = !requireBelowThreshold
         && pressure.incomingTokens >= Math.floor(budgets.thresholdTokens * 0.4);
       let range = compactAllHistory
@@ -813,7 +834,7 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
 
     if (!requireBelowThreshold) return result;
     throw new Error(
-      `compaction still above threshold after ${policy.compactionRetries + 1} compaction attempts `
+      `compaction still above threshold after ${maxAttempts} compaction attempts `
       + `(${pressure.totalEstimatedTokens} estimated tokens >= threshold ${budgets.thresholdTokens})`,
     );
   }
@@ -828,7 +849,16 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
       return super.compactIfNeeded(agent, trigger, signal);
     }
     this.ctx.get('toolResultPruner')?.pruneSession(agent.session);
-    const range = selectOverflowBalancedRange(agent.session);
+    const range = this._selectOverflowRange(agent, failureMessage);
+    return range ? super.compactRegion(range.start, range.end, agent, signal) : null;
+  }
+
+  _selectOverflowRange(agent, failureMessage = '') {
+    const header = agent.session.requestHeader();
+    if (header === undefined) return null;
+    const proposal = selectOverflowBalancedRange(agent.session);
+    if (proposal === null) return null;
+    const range = this._protectOpenTurnRange(proposal.start, proposal.end, agent);
     if (range === null) return null;
     const target = getRoutedTarget(agent.session) ?? header.config;
     const win = target?.provider && target?.model
@@ -881,14 +911,19 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
         return null;
       }
     }
-    return this.compactRegion(range.start, range.end, agent, signal);
+    return range;
   }
 
   async compactRegion(start, end, agent, signal) {
+    const range = this._protectOpenTurnRange(start, end, agent);
+    return range ? super.compactRegion(range.start, range.end, agent, signal) : null;
+  }
+
+  _protectOpenTurnRange(start, end, agent) {
     const session = agent.session;
     const nodes = session.surface.nodes;
     const { openTurnStartSeq } = this.ctx.agents.turnBoundaryOf(session);
-    const range = selectOpenTurnHistory({
+    return selectOpenTurnHistory({
       nodes, start, end, turnStart: openTurnStartSeq,
       eventType(seq) {
         const event = session.eventAt(seq);
@@ -901,7 +936,6 @@ export class LobsterCompactionEngine extends BasicCompactionEngine {
         return { start: nodes[from], end: nodes[to] };
       },
     });
-    return range ? super.compactRegion(range.start, range.end, agent, signal) : null;
   }
 
   async _canRetryAfterCompaction(agent, target, signal) {

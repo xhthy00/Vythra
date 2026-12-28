@@ -8,7 +8,8 @@ const common = { bundle: true, target: 'chrome150', logLevel: 'warning', externa
 
 async function prepare(root) {
   if (process.platform !== 'win32' || process.arch !== 'x64') return;
-  if (JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version !== '0.3.0-rc.4') {
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json')));
+  if (!['0.3.0-rc.4', '0.4.0-rc.1'].includes(version)) {
     throw new Error('Review Desktop GPU ABI before changing DSH version');
   }
   stage(root);

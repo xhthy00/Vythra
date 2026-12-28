@@ -372,7 +372,7 @@ test('an authenticated status-only idle job receipt can precede a new mobile app
 });
 
 test('keep normal job output unless this job belonged to the last user-aborted turn', () => {
-  const { isAbandonedShellJob } = require('../scripts/dsh-patches/0.3.0-rc.4/09-attest-quiet-job-receipt.cjs');
+  const { isAbandonedShellJob } = require('../scripts/dsh-patches/0.4.0-rc.1/09-attest-quiet-job-receipt.cjs');
   const registered = row(1, 'job/registered', { jobId: 'our-job' });
   const aborted = row(2, 'turn/end', { reason: { kind: 'aborted', reason: { kind: 'user' } } });
   const normal = row(2, 'turn/end', { reason: { kind: 'completed' } });
@@ -1274,7 +1274,7 @@ test('legacy unattested max-tokens continuation recovers stuck turns while rejec
 });
 
 test('17-continue-truncated-step patch attests passive-context before injecting continuation notice and is idempotent', () => {
-  const patch = require('../scripts/dsh-patches/0.3.0-rc.4/17-continue-truncated-step.cjs');
+  const patch = require('../scripts/dsh-patches/0.4.0-rc.1/17-continue-truncated-step.cjs');
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'lobsterai-patch17-'));
   try {
     const targetFile = path.join(tmpRoot, 'node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js');
@@ -1284,16 +1284,53 @@ test('17-continue-truncated-step patch attests passive-context before injecting 
       'function run() {',
       '  if (finish.kind === "max-tokens") return { kind: "max-tokens" };',
       '}',
+      'function returnClaims() { this.inbox.returnClaims(); }',
     ].join('\n'));
 
     patch.apply(tmpRoot);
     const once = fs.readFileSync(targetFile, 'utf8');
     expect(once).toContain('import { appendPluginRecord as appendLobsterContinuationContext } from "@deepseek-ai/dsh-session-store";');
-    expect(once).toContain('if (finish.kind === "max-tokens") return continueTruncatedStep(this, decision, message, signal);');
+    expect(once).toContain('if (finish.kind === "max-tokens") return continueTruncatedStep(this, turn, finish, decision, message, signal);');
     const attestIdx = once.indexOf("appendLobsterContinuationContext(agent.session, 'plugin:lobsterai/passive-context', { id: notice.id, kind: sourceKind });");
     const injectIdx = once.indexOf('agent.inject(notice);');
     expect(attestIdx).toBeGreaterThan(-1);
     expect(injectIdx).toBeGreaterThan(attestIdx);
+
+    class LlmError extends Error {
+      constructor(message: string, readonly code: string) { super(message); }
+    }
+    const createUserMessage = vi.fn(input => ({ id: 'notice', ...input }));
+    const appendContext = vi.fn();
+    const { runContinuation, discardNotice } = new Function('LlmError', 'createUserMessage', 'appendLobsterContinuationContext',
+      `${once.slice(once.indexOf('const lobsterOutputContinuations = new WeakMap();'))}\n`
+        + 'return { runContinuation: continueTruncatedStep, discardNotice: discardTruncatedStepNotice };',
+    )(LlmError, createUserMessage, appendContext);
+    const agent = { session: {}, inbox: { nextStep: [], remove: vi.fn() }, inject: vi.fn() };
+    const turn = {};
+    const finish = { kind: 'max-tokens' };
+    const decision = { messages: [] };
+    const answer = { content: [{ type: 'text', text: 'Partial answer' }] };
+    const controller = new AbortController();
+    const continueWith = (overrides: Record<string, unknown> = {}, currentTurn = turn) =>
+      runContinuation(agent, currentTurn, { ...finish, ...overrides }, decision, answer, controller.signal);
+
+    expect(() => continueWith({ maxTokens: 256 })).toThrow(expect.objectContaining({ code: 'CONTEXT_WINDOW_EXCEEDED' }));
+    expect(agent.inject).not.toHaveBeenCalled();
+    expect(continueWith()).toBeNull();
+    expect(continueWith()).toBeNull();
+    expect(() => continueWith()).toThrow(expect.objectContaining({ code: 'LOBSTER_OUTPUT_CONTINUATION_LIMIT' }));
+    expect(agent.inject).toHaveBeenCalledTimes(2);
+    expect(appendContext).toHaveBeenCalledTimes(2);
+    const nextTurn = {};
+    expect(continueWith({}, nextTurn)).toBeNull();
+    controller.abort(new Error('Stopped by user'));
+    expect(() => continueWith({}, {})).toThrow('Stopped by user');
+    expect(agent.inject).toHaveBeenCalledTimes(3);
+    discardNotice(agent, turn);
+    expect(agent.inbox.remove).not.toHaveBeenCalled();
+    discardNotice(agent, nextTurn);
+    expect(agent.inbox.remove).toHaveBeenCalledExactlyOnceWith('notice');
+    expect(once).toMatch(/this\.inbox\.returnClaims\(\);\s+discardTruncatedStepNotice\(this, turn\);/);
 
     patch.apply(tmpRoot);
     expect(fs.readFileSync(targetFile, 'utf8')).toBe(once);

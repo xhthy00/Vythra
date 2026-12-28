@@ -14,7 +14,7 @@ const { verifySessionImages } = require('./verify-dsh-session-images.cjs');
 
 const LOG_TAG = '[e2e-dsh]';
 const rootDir = path.resolve(__dirname, '..');
-const PICKER_DIALOG_TITLE = 'Select Workspace Directory';
+const PICKER_DIALOG_TITLE = 'Select folder';
 
 function log(message) {
   console.log(`${LOG_TAG} ${message}`);

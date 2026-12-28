@@ -62,6 +62,24 @@ test('adds a workspace with no history and preserves an existing group for a sha
   expect(ctx.logger.warn).not.toHaveBeenCalled();
 });
 
+test('preserves explicit workspace membership and skips ambiguous directory-only attachment', async () => {
+  const { attachSessionToWorkspace, createAgentWorkspaceSync } = await import(helper);
+  const { ctx, statePath, registry, idle } = await fixture();
+  const first = { title: 'First', sessionIds: [], attachSession: vi.fn() };
+  const second = { title: 'Second', sessionIds: ['already-assigned'], attachSession: vi.fn() };
+  Object.assign(registry, {
+    findByMainDirectory: vi.fn(async () => [first, second]),
+    resolveBySession: (id: string) => id === 'already-assigned' ? second : undefined,
+  });
+
+  expect(await attachSessionToWorkspace(ctx, 'already-assigned', idle)).toBe(true);
+  expect(await attachSessionToWorkspace(ctx, 'new-session', idle)).toBe(false);
+  const sync = createAgentWorkspaceSync(ctx, statePath);
+  await sync([idle], [{ sessionId: 'historical-session', cwd: idle }]);
+  expect(first.attachSession).not.toHaveBeenCalled();
+  expect(second.attachSession).not.toHaveBeenCalled();
+});
+
 test('serializes updates and leaves a user-removed workspace unregistered across host restarts', async () => {
   const { createAgentWorkspaceSync } = await import(helper);
   const { ctx, statePath, registry, idle, history, rows, create } = await fixture();

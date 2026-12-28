@@ -116,8 +116,6 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-          <p className={`${MANAGEMENT_BODY_TEXT} text-secondary`}>{t('workbenchSubtitle')}</p>
-
           {error && (
             <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-surface p-4 dark:border-amber-900/60">
               <ExclamationTriangleIcon className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />

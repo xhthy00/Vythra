@@ -1033,6 +1033,8 @@ contextBridge.exposeInMainWorld('electron', {
     },
     submitSteer: (options: { sessionId: string; text: string; clientSteerId: string }) =>
       ipcRenderer.invoke(CoworkIpcChannel.SubmitSteer, options),
+    inspectQueue: (sessionId: string) => ipcRenderer.invoke(CoworkIpcChannel.InspectQueue, sessionId),
+    resumeQueue: (sessionId: string, cursor: number) => ipcRenderer.invoke(CoworkIpcChannel.ResumeQueue, sessionId, cursor),
     runGoalCommand: (options: { sessionId: string; command: string }) =>
       ipcRenderer.invoke(CoworkIpcChannel.GoalCommand, options),
     refreshTurnUsage: (options: { sessionId: string; messageId: string }): Promise<CoworkTurnUsage | null> =>

@@ -30,6 +30,7 @@ import {
   CoworkSessionStatusValue,
 } from '../../../shared/cowork/constants';
 import {
+  BUNDLED_DSH_VERSION,
   DSH_ECOSYSTEM_PARTITION,
   DSH_PERMISSION_PRESET_KV_KEY,
   DSH_PROFILE_DIR_NAME,
@@ -381,7 +382,7 @@ export function runPreBootLegacyOpenClawMigration(options: {
 }
 
 export function mapDshHostStatusToEngineStatus(hostStatus: DshHostStatus): DshCompatEngineStatus {
-  const version = hostStatus.runtimeVersion ?? '0.3.0-rc.4';
+  const version = hostStatus.runtimeVersion ?? BUNDLED_DSH_VERSION;
   switch (hostStatus.phase) {
     case DshHostPhase.Ready:
       return { phase: OpenClawEnginePhase.Running, version };
@@ -588,7 +589,7 @@ export class DshBootstrap {
     syncDynamicHostTools: () => Promise<Record<string, unknown>>;
     dispose: () => void;
   };
-  private ecosystemWindow: BrowserWindow | null = null;
+  private readonly ecosystemWindows = new Map<'full' | 'embedded', BrowserWindow>();
   private lastImInstances: DshChannelInstanceConfig[] | null = null;
   private startPromise: Promise<DshCompatEngineStatus> | null = null;
   private started = false;
@@ -877,6 +878,8 @@ export class DshBootstrap {
         bindingStore: this.localDshBindingStore,
         runtimeBridge: {
           isLocallyActiveTurn: (coworkSessionId) => this.runtimeAdapter.isLocallyActiveTurn(coworkSessionId),
+          isResumingDesktopQueue: (coworkSessionId, dshSessionId) => this.runtimeAdapter.isResumingDesktopQueue(coworkSessionId, dshSessionId),
+          settleDesktopQueue: (coworkSessionId, dshSessionId) => this.runtimeAdapter.settleDesktopQueue(coworkSessionId, dshSessionId),
           isInternalDshSession: (dshSessionId) => (
             this.runtimeAdapter.isInternalDshSession(dshSessionId)
             || deletions.has(dshSessionId)
@@ -1024,7 +1027,7 @@ export class DshBootstrap {
     console.error(
       `[DshBootstrap] loopback self-test blocked across ${loopback.attempts} attempts (${code}, ${loopback.last.elapsedMs}ms); pausing DSH start`,
     );
-    const version = this.hostManager.getStatus().runtimeVersion ?? '0.3.0-rc.4';
+    const version = this.hostManager.getStatus().runtimeVersion ?? BUNDLED_DSH_VERSION;
     const status: DshCompatEngineStatus = {
       phase: OpenClawEnginePhase.Error,
       version,
@@ -1855,24 +1858,25 @@ export class DshBootstrap {
   }
 
   openEcosystemWindow(authenticatedUrl: string, routeHash?: string): void {
-    const targetUrl = routeHash
-      ? `${authenticatedUrl.split('#')[0]}#${routeHash.replace(/^#/, '')}`
+    const hash = routeHash?.replace(/^#/, '');
+    const embedFlag = new URLSearchParams(hash).get('lobster-embed');
+    // The embed shell chooses its mode when the page boots.
+    const view = embedFlag === '1' || embedFlag === 'true' ? 'embedded' : 'full';
+    const targetUrl = hash
+      ? `${authenticatedUrl.split('#')[0]}#${hash}`
       : authenticatedUrl;
 
-    if (this.ecosystemWindow && !this.ecosystemWindow.isDestroyed()) {
-      const currentOrigin = webOrigin(this.ecosystemWindow.webContents.getURL());
-      const nextOrigin = webOrigin(targetUrl);
-      if (currentOrigin !== nextOrigin || routeHash) {
-        void this.ecosystemWindow.loadURL(targetUrl);
+    const existing = this.ecosystemWindows.get(view);
+    if (existing && !existing.isDestroyed()) {
+      if (webOrigin(existing.webContents.getURL()) !== webOrigin(targetUrl) || hash) {
+        void existing.loadURL(targetUrl);
       }
-      if (this.ecosystemWindow.isMinimized()) {
-        this.ecosystemWindow.restore();
-      }
-      this.ecosystemWindow.focus();
+      if (existing.isMinimized()) existing.restore();
+      existing.focus();
       return;
     }
 
-    this.ecosystemWindow = new BrowserWindow({
+    const window = new BrowserWindow({
       width: 1320,
       height: 880,
       title: this.options.ecosystemWindowTitle ?? 'DeepSeek Harness Ecosystem',
@@ -1885,18 +1889,19 @@ export class DshBootstrap {
       },
     });
 
-    this.ecosystemWindow.on('closed', () => {
-      this.ecosystemWindow = null;
+    this.ecosystemWindows.set(view, window);
+    window.on('closed', () => {
+      if (this.ecosystemWindows.get(view) === window) this.ecosystemWindows.delete(view);
     });
 
-    void this.ecosystemWindow.loadURL(targetUrl);
+    void window.loadURL(targetUrl);
   }
 
   closeEcosystemWindow(): void {
-    if (this.ecosystemWindow && !this.ecosystemWindow.isDestroyed()) {
-      this.ecosystemWindow.close();
+    for (const window of this.ecosystemWindows.values()) {
+      if (!window.isDestroyed()) window.close();
     }
-    this.ecosystemWindow = null;
+    this.ecosystemWindows.clear();
   }
 
   private async executeScheduledTask(

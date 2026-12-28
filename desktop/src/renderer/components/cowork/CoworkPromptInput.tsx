@@ -1,4 +1,5 @@
 import './composerTypography.css';
+import { useDshQueueResume } from './useDshQueueResume';
 
 import {
   ArrowTurnDownRightIcon,
@@ -3086,6 +3087,17 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
   );
   const sendButtonTitle = `${i18nService.t('sendMessage')} (${getSendShortcutLabel(currentSendShortcut)})`;
   const stopButtonLabel = i18nService.t('stop');
+  const queue = useDshQueueResume(
+    sessionId,
+    !!sessionId && !isStreaming && !remoteManaged && !disabled && !submitDisabled && !modelChangePending,
+    authAccountGeneration,
+  );
+  const primaryResumesQueue = queue.available && !activeTextareaValue.trim() && !hasAttachments
+    && browserAnnotationBatches.length === 0 && !isVoiceRecognizing && !isVoiceRecording && !goalInputActive && !steerInputActive;
+  const primaryLabel = primaryResumesQueue ? i18nService.t('coworkResumeQueue') : i18nService.t('sendMessage');
+  const primaryTitle = primaryResumesQueue ? primaryLabel : sendButtonTitle;
+  const primaryCanRun = primaryResumesQueue ? !queue.resuming : canSubmit;
+  const handlePrimaryClick = () => primaryResumesQueue ? void queue.resume() : void handleSubmit('button');
   const goalCommandCanRunWhileStreaming = goalInputActive && !!sessionId && !!onGoalCommand;
   const followUpCanQueueWhileStreaming = !!sessionId && !remoteManaged;
   const streamingSubmitCanRun = goalCommandCanRunWhileStreaming || followUpCanQueueWhileStreaming;
@@ -3543,23 +3555,23 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     </button>
   );
 
-  const canUseSubmitButton = canSubmit
+  const canUseSubmitButton = primaryCanRun
     && (!isStreaming || streamingSubmitCanRun);
   const largeSubmitButton = (
     <button
       type="button"
       data-onboarding-target={isLarge && useHomeContextLayout ? 'home-prompt-send' : undefined}
-      onClick={() => handleSubmit('button')}
+      onClick={handlePrimaryClick}
       disabled={!canUseSubmitButton}
       className={`flex ${largeSendButtonSizeClass} shrink-0 items-center justify-center rounded-full bg-[var(--composer-action)] text-white transition-colors ${
         canUseSubmitButton
           ? 'hover:bg-[var(--composer-action-hover)]'
           : 'cursor-default opacity-40'
       }`}
-      aria-label={i18nService.t('sendMessage')}
-      title={sendButtonTitle}
+      aria-label={primaryLabel}
+      title={primaryTitle}
     >
-      <ArrowUpIcon className={largeSendIconSizeClass} />
+      {primaryResumesQueue ? <PlayCircleIcon className={largeSendIconSizeClass} /> : <ArrowUpIcon className={largeSendIconSizeClass} />}
     </button>
   );
 
@@ -4480,17 +4492,17 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
                 {contextUsageControl}
                 <button
                   type="button"
-                  onClick={() => handleSubmit('button')}
-                  disabled={!canSubmit}
+                  onClick={handlePrimaryClick}
+                  disabled={!primaryCanRun}
                   className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[var(--composer-action)] text-white transition-colors ${
-                    canSubmit
+                    primaryCanRun
                       ? 'hover:bg-[var(--composer-action-hover)]'
                       : 'cursor-default opacity-40'
                   }`}
-                  aria-label={i18nService.t('sendMessage')}
-                  title={sendButtonTitle}
+                  aria-label={primaryLabel}
+                  title={primaryTitle}
                 >
-                  <ArrowUpIcon className="h-[17px] w-[17px]" />
+                  {primaryResumesQueue ? <PlayCircleIcon className="h-[17px] w-[17px]" /> : <ArrowUpIcon className="h-[17px] w-[17px]" />}
                 </button>
               </div>
             )}

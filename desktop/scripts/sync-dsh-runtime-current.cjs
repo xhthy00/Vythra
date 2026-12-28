@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { dshRuntimeTargetDir, runtimeBaseDir } = require('./dsh-runtime-layout.cjs');
 
 function fail(message) {
   console.error(`[sync-dsh-runtime-current] ${message}`);
@@ -18,8 +19,7 @@ if (!targetId) {
 }
 
 const rootDir = path.resolve(__dirname, '..');
-const runtimeBaseDir = path.join(rootDir, 'vendor', 'dsh-runtime');
-const targetRuntimeDir = path.join(runtimeBaseDir, targetId);
+const targetRuntimeDir = dshRuntimeTargetDir(targetId);
 const currentRuntimeDir = path.join(runtimeBaseDir, 'current');
 
 if (!fs.existsSync(targetRuntimeDir)) {

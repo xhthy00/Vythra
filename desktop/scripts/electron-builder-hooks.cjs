@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const path = require('path');
-const { existsSync, readdirSync, statSync, mkdirSync, readFileSync, rmSync, cpSync, writeFileSync } = require('fs');
+const { existsSync, readdirSync, statSync, lstatSync, mkdirSync, readFileSync, rmSync, unlinkSync, cpSync, writeFileSync } = require('fs');
 const { spawnSync } = require('child_process');
 const asar = require('@electron/asar');
 const { RemoteWorkerFile } = require('../src/main/remote/remoteWorkerPath.ts');
@@ -10,6 +10,8 @@ const { ensurePortablePythonRuntime, checkRuntimeHealth } = require('./setup-pyt
 const { configureBetterSqlite3Payload } = require('./better-sqlite3-payload.cjs');
 const { configureWindowsSkillsPayload } = require('./skill-payload.cjs');
 const { prepareMacSkills, verifyPackagedMacSkills } = require('./skill-mac-dependencies.cjs');
+const { dshRuntimeTargetDir, runtimeBaseDir } = require('./dsh-runtime-layout.cjs');
+const { dsh } = require('../package.json');
 
 const HEAVY_PRUNED_PACKAGES = [
   '@deepseek-ai/libreoffice-kit-darwin-arm64',
@@ -75,22 +77,25 @@ function getDshRuntimeBuildHint(targetId) {
 }
 
 function syncCurrentDshRuntimeForTarget(context) {
-  const runtimeBase = path.join(__dirname, '..', 'vendor', 'dsh-runtime');
-  const currentRoot = path.join(runtimeBase, 'current');
+  const currentRoot = path.join(runtimeBaseDir, 'current');
   const targetId = resolveDshRuntimeTargetId(context);
 
   if (!targetId) {
     return { runtimeRoot: currentRoot, targetId: null };
   }
 
-  const targetRoot = path.join(runtimeBase, targetId);
+  const targetRoot = dshRuntimeTargetDir(targetId);
   if (!existsSync(targetRoot)) {
     return { runtimeRoot: currentRoot, targetId };
   }
 
   const currentBuildInfo = readRuntimeBuildInfo(currentRoot);
-  if (currentBuildInfo?.target !== targetId) {
-    rmSync(currentRoot, { recursive: true, force: true });
+  if (currentBuildInfo?.target !== targetId || currentBuildInfo.dshVersion !== dsh.version) {
+    if (lstatSync(currentRoot, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      unlinkSync(currentRoot);
+    } else {
+      rmSync(currentRoot, { recursive: true, force: true });
+    }
     cpSync(targetRoot, currentRoot, { recursive: true, force: true });
     console.log(`[electron-builder-hooks] Synced DSH runtime ${targetId} -> current`);
   }
@@ -119,6 +124,9 @@ function ensureBundledDshRuntime(context) {
   }
 
   const buildInfo = readRuntimeBuildInfo(runtimeRoot);
+  if (buildInfo?.dshVersion !== dsh.version) {
+    throw new Error(`Bundled DSH runtime version mismatch: expected ${dsh.version}, got ${buildInfo?.dshVersion ?? 'unknown'}. Run ${buildHint}.`);
+  }
   if (targetId && buildInfo?.target && buildInfo.target !== targetId) {
     throw new Error(
       `[electron-builder-hooks] Bundled DSH runtime target mismatch: expected ${targetId}, got ${buildInfo.target}. `

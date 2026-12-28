@@ -14,6 +14,7 @@ import {
   DSH_SEMANTIC_BUNDLE_NAME,
   DSH_WEB_APP_BUNDLE_NAME,
   DSH_WORKBENCH_BUNDLE_NAME,
+  DSH_AUDIT_WORKPAPER_BUNDLE_NAME,
 } from '../../../shared/dshEngine/hostConstants';
 import {
   buildDshLauncherSource,
@@ -361,6 +362,26 @@ const ALL_MANAGED_BUNDLE_NAMES = new Set<string>([
 ]);
 
 /**
+ * Marker written into an app-owned profile once the bundled audit workpaper
+ * app has been seeded. Later reconciles read it so an explicit user removal is
+ * not undone (while a never-seeded profile still receives the app once).
+ */
+export const AUDIT_WORKPAPER_SEED_MARKER = '.vythra-audit-workpaper.json';
+
+/**
+ * A workbench application shipped beside the workbench embed bundle. It is a
+ * normal (user-visible) workbench application rather than a hidden managed
+ * bundle, so it must stay out of MANAGED_BUNDLES and the catalog's managed
+ * filter. New app-owned profiles receive it on first reconcile; an explicit
+ * disable stays disabled because its dependency is already present.
+ */
+export function resolveBundledAuditWorkpaperDir(workbenchBundleDir?: string | null): string | null {
+  if (!workbenchBundleDir) return null;
+  const candidate = path.join(path.dirname(workbenchBundleDir), 'vythra-audit-workpaper');
+  return fs.existsSync(path.join(candidate, 'package.json')) ? candidate : null;
+}
+
+/**
  * Pure merge of LobsterAI's required bundle stack with any existing profile
  * manifest. Always keeps core bundles first in deterministic order while
  * preserving every user-installed third-party or official optional bundle and
@@ -372,6 +393,12 @@ export function mergeAppOwnedProfileManifest(
     hostBundleDir: string;
     channelsBundleDir?: string | null;
     workbenchBundleDir?: string | null;
+    /**
+     * Whether to seed the bundled audit workpaper app into an unknown profile.
+     * Callers pass false once the profile has been seeded before, so that a
+     * manual removal stays removed. Defaults to true for compatibility.
+     */
+    seedAuditWorkpaper?: boolean;
   }
 ): {
   manifest: DshProfileManifest;
@@ -402,6 +429,7 @@ export function mergeAppOwnedProfileManifest(
   if (hasSemantic) managedBundles.push(DSH_SEMANTIC_BUNDLE_NAME);
   if (options.workbenchBundleDir) managedBundles.push(DSH_WORKBENCH_BUNDLE_NAME);
   const bundles = [...managedBundles, ...preservedUserBundles];
+  const auditWorkpaperDir = resolveBundledAuditWorkpaperDir(options.workbenchBundleDir);
 
   const existingDeps = isRecord(base.dependencies)
     ? Object.fromEntries(
@@ -427,6 +455,15 @@ export function mergeAppOwnedProfileManifest(
     dependencies[DSH_WORKBENCH_BUNDLE_NAME] = toFileSpecifier(options.workbenchBundleDir);
   } else if (options.workbenchBundleDir === null) {
     delete dependencies[DSH_WORKBENCH_BUNDLE_NAME];
+  }
+  const existingHasAuditWorkpaper = Object.prototype.hasOwnProperty.call(existingDeps, DSH_AUDIT_WORKPAPER_BUNDLE_NAME)
+    || existingBundles.includes(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+  const seedAuditWorkpaper = options.seedAuditWorkpaper !== false;
+  if (auditWorkpaperDir && (existingHasAuditWorkpaper || seedAuditWorkpaper)) {
+    dependencies[DSH_AUDIT_WORKPAPER_BUNDLE_NAME] = toFileSpecifier(auditWorkpaperDir);
+    if (!existingHasAuditWorkpaper && !bundles.includes(DSH_AUDIT_WORKPAPER_BUNDLE_NAME)) {
+      bundles.push(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+    }
   }
   const manifest: DshProfileManifest = {
     ...base,
@@ -466,10 +503,27 @@ export function ensureAppOwnedProfile(options: EnsureAppOwnedProfileOptions): En
     }
   }
 
+  // The bundled audit workpaper app is seeded only once. After that a user
+  // removal (dependency and bundle selection both gone) is respected: the
+  // reconcile must not silently reinstall it. A disabled app keeps its
+  // dependency, so it is still "known" and is never re-enabled either.
+  const markerPath = path.join(profileDir, AUDIT_WORKPAPER_SEED_MARKER);
+  const markerExists = fs.existsSync(markerPath);
+  const existingDeps = existing && isRecord(existing.dependencies) ? existing.dependencies : {};
+  const existingProfile = existing && isRecord(existing.dsh) && isRecord(existing.dsh.profile) ? existing.dsh.profile : {};
+  const existingBundles = Array.isArray(existingProfile.bundles)
+    ? existingProfile.bundles.filter((item): item is string => typeof item === 'string')
+    : [];
+  const existingHasAuditWorkpaper = Object.prototype.hasOwnProperty.call(existingDeps, DSH_AUDIT_WORKPAPER_BUNDLE_NAME)
+    || existingBundles.includes(DSH_AUDIT_WORKPAPER_BUNDLE_NAME);
+  const auditWorkpaperDir = resolveBundledAuditWorkpaperDir(workbenchBundleDir);
+  const seedAuditWorkpaper = auditWorkpaperDir !== null && !existingHasAuditWorkpaper && !markerExists;
+
   const { manifest, bundles, preservedUserBundles } = mergeAppOwnedProfileManifest(existing, {
     hostBundleDir,
     channelsBundleDir,
     workbenchBundleDir,
+    seedAuditWorkpaper,
   });
 
   const nextManifestText = `${JSON.stringify(manifest, null, 2)}\n`;
@@ -498,6 +552,25 @@ export function ensureAppOwnedProfile(options: EnsureAppOwnedProfileOptions): En
   ensureScopedBundleLink(profileDir, DSH_CHANNELS_BUNDLE_NAME, channelsBundleDir);
   if (workbenchBundleDir !== undefined) {
     ensureScopedBundleLink(profileDir, DSH_WORKBENCH_BUNDLE_NAME, workbenchBundleDir);
+  }
+  const auditInManifest = Object.prototype.hasOwnProperty.call(
+    manifest.dependencies ?? {},
+    DSH_AUDIT_WORKPAPER_BUNDLE_NAME,
+  );
+  if (auditWorkpaperDir && auditInManifest) {
+    ensureScopedBundleLink(profileDir, DSH_AUDIT_WORKPAPER_BUNDLE_NAME, auditWorkpaperDir);
+    if (!markerExists) {
+      fs.writeFileSync(
+        markerPath,
+        `${JSON.stringify({ schemaVersion: 1, seededAt: new Date().toISOString() }, null, 2)}\n`,
+        { mode: 0o600 },
+      );
+    }
+  } else if (auditWorkpaperDir && markerExists) {
+    // Removed by the user: drop any link a partial package-manager removal may
+    // have left behind. The link points at the repo copy, so unlink it without
+    // following it.
+    ensureScopedBundleLink(profileDir, DSH_AUDIT_WORKPAPER_BUNDLE_NAME, null);
   }
   if (bundles.includes(DSH_SEMANTIC_BUNDLE_NAME)) {
     ensureScopedBundleLink(profileDir, DSH_SEMANTIC_BUNDLE_NAME, path.resolve(hostBundleDir, '../vythra-datasemantic'));

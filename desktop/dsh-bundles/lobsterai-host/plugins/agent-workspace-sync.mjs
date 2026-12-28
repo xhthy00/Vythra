@@ -14,6 +14,14 @@ function directoryKey(value) {
   return process.platform === 'win32' ? value.toLowerCase() : value;
 }
 
+async function resolveUniqueWorkspace(registry, directory) {
+  if (typeof registry.findByMainDirectory === 'function') {
+    const matches = await registry.findByMainDirectory(directory);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+  return registry.resolveByPath?.(directory);
+}
+
 async function readRegisteredDirectories(statePath) {
   try {
     const value = JSON.parse(await readFile(statePath, 'utf8'));
@@ -269,10 +277,6 @@ export function createAgentWorkspaceSync(ctx, statePath) {
     if (!Array.isArray(knownSessions) || knownSessions.length === 0) {
       return { attachedCount: 0, skippedCount: 0 };
     }
-    if (typeof registry.resolveByPath !== 'function') {
-      return { attachedCount: 0, skippedCount: knownSessions.length };
-    }
-
     const accounted = new Set();
     if (typeof registry.list === 'function') {
       for (const ws of registry.list()) {
@@ -321,7 +325,7 @@ export function createAgentWorkspaceSync(ctx, statePath) {
     for (const { cwd, entries } of groupedByCwd.values()) {
       let workspace;
       try {
-        workspace = await registry.resolveByPath(cwd);
+        workspace = await resolveUniqueWorkspace(registry, cwd);
       } catch (error) {
         if (!isUnavailableDirectory(error)) {
           ctx.logger?.warn?.('[LobsterAgentWorkspaces] Failed to resolve workspace for historical sessions:', error);
@@ -479,9 +483,10 @@ export function createAgentWorkspaceSync(ctx, statePath) {
 export async function attachSessionToWorkspace(ctx, sessionId, cwd) {
   if (!sessionId || typeof cwd !== 'string' || !isFullyQualified(cwd.trim())) return false;
   const registry = ctx.get('workspaceRegistry');
-  if (!registry || typeof registry.resolveByPath !== 'function') return false;
+  if (!registry) return false;
+  if (registry.resolveBySession?.(sessionId)) return true;
   try {
-    const workspace = await registry.resolveByPath(normalize(cwd.trim()));
+    const workspace = await resolveUniqueWorkspace(registry, normalize(cwd.trim()));
     if (!workspace || typeof workspace.attachSession !== 'function') return false;
     await workspace.attachSession(sessionId);
     return true;

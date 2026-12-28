@@ -18,7 +18,7 @@ const ROOT_DIR = process.cwd();
 const RUNTIME_DIR = path.join(ROOT_DIR, 'vendor', 'dsh-runtime', 'current');
 const HOST_BUNDLE_DIR = path.join(ROOT_DIR, 'dsh-bundles', 'lobsterai-host');
 const HAS_DSH_RUNTIME =
-  process.platform !== 'win32'
+  (process.platform !== 'win32' || process.env.DSH_E2E_WINDOWS === '1')
   && fs.existsSync(path.join(RUNTIME_DIR, 'lib', 'bin.js'))
   && fs.existsSync(path.join(HOST_BUNDLE_DIR, 'package.json'));
 
@@ -1343,6 +1343,50 @@ describe.skipIf(!HAS_DSH_RUNTIME)('Real DSH Runtime E2E: context overflow & Lobs
     const tPartial = await runPromptTurn(manager!, sidPartial, '简短问题', 'req-s13-2', 1);
     expect(tPartial.turnEndReason?.kind).toBe('completed');
     expect(tPartial.assistantTexts.join('')).toContain('Partial output');
+  }, 40_000);
+
+  test.each(['empty', 'compactable'] as const)('handles a context-capped response with %s history', async (history) => {
+    const coworkSessionId = `cw-context-capped-${history}`;
+    let capped = false;
+    let attempted = false;
+    const sid = await createBoundSession({
+      coworkSessionId, provider: 'custom-proxy', model: 'custom-64k-64k',
+      responder: (call, res) => {
+        if (!capped || call.isCompaction || attempted) {
+          sendSse(res, { model: call.model, text: call.isCompaction ? 'Prior questions and answers were reviewed.' : 'Completed answer.', promptTokens: 300 });
+          return;
+        }
+        attempted = true;
+        sendSse(res, { model: call.model, text: 'Context-capped answer', promptTokens: 300, finishReason: 'length' });
+      },
+    });
+    if (history === 'compactable') {
+      for (let turn = 1; turn <= 3; turn++) {
+        const seeded = await runPromptTurn(manager!, sid, `Seed context ${turn}: ${'Seed material for later reference. '.repeat(200)}`,
+          `${coworkSessionId}-${turn}`, turn);
+        expect(seeded.turnEndReason?.kind).toBe('completed');
+      }
+    }
+    const calls = callsByCoworkSession.get(coworkSessionId)!;
+    const before = calls.length;
+    capped = true;
+    // The model's 64K window uses a 32K default response cap. This prompt
+    // still fits with that cap, but DSH's additional fit margin lowers it.
+    const prompt = 'Reviewable context sentence with stable length. '.repeat(history === 'empty' ? 2_200 : 1_760) + 'Answer the latest question.';
+    const result = await runPromptTurn(manager!, sid, prompt, `${coworkSessionId}-cut`, history === 'compactable' ? 4 : 1);
+    const recovery = calls.slice(before);
+    expect(recovery[0]?.maxTokens).toBeLessThan(32_000);
+    expect(recovery.every(call => call.messages.every(message => !extractMessageText(message.content).includes('Continue the original task from the cutoff')))).toBe(true);
+    if (history === 'empty') {
+      expect(result.turnEndReason).toMatchObject({ kind: 'error', error: { code: ContextOverflowFailureCode.ContextWindowExceeded } });
+      expect(result.assistantTexts).toContain('Context-capped answer');
+      expect(recovery).toHaveLength(1);
+    } else {
+      expect(result.turnEndReason?.kind).toBe('completed');
+      expect(result.assistantTexts).toContain('Completed answer.');
+      expect(recovery.map(call => call.isCompaction)).toEqual([false, true, false]);
+      expect(recovery[2].maxTokens).toBeGreaterThan(recovery[0].maxTokens!);
+    }
   }, 40_000);
 
   test.each(['finish', 'cancel', 'no-progress'] as const)('continues a truncated response in the same turn: %s', async (outcome) => {

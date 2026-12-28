@@ -177,6 +177,8 @@ export const CoworkIpcChannel = {
   SubmitBtw: 'cowork:session:submitBtw',
   AbortBtw: 'cowork:session:abortBtw',
   SubmitSteer: 'cowork:session:submitSteer',
+  InspectQueue: 'cowork:session:inspectQueue',
+  ResumeQueue: 'cowork:session:resumeQueue',
   SessionModelOverrideChanged: 'cowork:session:modelOverrideChanged',
   SessionsChanged: 'cowork:sessions:changed',
   StreamBtwResult: 'cowork:stream:btwResult',
