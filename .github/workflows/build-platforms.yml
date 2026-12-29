@@ -122,7 +122,10 @@ jobs:
           files=( *.exe *.dmg )
           [[ ${#files[@]} == 3 ]] || { echo "Expected three installers"; exit 1; }
           sha256sum "${files[@]}" > SHA256SUMS.txt
-          flags=(--verify-tag --generate-notes)
-          if [[ "$PUBLISH" != true ]]; then flags+=(--draft); fi
+          flags=(--draft --verify-tag --generate-notes)
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" "${files[@]}" SHA256SUMS.txt
+          expected=$(printf '%s\n' "${files[@]}" SHA256SUMS.txt | LC_ALL=C sort)
+          uploaded=$(gh release view "$TAG" --json assets --jq '.assets[].name' | LC_ALL=C sort)
+          [[ "$uploaded" == "$expected" ]] || { echo "Release assets do not match the installer set"; exit 1; }
+          if [[ "$PUBLISH" == true ]]; then gh release edit "$TAG" --draft=false; fi
