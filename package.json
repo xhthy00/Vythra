@@ -24,8 +24,7 @@
     "dist:win": "npm --prefix desktop run dist:win",
     "dist:dir": "npm --prefix desktop run pack",
     "desktop:install": "npm --prefix desktop ci --no-audit --no-fund && npm --prefix desktop run electron:prepare",
-    "setup:audit-workpaper": "node scripts/setup-audit-workpaper.mjs",
-    "setup": "npm run desktop:install && npm run setup:audit-workpaper && npm run dsh:prepare && npm run desktop:skills && npm --prefix desktop run setup:mingit",
+    "setup": "npm run desktop:install && npm run dsh:prepare && npm run desktop:skills && npm --prefix desktop run setup:mingit",
     "desktop:skills": "npm --prefix desktop/SKILLs/imap-smtp-email ci --omit=dev --ignore-scripts --no-audit --no-fund",
     "parity:check": "node scripts/verify-parity.mjs"
   },

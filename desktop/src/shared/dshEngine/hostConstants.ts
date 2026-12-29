@@ -8,8 +8,6 @@ export const DSH_HOST_BUNDLE_NAME = '@lobsterai/dsh-bundle';
 export const DSH_CHANNELS_BUNDLE_NAME = '@lobsterai/dsh-channels';
 export const DSH_SEMANTIC_BUNDLE_NAME = '@vythra/dsh-datasemantic';
 export const DSH_WORKBENCH_BUNDLE_NAME = '@vythra/dsh-workbench-embed';
-/** Vythra-shipped workbench application: data/calculation audit workpaper. */
-export const DSH_AUDIT_WORKPAPER_BUNDLE_NAME = '@vythra/dsh-audit-workpaper';
 export const DSH_BASE_BUNDLE_NAME = '@deepseek-ai/dsh-base';
 export const DSH_WEB_APP_BUNDLE_NAME = '@deepseek-ai/dsh-web-app';
 export const DSH_OPS_ROUTE_PATH = '/api/lobsterai/ops';

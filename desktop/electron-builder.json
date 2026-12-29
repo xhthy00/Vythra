@@ -148,26 +148,6 @@
         "!**/*.test.*",
         "!**/*.spec.*"
       ]
-    },
-    {
-      "from": "dsh-bundles/vythra-audit-workpaper",
-      "to": "dsh-bundles/vythra-audit-workpaper",
-      "filter": [
-        "**/*",
-        "!src/**",
-        "!tests/**",
-        "!**/*.test.*",
-        "!**/*.spec.*",
-        "!scripts/**",
-        "!docs/**",
-        "!web/**",
-        "!samples/**",
-        "!test-results/**",
-        "!server.js",
-        "!build.mjs",
-        "!package-lock.json",
-        "!IMPLEMENTATION.md"
-      ]
     }
   ],
   "protocols": [
