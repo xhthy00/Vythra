@@ -20,5 +20,4 @@ runs:
       working-directory: desktop
       run: npm ci --prefer-offline --no-audit --no-fund
     - shell: bash
-      working-directory: desktop
-      run: npm --prefix dsh-bundles/vythra-audit-workpaper ci --omit=dev --prefer-offline --no-audit --no-fund --ignore-scripts
+      run: npm run setup:audit-workpaper

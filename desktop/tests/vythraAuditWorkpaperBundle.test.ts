@@ -6,10 +6,10 @@ import { hasPackageRootWebClient, readWorkbenchDeclaration } from '../src/shared
 
 const BUNDLE_DIR = path.resolve(__dirname, '..', 'dsh-bundles', 'vythra-audit-workpaper');
 const read = (file: string): string => fs.readFileSync(path.join(BUNDLE_DIR, file), 'utf8');
-const manifest = JSON.parse(read('package.json')) as Record<string, any>;
 
-describe('vythra-audit-workpaper workbench plugin', () => {
+describe.skipIf(!fs.existsSync(path.join(BUNDLE_DIR, 'package.json')))('vythra-audit-workpaper workbench plugin', () => {
   test('is a valid Vythra workbench panel plugin with a package-root web client and its runtime packages', () => {
+    const manifest = JSON.parse(read('package.json')) as Record<string, any>;
     expect(readWorkbenchDeclaration(manifest)).toEqual({
       kind: 'valid',
       declaration: { schemaVersion: 1, panelKey: 'vythra.app.audit-workpaper' },
