@@ -5,7 +5,7 @@
     "name": "Vythra"
   },
   "license": "MIT",
-  "version": "0.3.0-rc.4-1221",
+  "version": "0.4.0-rc.4-20261229",
   "dsh": {
     "version": "0.4.0-rc.1",
     "npm": "@deepseek-ai/dsh",

@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.select.outputs.targets }}
+      publish: ${{ steps.release-mode.outputs.publish }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,6 +45,19 @@ jobs:
           if (!targets.length) throw new Error('Unknown platform')
           require('node:fs').appendFileSync(GITHUB_OUTPUT, 'targets=' + JSON.stringify(targets) + '\n')
           NODE
+      - name: Check explicit release publication
+        id: release-mode
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/tags/$TAG:refs/vythra-release/tag"
+          [[ "$(git rev-parse 'refs/vythra-release/tag^{commit}')" == "$(git rev-parse HEAD)" ]]
+          mode=$(git for-each-ref --format='%(objecttype) %(trailers:key=Publish-Release,valueonly,separator=%x20)' refs/vythra-release/tag)
+          if [[ "$mode" == "tag true" ]]; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
 
   package:
     needs: plan
@@ -83,7 +97,7 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  draft-release:
+  release:
     needs: [plan, package]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -95,18 +109,20 @@ jobs:
           pattern: Vythra-*
           path: installers
           merge-multiple: true
-      - name: Verify installers and create draft
+      - name: Verify installers and publish release or save draft
         working-directory: installers
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          PUBLISH: ${{ needs.plan.outputs.publish }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           files=( *.exe *.dmg )
           [[ ${#files[@]} == 3 ]] || { echo "Expected three installers"; exit 1; }
           sha256sum "${files[@]}" > SHA256SUMS.txt
-          flags=(--draft --verify-tag --generate-notes)
+          flags=(--verify-tag --generate-notes)
+          if [[ "$PUBLISH" != true ]]; then flags+=(--draft); fi
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" "${files[@]}" SHA256SUMS.txt
