@@ -50,6 +50,7 @@ import { applyModelOperation, inspectModelOperation } from './remote-model.mjs';
 import { inspectDecisionReceipt, inspectSessionIdle, remoteTurnOperation, repairInterruptedRemoteTurn } from './remote-turn.mjs';
 import { createDesktopSessionTitle } from './session-title.mjs';
 import { createDesktopQueueActions } from './desktop-queue.mjs';
+import { createDesktopAuxiliaryActions } from './desktop-auxiliary.mjs';
 import { getHostState } from './shared-state.mjs';
 import { DSH_SEARCH_POLICY, normalizeHostnamePolicyList } from './web-access-guard-helpers.mjs';
 
@@ -134,6 +135,7 @@ export function apply(ctx) {
   const state = getHostState(ctx);
   const generateDesktopSessionTitle = createDesktopSessionTitle(ctx, state);
   const desktopQueue = createDesktopQueueActions(ctx, state);
+  const auxiliary = createDesktopAuxiliaryActions(ctx, state);
   const syncAgentWorkspaces = createAgentWorkspaceSync(ctx, dshHomePath('lobsterai-agent-workspaces.json'));
   /** @type {Map<string, { fingerprint: string, dispose: () => unknown }>} */
   const managedMcpEntries = new Map();
@@ -428,6 +430,10 @@ export function apply(ctx) {
 
           case 'generateDesktopSessionTitle':
             return jsonResponse({ ok: true, result: await generateDesktopSessionTitle(payload, request.signal) });
+          case 'translateDesktopReasoning':
+            return jsonResponse({ ok: true, result: await auxiliary.translate(payload, request.signal) });
+          case 'adviseDesktopApproval':
+            return jsonResponse({ ok: true, result: await auxiliary.advise(payload, request.signal) });
           case 'inspectDesktopQueue':
             return jsonResponse({ ok: true, result: desktopQueue.inspect(payload) });
           case 'resumeDesktopQueue':

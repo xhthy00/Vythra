@@ -24,6 +24,7 @@ import type {
   DshPluginChangeResult,
   DshPluginUpdateResult,
   DshPluginVersionList,
+  DshTypertClient,
 } from '../../libs/dsh/dshTypertClient';
 import {
   buildEnrichedPluginEntries,
@@ -1409,6 +1410,39 @@ describe('registerDshHostHandlers live HMR Typert RPC path', () => {
     const result = await registeredHandlers.get(DshHostIpc.OpenEcosystemView)!({});
     expect(result).toEqual({ ok: true, url: 'http://127.0.0.1:4321/#token=abc' });
     expect(order).toEqual(['sync', 'open']);
+  });
+
+  test('registers both auxiliary settings IPC handlers and waits for host access before reading or saving', async () => {
+    const hostAccess = Promise.withResolvers<{ client: Pick<DshTypertClient, 'call'>; checkAccess: () => void }>();
+    const openEcosystemWindow = vi.fn();
+    const call = vi.fn(async (endpoint: string) => {
+      if (endpoint === 'settings/describe') {
+        return { writable: true, namespaces: [{ ns: 'auxiliary-model', revision: 1, value: {} }] };
+      }
+      return { groups: [] };
+    });
+    const checkAccess = vi.fn();
+    const getAuxiliarySettingsAccess = vi.fn(() => hostAccess.promise);
+    registerDshHostHandlers({
+      getHostManager: () => null,
+      getRuntimeDir: () => '/tmp/runtime',
+      getExecutablePath: () => '/tmp/electron',
+      getAuxiliarySettingsAccess,
+      openEcosystemWindow,
+    });
+
+    const event = {};
+    const read = registeredHandlers.get(DshHostIpc.GetAuxiliarySettings)!(event);
+    expect(getAuxiliarySettingsAccess).toHaveBeenCalledWith(event);
+    expect(call).not.toHaveBeenCalled();
+    hostAccess.resolve({ client: { call: call as DshTypertClient['call'] }, checkAccess });
+    await expect(read).resolves.toMatchObject({ default: { model: 'automatic' }, writable: true });
+    await expect(registeredHandlers.get(DshHostIpc.SetAuxiliaryPreference)!(event, {
+      row: 'default', revision: 1, model: 'automatic',
+    })).resolves.toMatchObject({ default: { model: 'automatic' } });
+    expect(call).toHaveBeenCalledWith('settings/mutate', expect.objectContaining({ ns: 'auxiliary-model', expectedRevision: 1 }),
+      expect.anything(), checkAccess);
+    expect(openEcosystemWindow).not.toHaveBeenCalled();
   });
 
   test('normalizePluginUpdateOutcome classifies all server update outcomes and extracts failure output', () => {

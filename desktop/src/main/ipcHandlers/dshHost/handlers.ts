@@ -2,7 +2,7 @@
 // management (`pluginManager/*` Typert RPC with CLI fallback), and on-demand
 // DSH Web View.
 
-import { clipboard, dialog, ipcMain, shell } from 'electron';
+import { clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import * as fs from 'fs';
 
 import type {
@@ -24,6 +24,7 @@ import {
   type DshSessionRecovery,
 } from '../../../shared/dshEngine/hostConstants';
 import type { DshHostManager } from '../../libs/dsh/dshHostManager';
+import { readDshAuxiliarySettings, writeDshAuxiliaryFeature, writeDshAuxiliaryPreference } from '../../libs/dsh/dshAuxiliarySettings';
 import type { DshNodeToolchain } from '../../libs/dsh/dshProfileManager';
 import type {
   DshPluginBundleInfo,
@@ -119,6 +120,10 @@ export interface DshHostIpcDeps {
   getExecutablePath: () => string;
   getNodeToolchain?: () => DshNodeToolchain | null;
   isAuthGateBlocked?: () => boolean;
+  getAuxiliarySettingsAccess?: (event: IpcMainInvokeEvent) => Promise<{
+    client: Pick<DshTypertClient, 'call'>;
+    checkAccess: () => void;
+  }>;
   openEcosystemWindow?: (authenticatedUrl: string, routeHash?: string) => Promise<void> | void;
   closeEcosystemWindow?: () => void;
   syncAgentWorkspaces?: () => Promise<unknown> | void;
@@ -263,6 +268,25 @@ export function registerDshHostHandlers(deps: DshHostIpcDeps): void {
   ipcMain.handle(DshHostIpc.GetStatus, () => {
     const manager = deps.getHostManager();
     return manager ? manager.getStatus() : null;
+  });
+
+  const auxiliarySettingsAccess = (event: IpcMainInvokeEvent) => {
+    if (!deps.getAuxiliarySettingsAccess) throw new Error('DSH auxiliary settings are unavailable');
+    return deps.getAuxiliarySettingsAccess(event);
+  };
+  ipcMain.handle(DshHostIpc.GetAuxiliarySettings, async event => {
+    const { client, checkAccess } = await auxiliarySettingsAccess(event);
+    return readDshAuxiliarySettings(client, checkAccess);
+  });
+  ipcMain.handle(DshHostIpc.SetAuxiliaryPreference, async (event, edit: unknown) => {
+    const { client, checkAccess } = await auxiliarySettingsAccess(event);
+    await writeDshAuxiliaryPreference(client, edit, checkAccess);
+    return readDshAuxiliarySettings(client, checkAccess);
+  });
+  ipcMain.handle(DshHostIpc.SetAuxiliaryFeature, async (event, edit: unknown) => {
+    const { client, checkAccess } = await auxiliarySettingsAccess(event);
+    await writeDshAuxiliaryFeature(client, edit, checkAccess);
+    return readDshAuxiliarySettings(client, checkAccess);
   });
 
   ipcMain.handle(DshHostIpc.GetSessionRecovery, (_event, sessionId: string): DshSessionRecovery | null => {

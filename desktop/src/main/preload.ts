@@ -1035,6 +1035,12 @@ contextBridge.exposeInMainWorld('electron', {
       ipcRenderer.invoke(CoworkIpcChannel.SubmitSteer, options),
     inspectQueue: (sessionId: string) => ipcRenderer.invoke(CoworkIpcChannel.InspectQueue, sessionId),
     resumeQueue: (sessionId: string, cursor: number) => ipcRenderer.invoke(CoworkIpcChannel.ResumeQueue, sessionId, cursor),
+    translateReasoning: (sessionId: string, messageId: string, language: string, requestId: string, sourceLength?: number) =>
+      ipcRenderer.invoke(CoworkIpcChannel.TranslateReasoning, sessionId, messageId, language, requestId, sourceLength),
+    cancelReasoningTranslation: (sessionId: string, requestId: string) =>
+      ipcRenderer.invoke(CoworkIpcChannel.CancelReasoningTranslation, sessionId, requestId),
+    getTimelineReports: (sessionId: string) => ipcRenderer.invoke(CoworkIpcChannel.GetTimelineReports, sessionId),
+    getApprovalAdvice: (sessionId: string, requestId: string) => ipcRenderer.invoke(CoworkIpcChannel.GetApprovalAdvice, sessionId, requestId),
     runGoalCommand: (options: { sessionId: string; command: string }) =>
       ipcRenderer.invoke(CoworkIpcChannel.GoalCommand, options),
     refreshTurnUsage: (options: { sessionId: string; messageId: string }): Promise<CoworkTurnUsage | null> =>
@@ -2150,6 +2156,11 @@ contextBridge.exposeInMainWorld('electron', {
     getWebUrl: () => ipcRenderer.invoke(DshHostIpc.GetWebUrl),
     openEcosystemView: (routeHash?: string) => ipcRenderer.invoke(DshHostIpc.OpenEcosystemView, routeHash),
     closeEcosystemView: () => ipcRenderer.invoke(DshHostIpc.CloseEcosystemView),
+    getAuxiliarySettings: () => ipcRenderer.invoke(DshHostIpc.GetAuxiliarySettings),
+    setAuxiliaryPreference: (edit: import('../shared/dshEngine/auxiliarySettings').DshAuxiliaryEdit) =>
+      ipcRenderer.invoke(DshHostIpc.SetAuxiliaryPreference, edit),
+    setAuxiliaryFeature: (edit: import('../shared/dshEngine/auxiliarySettings').DshAuxiliaryFeatureEdit) =>
+      ipcRenderer.invoke(DshHostIpc.SetAuxiliaryFeature, edit),
     listPlugins: () => ipcRenderer.invoke(DshHostIpc.ListPlugins),
     listPluginModels: (options?: { forceRefresh?: boolean }) =>
       ipcRenderer.invoke(DshHostIpc.ListPluginModels, options),

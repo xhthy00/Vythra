@@ -271,6 +271,14 @@
 
     - id: lobster-ops-rpc
       name: './plugins/ops-rpc.mjs'
+    - id: vythra-translator
+      name: '@deepseek-ai/dsh-experimental-translator'
+    - id: vythra-reasoning-translation
+      name: './plugins/reasoning-translation-settings.mjs'
+    - id: vythra-timeline-reports
+      name: './plugins/timeline-reports.mjs'
+      config:
+        reportsEnabled: false
 
     - id: lobster-session-reaper
       name: './plugins/session-reaper.mjs'

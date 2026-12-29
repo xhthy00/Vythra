@@ -28,6 +28,7 @@ import {
   DECISION_MODEL_JEV_ITEM_ID,
 } from '../../../shared/contextCleanup/constants';
 import type { ApprovalDecisionOptions, ApprovalReconcileOptions, RemoteInteractionConfiguration } from '../../../shared/cowork/approval';
+import type { DshApprovalAdvice } from '../../../shared/dshEngine/auxiliarySettings';
 import {
   BrowserAnnotationScreenshotStatus,
   buildBrowserAnnotationPromptSection,
@@ -1065,6 +1066,10 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
   private readonly dshToCoworkSession = new Map<string, string>();
   private readonly internalDshSessionIds = new Set<string>();
   private readonly pendingInteractions = new Map<string, PendingInteraction>();
+  private readonly desktopApprovalAdvice = new WeakMap<PendingInteraction, {
+    client: DshTypertClient;
+    result: Promise<DshApprovalAdvice | null>;
+  }>();
   private readonly btwAbortControllers = new Map<string, AbortController>();
   private externalSessionSync: DshExternalSessionSync | null = null;
   private readonly sessionAllowedScopes = new Map<string, Set<string>>();
@@ -2788,6 +2793,43 @@ export class DshRuntimeAdapter extends EventEmitter implements CoworkRuntime {
   }
   isLocalOnlyInteraction(id: string): boolean { return this.pendingInteractions.get(id)?.localOnly === true; }
   listPendingPermissions() { return this.remoteDecisions()?.approvals.listPending() ?? []; }
+
+  getLiveDesktopReasoning(sessionId: string, messageId: string): string | undefined {
+    const turn = this.activeTurns.get(sessionId);
+    return turn?.currentThinkingMessageId === messageId ? turn.currentThinkingText : undefined;
+  }
+
+  async getDesktopApprovalAdvice(sessionId: string, requestId: string, checkAccess: () => void) {
+    const pending = this.pendingInteractions.get(requestId);
+    const nativeId = this.resolveExistingDshSessionId(sessionId);
+    if (!pending?.request.toolUseId || pending.kind !== 'approval' || pending.coworkSessionId !== sessionId
+      || pending.dshSessionId !== nativeId || !this.hostManager.isReady()) return null;
+    const client = this.hostManager.getClient();
+    const assertPending = () => {
+      checkAccess();
+      if (this.pendingInteractions.get(requestId) !== pending || this.resolveExistingDshSessionId(sessionId) !== nativeId
+        || this.hostManager.getClient() !== client) throw new Error('Approval request changed');
+    };
+    assertPending();
+    let advice = this.desktopApprovalAdvice.get(pending);
+    if (advice?.client !== client) {
+      const result = client.callOps<DshApprovalAdvice | null>(
+        DshOpsAction.AdviseDesktopApproval, { sessionId: nativeId, coworkSessionId: sessionId, callId: pending.request.toolUseId },
+        AbortSignal.timeout(22_000), assertPending,
+      );
+      advice = { client, result };
+      this.desktopApprovalAdvice.set(pending, advice);
+    }
+    try {
+      const result = await advice.result;
+      assertPending();
+      if (!result && this.desktopApprovalAdvice.get(pending) === advice) this.desktopApprovalAdvice.delete(pending);
+      return result;
+    } catch (error) {
+      if (this.desktopApprovalAdvice.get(pending) === advice) this.desktopApprovalAdvice.delete(pending);
+      throw error;
+    }
+  }
 
   restoreSessionObservation(sessionId: string, remoteRunId: string, snapshot: CoworkSessionRecoverySnapshot, beforeApply?: () => void): boolean {
     const active = this.activeTurns.get(sessionId);

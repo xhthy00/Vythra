@@ -133,6 +133,8 @@ export type DshMcpTransport = typeof DshMcpTransport[keyof typeof DshMcpTranspor
 export const DshOpsAction = {
   Health: 'health',
   GenerateDesktopSessionTitle: 'generateDesktopSessionTitle',
+  TranslateDesktopReasoning: 'translateDesktopReasoning',
+  AdviseDesktopApproval: 'adviseDesktopApproval',
   InspectDesktopQueue: 'inspectDesktopQueue',
   ResumeDesktopQueue: 'resumeDesktopQueue',
   StopResumedDesktopQueue: 'stopResumedDesktopQueue',
@@ -389,6 +391,9 @@ export const DshHostIpc = {
   GetWebUrl: 'dshHost:getWebUrl',
   OpenEcosystemView: 'dshHost:openEcosystemView',
   CloseEcosystemView: 'dshHost:closeEcosystemView',
+  GetAuxiliarySettings: 'dshHost:getAuxiliarySettings',
+  SetAuxiliaryPreference: 'dshHost:setAuxiliaryPreference',
+  SetAuxiliaryFeature: 'dshHost:setAuxiliaryFeature',
   ListPlugins: 'dshHost:listPlugins',
   ListPluginModels: 'dshHost:listPluginModels',
   ListAgentPresets: 'dshHost:listAgentPresets',

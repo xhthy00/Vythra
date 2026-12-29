@@ -1259,6 +1259,10 @@ interface IElectronAPI {
     };
     inspectQueue: (sessionId: string) => Promise<{ cursor: number; count: number } | null>;
     resumeQueue: (sessionId: string, cursor: number) => Promise<boolean | null>;
+    translateReasoning: (sessionId: string, messageId: string, language: string, requestId: string, sourceLength?: number) => Promise<string | null>;
+    cancelReasoningTranslation: (sessionId: string, requestId: string) => Promise<void>;
+    getTimelineReports: (sessionId: string) => Promise<import('../../shared/dshEngine/auxiliarySettings').DshDesktopReport[] | null>;
+    getApprovalAdvice: (sessionId: string, requestId: string) => Promise<import('../../shared/dshEngine/auxiliarySettings').DshApprovalAdvice | null>;
     submitSteer: (options: { sessionId: string; text: string; clientSteerId: string }) => Promise<{
       success: boolean;
       status: 'pending' | 'accepted' | 'rejected';
@@ -2669,6 +2673,11 @@ interface IElectronAPI {
     restart: () => Promise<{ ok: boolean; error?: string }>;
     getWebUrl: () => Promise<{ ok: boolean; url?: string | null; error?: string }>;
     openEcosystemView: (routeHash?: string) => Promise<{ ok: boolean; url?: string; error?: string }>;
+    getAuxiliarySettings: () => Promise<import('../../shared/dshEngine/auxiliarySettings').DshAuxiliarySettings>;
+    setAuxiliaryPreference: (edit: import('../../shared/dshEngine/auxiliarySettings').DshAuxiliaryEdit) =>
+      Promise<import('../../shared/dshEngine/auxiliarySettings').DshAuxiliarySettings>;
+    setAuxiliaryFeature: (edit: import('../../shared/dshEngine/auxiliarySettings').DshAuxiliaryFeatureEdit) =>
+      Promise<import('../../shared/dshEngine/auxiliarySettings').DshAuxiliarySettings>;
     closeEcosystemView: () => Promise<{ ok: boolean }>;
     listPlugins: () => Promise<{
       ok: boolean;

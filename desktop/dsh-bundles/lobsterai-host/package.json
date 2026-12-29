@@ -22,6 +22,10 @@
     "@deepseek-ai/dsh-client-connection": "*",
     "@deepseek-ai/dsh-compaction": "*",
     "@deepseek-ai/dsh-compaction-basic": "*",
+    "@deepseek-ai/dsh-auxiliary-model": "*",
+    "@deepseek-ai/dsh-experimental-auto-review": "*",
+    "@deepseek-ai/dsh-experimental-translator": "*",
+    "@deepseek-ai/dsh-timeline": "*",
     "@deepseek-ai/dsh-home-paths": "*",
     "@deepseek-ai/dsh-llm": "*",
     "@deepseek-ai/dsh-llm-pi-ai": "*",
@@ -36,6 +40,7 @@
     "@deepseek-ai/dsh-tools": "*",
     "@deepseek-ai/dsh-web": "*",
     "@deepseek-ai/dsh-web-search-deepseek": "*",
+    "@deepseek-ai/schemastery": "*",
     "@earendil-works/pi-ai": "*",
     "@modelcontextprotocol/client": "*"
   }

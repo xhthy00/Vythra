@@ -198,6 +198,13 @@ export function apply(ctx) {
             : `Tool "${exec.name}" was blocked by LobsterAI safety policy.`,
         };
       case 'ask':
+        if (!remote && bound?.coworkSessionId && !bound.sideChat && exec.agent?.session?.header?.origin !== 'subagent'
+          && exec.agent && exec.callId && !exec.signal.aborted) {
+          const pending = state.desktopReviewCalls ??= new Map();
+          const key = JSON.stringify([sessionId, exec.callId]);
+          pending.set(key, exec);
+          exec.signal.addEventListener('abort', () => pending.delete(key), { once: true });
+        }
         return {
           kind: 'ask',
           reason: typeof decision.reason === 'string' && decision.reason.length > 0
@@ -211,7 +218,12 @@ export function apply(ctx) {
     }
   });
 
+  ctx.on('tools/result', exec => {
+    state.desktopReviewCalls?.delete(JSON.stringify([resolveSessionId(exec), exec.callId]));
+  });
+
   ctx.effect(() => () => {
+    state.desktopReviewCalls?.clear();
     disposeOfficeGuiGuard();
     disposeWebAccessGuard();
     disposeRemoteGuard();

@@ -516,6 +516,7 @@ const SystemErrorTechnicalDetail: React.FC<{ detail: CoworkErrorDetail }> = ({ d
 // ── AssistantTurnBlock ───────────────────────────────────────────────────────
 
 const AssistantTurnBlock: React.FC<{
+  reasoningSessionId?: string;
   turn: ConversationTurn;
   mediaTaskPresentations?: MediaTaskPresentations;
   artifacts?: Artifact[];
@@ -560,6 +561,7 @@ const AssistantTurnBlock: React.FC<{
   mapDisplayText,
   localServiceDirectory,
   onOpenLocalService,
+  reasoningSessionId,
   onDeployLocalService,
   onOpenHtmlFile,
   onOpenArtifactPreview,
@@ -970,6 +972,7 @@ const AssistantTurnBlock: React.FC<{
         return (
           <ThinkingBlock
             key={item.message.id}
+            sessionId={reasoningSessionId}
             message={item.message}
             mapDisplayText={mapDisplayText}
             variant={isGroupEntry ? displayVariant : 'default'}

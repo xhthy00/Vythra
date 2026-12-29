@@ -2,7 +2,6 @@ import { EyeIcon, EyeSlashIcon, XCircleIcon as XCircleIconSolid } from '@heroico
 import { ArrowPathIcon, ArrowTopRightOnSquareIcon, CheckCircleIcon, CloudArrowDownIcon, ExclamationCircleIcon, KeyIcon, MagnifyingGlassIcon, PlusIcon, ShieldCheckIcon, SignalIcon, XCircleIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import React from 'react';
 
-import { DshPluginPanelKind } from '../../../shared/dshEngine/hostConstants';
 import {
   ProviderAuthType,
   ProviderName,
@@ -11,14 +10,13 @@ import {
 } from '../../../shared/providers';
 import { defaultConfig, getCustomProviderDefaultName, getProviderDisplayName, isCustomProvider } from '../../config';
 import { getProviderIcon } from '../../providers/uiRegistry';
-import { dshHostService } from '../../services/dshHost';
 import { i18nService } from '../../services/i18n';
 import { resolveProviderDiscoveryAvailability } from '../../services/providerModelDiscovery';
-import { buildDshEmbeddedPluginHash } from '../dsh/pluginViewModel';
 import EditIcon from '../icons/EditIcon';
 import { GitHubCopilotIcon } from '../icons/providers';
 import TrashIcon from '../icons/TrashIcon';
 import ThemedSelect from '../ui/ThemedSelect';
+import AuxiliaryModelSettings from './AuxiliaryModelSettings';
 import {
   ApiFormatOption,
   CUSTOM_PROVIDER_KEYS,
@@ -347,21 +345,8 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
     </p>
   ) : null;
 
-  const [auxiliarySettingsError, setAuxiliarySettingsError] = React.useState(false);
-  const openAuxiliarySettings = async () => {
-    setAuxiliarySettingsError(false);
-    try {
-      const result = await dshHostService.openEcosystemView(buildDshEmbeddedPluginHash({
-        panelId: 'models',
-        panelKind: DshPluginPanelKind.SettingsSection,
-        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-        language: i18nService.getLanguage() === 'en' ? 'en' : 'zh',
-      }));
-      setAuxiliarySettingsError(!result.ok);
-    } catch {
-      setAuxiliarySettingsError(true);
-    }
-  };
+  const [showAuxiliarySettings, setShowAuxiliarySettings] = React.useState(false);
+  if (showAuxiliarySettings) return <AuxiliaryModelSettings onBack={() => setShowAuxiliarySettings(false)} />;
 
   return (
     <>
@@ -371,17 +356,11 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
               <div className="shrink-0 space-y-2 pb-2">
                 <button
                   type="button"
-                  onClick={() => void openAuxiliarySettings()}
+                  onClick={() => setShowAuxiliarySettings(true)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 ${SETTINGS_META_TEXT} font-medium text-foreground hover:bg-surface-raised`}
                 >
                   {i18nService.t('auxiliaryModelSettings')}
-                  <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
-                {auxiliarySettingsError && (
-                  <p role="alert" className={`${SETTINGS_META_TEXT} text-red-600 dark:text-red-400`}>
-                    {i18nService.t('dshPluginsEmbeddedHostUnavailable')}
-                  </p>
-                )}
                 <div className="flex items-center justify-between px-1">
                   <h3 className={`flex items-baseline gap-1.5 ${SETTINGS_SECTION_TITLE_TEXT} font-semibold text-foreground`}>
                     {i18nService.t('modelProviders')}

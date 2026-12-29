@@ -152,6 +152,7 @@ export interface AppConfig {
   shortcutsMigrationVersion?: number;
   // 语言配置
   language: 'zh' | 'en';
+  reasoningTranslationOnExpand?: boolean;
   // 是否使用系统代理
   useSystemProxy: boolean;
   // 是否在生成可预览内容后自动打开 Artifact 预览面板

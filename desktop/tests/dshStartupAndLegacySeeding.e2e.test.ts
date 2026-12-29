@@ -24,7 +24,9 @@ vi.mock('electron', () => ({
 }));
 
 import { DshBootstrap } from '../src/main/libs/dsh/dshBootstrap';
+import { readDshAuxiliarySettings, writeDshAuxiliaryFeature, writeDshAuxiliaryPreference } from '../src/main/libs/dsh/dshAuxiliarySettings';
 import { DshHostManager, resolveBundledDshPaths } from '../src/main/libs/dsh/dshHostManager';
+import type { DshWaterfallEvent, DshWaterfallOutcome } from '../src/main/libs/dsh/dshTypertClient';
 import { runLegacyOpenClawMigration } from '../src/main/migration/legacyOpenClawMigrator';
 import { DSH_SESSION_ID_PREFIX, DshOpsAction } from '../src/shared/dshEngine/hostConstants';
 import { MigrationV2Status } from '../src/shared/migration/constants';
@@ -61,7 +63,9 @@ function latestUserText(request: Record<string, unknown>): string {
 
 async function startMockOpenAiServer(
   replyText = 'Mock reply: acknowledged',
-  respond?: (request: Record<string, unknown>) => { text?: string; finish?: 'length' | 'hold' },
+  respond?: (request: Record<string, unknown>) => {
+    text?: string; finish?: 'length' | 'hold'; tool?: { id: string; name: string; arguments: string };
+  },
 ): Promise<MockOpenAiServer> {
   const capturedRequests: Array<Record<string, unknown>> = [];
   const server = http.createServer((req, res) => {
@@ -90,7 +94,9 @@ async function startMockOpenAiServer(
           choices: [
             {
               index: 0,
-              delta: { role: 'assistant', content: reply?.text ?? replyText },
+              delta: reply?.tool ? { role: 'assistant', tool_calls: [{ index: 0, id: reply.tool.id, type: 'function',
+                function: { name: reply.tool.name, arguments: reply.tool.arguments } }] }
+                : { role: 'assistant', content: reply?.text ?? replyText },
               finish_reason: null,
             },
           ],
@@ -104,7 +110,7 @@ async function startMockOpenAiServer(
             {
               index: 0,
               delta: {},
-              finish_reason: reply?.finish === 'length' ? 'length' : 'stop',
+              finish_reason: reply?.tool ? 'tool_calls' : reply?.finish === 'length' ? 'length' : 'stop',
             },
           ],
           usage: { prompt_tokens: 42, completion_tokens: 8, total_tokens: 50 },
@@ -231,13 +237,38 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
     async () => {
       let outputMode: 'normal' | 'long' | 'limit' = 'normal';
       let outputRequests = 0;
+      let timelineToolRequested = false;
+      let reviewTool: string | undefined;
+      let reviewOfferNames: string[] = [];
       const mockServer = await startMockOpenAiServer('Fresh E2E reply OK', request => {
         if (outputMode !== 'normal') {
           const part = ++outputRequests;
           return { text: `Long response part ${part}.`, finish: outputMode === 'limit' || part < 3 ? 'length' : undefined };
         }
         const text = latestUserText(request);
-        return text.includes('HOLD_INITIAL_TURN') || text.includes('HOLD_QUEUED_TURN') ? { finish: 'hold' } : {};
+        if (JSON.stringify(request.messages).includes('REVIEW_POLICY')) {
+          return { text: JSON.stringify({ risk: 'low', decision: 'allow' }) };
+        }
+        const messages = request.messages as Array<{ role?: string }> | undefined;
+        if (text.includes('REQUEST_APPROVAL_ADVICE') && messages?.at(-1)?.role === 'user') {
+          const tools = request.tools as Array<{ function?: { name?: string } }> | undefined;
+          reviewOfferNames = tools?.flatMap(tool => tool.function?.name ? [tool.function.name] : []) ?? [];
+          reviewTool = ['working_directory', 'read_file', 'list_directory', 'fs_read', 'bash', 'pwsh'].find(name => reviewOfferNames.includes(name));
+          if (reviewTool) return { tool: { id: 'advice-demo-call', name: reviewTool, arguments: JSON.stringify(
+            reviewTool === 'bash' ? { command: 'pwd', description: 'Show the working directory' }
+              : reviewTool === 'pwsh' ? { command: 'Get-Location', description: 'Show the working directory' }
+                : reviewTool === 'working_directory' ? {} : { path: '.', description: 'Inspect the working directory' },
+          ) } };
+        }
+        if (text.startsWith('Write a Timeline report for ')) {
+          return { text: JSON.stringify({ progress: ['The test verified scheduled reporting.'], uncertainties: [], userActions: [] }) };
+        }
+        if (text.includes('HOLD_TIMELINE_TURN') && !timelineToolRequested) {
+          timelineToolRequested = true;
+          return { tool: { id: 'report-probe', name: 'working_directory', arguments: '{}' } };
+        }
+        return text.includes('HOLD_INITIAL_TURN') || text.includes('HOLD_QUEUED_TURN') || text.includes('HOLD_TIMELINE_TURN')
+          ? { finish: 'hold' } : {};
       });
       cleanups.push(() => mockServer.close());
       const titleServer = await startMockOpenAiServer('**Separate title model**');
@@ -324,7 +355,7 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
 
       // Create a live session, select the synced provider/model, and execute a real turn.
       const client = bootstrap.hostManager.getClient();
-      const created = await client.createSession({ cwd: projectDir });
+      const created = await client.createSession({ cwd: projectDir, agentPreset: 'lobsterai' });
       const coworkSessionId = randomUUID();
       await client.callOps(DshOpsAction.BindSessionContext, {
         sessionId: created.sessionId, coworkSessionId,
@@ -339,11 +370,17 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
       expect(titleSetting).toBeDefined();
       const sharedSetting = settings.namespaces.find(row => row.ns === 'auxiliary-model');
       expect(sharedSetting).toBeDefined();
-      await client.call('settings/mutate', {
-        ns: 'auxiliary-model',
-        expectedRevision: sharedSetting!.revision,
-        ops: [{ op: 'set', path: ['model'], value: { provider: 'mock-title', model: 'mock-gpt' } }],
+      const auxiliarySettings = await readDshAuxiliarySettings(client);
+      expect(auxiliarySettings.default.model).toBe('automatic');
+      expect(auxiliarySettings.title?.model).toBe('auxiliary');
+      expect(auxiliarySettings.models).toContainEqual(expect.objectContaining({ provider: 'mock-title', model: 'mock-gpt' }));
+      await writeDshAuxiliaryPreference(client, {
+        row: 'default', revision: auxiliarySettings.default.revision, model: { provider: 'mock-title', model: 'mock-gpt' },
       });
+      await expect(writeDshAuxiliaryPreference(client, {
+        row: 'default', revision: auxiliarySettings.default.revision, model: 'automatic',
+      })).rejects.toThrow();
+      await expect(readDshAuxiliarySettings(client)).resolves.toMatchObject({ default: { model: { provider: 'mock-title', model: 'mock-gpt' } } });
       const selection = { provider: 'mock-openai', model: 'mock-gpt' };
       const operation = { sessionId: created.sessionId, operationId: randomUUID(), targetHash: 'a'.repeat(64) };
       await expect(client.callOps(DshOpsAction.ApplyModelOperation, { ...operation, selection })).resolves.toMatchObject({ matched: true });
@@ -372,22 +409,23 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
 
       await expect(client.callOps(DshOpsAction.GenerateDesktopSessionTitle, { ...titleRequest, coworkSessionId: randomUUID() }))
         .rejects.toThrow('Desktop title session binding changed');
-      const { revision } = await client.call<{ revision: number }>('settings/mutate', {
-        ns,
-        expectedRevision: titleSetting!.revision,
-        ops: [{ op: 'set', path: ['model'], value: 'primary' }],
-      });
+      await writeDshAuxiliaryPreference(client, { row: 'session-title', revision: auxiliarySettings.title!.revision, model: 'primary' });
       await expect(client.callOps(DshOpsAction.GenerateDesktopSessionTitle, titleRequest))
         .resolves.toEqual({ title: 'Fresh E2E reply OK' });
       expect(mockServer.capturedRequests).toHaveLength(2);
-      await client.call('settings/mutate', {
-        ns, expectedRevision: revision,
-        ops: [{ op: 'set', path: ['reasoningEffort'], value: 'unsupported-effort' }],
-      });
+      const updated = await readDshAuxiliarySettings(client);
+      expect(updated.title?.model).toBe('primary');
+      await writeDshAuxiliaryPreference(client, { row: 'session-title', revision: updated.title!.revision, reasoningEffort: 'unsupported-effort' });
       await expect(client.callOps(DshOpsAction.GenerateDesktopSessionTitle, titleRequest))
         .rejects.toThrow(/does not support reasoning effort/);
       expect(titleServer.capturedRequests).toHaveLength(1);
       expect(mockServer.capturedRequests).toHaveLength(2);
+      const beforeReset = await readDshAuxiliarySettings(client);
+      await writeDshAuxiliaryPreference(client, { row: 'default', revision: beforeReset.default.revision, model: 'automatic' });
+      await writeDshAuxiliaryPreference(client, { row: 'session-title', revision: beforeReset.title!.revision, reasoningEffort: null });
+      await expect(readDshAuxiliarySettings(client)).resolves.toMatchObject({
+        default: { model: 'automatic' }, title: { model: 'primary', reasoningEffort: null },
+      });
 
       outputMode = 'limit';
       const capped = await sendPromptAndCollectReply({ client, sessionId: created.sessionId, prompt: 'Persistent provider output limit' });
@@ -446,8 +484,77 @@ describe.skipIf(!hasBundledDshRuntime)('Real DSH Runtime E2E: Fresh Startup & Up
       await expect(resumeQueue(second.cursor)).resolves.toBe(false);
       expect(sent().filter(text => text.includes(firstQueued))).toHaveLength(1);
       expect(sent().filter(text => text.includes(lastQueued))).toHaveLength(1);
+
+      const features = await readDshAuxiliarySettings(client);
+      expect(features).toMatchObject({
+        tasks: { translation: { model: 'auxiliary' }, 'timeline-report': { model: 'auxiliary' }, 'auto-review': { model: 'primary' } },
+        reportSettings: { enabled: false }, translationSettings: { provider: 'bing' },
+      });
+      await writeDshAuxiliaryFeature(client, { kind: 'translation', provider: 'llm', revision: features.translationSettings!.revision }, () => {});
+      const reasoning = { ...queueBinding, text: 'Reasoning to translate.\n\nSecond paragraph.', targetLanguage: 'zh' };
+      await expect(client.callOps(DshOpsAction.TranslateDesktopReasoning, { ...reasoning, coworkSessionId: randomUUID() }))
+        .rejects.toThrow('Desktop auxiliary session binding changed');
+      const beforeTranslation = mockServer.capturedRequests.length;
+      await expect(client.callOps(DshOpsAction.TranslateDesktopReasoning, { ...reasoning, running: true }))
+        .resolves.toBe('Fresh E2E reply OK\n\nSecond paragraph.');
+      expect(mockServer.capturedRequests.length - beforeTranslation).toBe(1);
+      await expect(client.callOps(DshOpsAction.TranslateDesktopReasoning, { ...reasoning, text: 'Unfinished tail.', running: true }))
+        .resolves.toBe('Unfinished tail.');
+      expect(mockServer.capturedRequests.length - beforeTranslation).toBe(1);
+      await expect(client.callOps(DshOpsAction.TranslateDesktopReasoning, reasoning)).resolves.toBe('Fresh E2E reply OK\n\nFresh E2E reply OK');
+      await expect(client.callOps(DshOpsAction.TranslateDesktopReasoning, reasoning)).resolves.toBe('Fresh E2E reply OK\n\nFresh E2E reply OK');
+      expect(mockServer.capturedRequests.length - beforeTranslation).toBe(2);
+      await writeDshAuxiliaryFeature(client, { kind: 'reports', enabled: true, revision: features.reportSettings!.revision }, () => {});
+      await expect(readDshAuxiliarySettings(client)).resolves.toMatchObject({ reportSettings: { enabled: true } });
+      await expect(client.getSessionProjections(created.sessionId)).resolves.toMatchObject({ values: { timeline: { reports: [] } } });
+      await expect(client.callOps(DshOpsAction.AdviseDesktopApproval, { ...queueBinding, callId: 'not-pending' })).resolves.toBeNull();
+      if (process.env.DSH_E2E_TIMED_REPORTS === '1') {
+        const { reportSettings } = await readDshAuxiliarySettings(client);
+        await writeDshAuxiliaryFeature(client, { kind: 'reports-cadence', revision: reportSettings!.revision, periods: [60_000, 240_000] });
+        await expect(readDshAuxiliarySettings(client)).resolves.toMatchObject({ reportSettings: { periods: [60_000, 240_000] } });
+        await expect(submit('HOLD_TIMELINE_TURN')).resolves.toMatchObject({ accepted: true });
+        await vi.waitFor(async () => {
+          const projection = await client.getSessionProjections(created.sessionId);
+          const report = (projection?.values as { timeline?: { reports: Array<{
+            source: string; toolCount: number; policy: string; children: string[]; summary: { progress: string[] };
+          }> } })
+            ?.timeline?.reports[0];
+          expect(report?.source).toBe('model');
+          expect(report?.summary.progress).toEqual(['The test verified scheduled reporting.']);
+          expect(report?.toolCount).toBe(1);
+          expect(JSON.parse(report!.policy)[0]).toBe(60_000);
+          expect(report?.children).toEqual([]);
+        }, { timeout: 85_000, interval: 1_000 });
+        await client.cancelSession(created.sessionId);
+      }
+
+      // Reuse the DSH classifier for a real pending approval, then confirm
+      // that the original user decision is still needed to settle the turn.
+      bootstrap.hostManager.setApprovalEvaluator(req => req.toolName === reviewTool
+        ? { kind: 'ask', reason: 'Review the workspace command' } : { kind: 'passthrough' });
+      const approval = Promise.withResolvers<DshWaterfallEvent>();
+      const answer = Promise.withResolvers<DshWaterfallOutcome>();
+      const unsubscribe = client.onWaterfall('approval/request', event => {
+        if (event.request.callId !== 'advice-demo-call') return { kind: 'next' };
+        approval.resolve(event);
+        return answer.promise;
+      });
+      try {
+        const pending = sendPromptAndCollectReply({ client, sessionId: created.sessionId, prompt: 'REQUEST_APPROVAL_ADVICE' });
+        const event = await Promise.race([approval.promise, pending.then(() => { throw new Error(`Expected native approval; advertised tools: ${reviewOfferNames.join(', ')}`); })]);
+        const input = { ...queueBinding, callId: event.request.callId };
+        await expect(client.callOps(DshOpsAction.AdviseDesktopApproval, input)).resolves.toMatchObject({ risk: 'low', decision: 'allow' });
+        const delivery = event.confirmDelivery?.();
+        answer.resolve({ kind: 'result', value: 'rejected' });
+        await delivery;
+        await expect(pending).resolves.toMatchObject({ sawTurnEnd: true });
+        await expect(client.callOps(DshOpsAction.AdviseDesktopApproval, input)).resolves.toBeNull();
+      } finally {
+        answer.resolve({ kind: 'next' });
+        unsubscribe();
+      }
     },
-    75_000,
+    process.env.DSH_E2E_TIMED_REPORTS === '1' ? 125_000 : 75_000,
   );
 
   test(

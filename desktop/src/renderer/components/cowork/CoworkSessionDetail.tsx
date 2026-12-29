@@ -340,6 +340,7 @@ import {
   SESSION_RECOVERY_NOTICE_HIGHLIGHT_EVENT,
 } from './sessionRecoveryPresentation';
 import { SessionTaskDock, SessionTasksProvider } from './SessionTasks';
+import SessionTimelineReports from './SessionTimelineReports';
 import {
   getOpenSideChatTabTitle,
   isDefaultSideChatTitle,
@@ -7358,6 +7359,7 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
             >
               <AssistantTurnBlock
                 turn={turn}
+                reasoningSessionId={!remoteManaged && dshSessionId ? currentSession.id : undefined}
                 mediaTaskPresentations={mediaTaskPresentations}
                 artifacts={turnArtifacts}
                 resolveLocalFilePath={resolveLocalFilePath}
@@ -8301,6 +8303,9 @@ const CoworkSessionDetail: React.FC<CoworkSessionDetailProps> = ({
           <EnterpriseQuotaPrompt signal={activeEnterpriseQuotaSignal} surface="task" />
           {!remoteManaged && !isExportingImage && effectiveSessionViewMode === CoworkSessionViewMode.Chat && (
             <SessionTaskDock key={currentSession.id} messages={currentSession.messages} />
+          )}
+          {!remoteManaged && !isExportingImage && dshSessionId && effectiveSessionViewMode === CoworkSessionViewMode.Chat && (
+            <SessionTimelineReports key={currentSession.id} sessionId={currentSession.id} />
           )}
           {showExternalGoalStatusBar && (
             <div className={`relative z-10 ${showExternalSteerPreview ? 'mb-1.5' : '-mb-px'}`}>

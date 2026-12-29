@@ -1,6 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
+import type { DshApprovalAdvice } from '../../../../shared/dshEngine/auxiliarySettings';
+import { isDshApprovalRequestId } from '../../../../shared/dshEngine/hostConstants';
 import { coworkService } from '../../../services/cowork';
+import { i18nService } from '../../../services/i18n';
 import type { CoworkPermissionRequest, CoworkPermissionResult } from '../../../types/cowork';
 import ApprovalCard from './ApprovalCard';
 import {
@@ -60,6 +63,10 @@ export default function ApprovalDock({
   );
 
   return (
+    <>
+    {isDshApprovalRequestId(active.requestId) && active.toolUseId && (
+      <ApprovalAdvice key={active.requestId} sessionId={sessionId} requestId={active.requestId} />
+    )}
     <ApprovalCard
       key={active.requestId}
       permission={active}
@@ -67,5 +74,41 @@ export default function ApprovalDock({
       queueCount={requests.length}
       onRespond={handleRespond}
     />
+    </>
+  );
+}
+
+function ApprovalAdvice({ sessionId, requestId }: { sessionId: string; requestId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [advice, setAdvice] = useState<DshApprovalAdvice | null>(null);
+  const pending = useRef(false);
+  const request = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await window.electron?.cowork?.getApprovalAdvice?.(sessionId, requestId);
+      setAdvice(result ?? null);
+      setFailed(!result);
+    } catch {
+      setFailed(true);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+      {!advice && <button type="button" className="underline hover:text-foreground disabled:opacity-50" disabled={busy}
+        onClick={() => void request()}>{i18nService.t(busy ? 'auxiliaryReviewPending' : failed ? 'retry' : 'auxiliaryReviewRequest')}</button>}
+      {failed && <span role="status">{i18nService.t('auxiliaryReviewUnavailable')}</span>}
+      {advice && <p role="status">
+        {i18nService.t(advice.decision === 'allow' ? 'auxiliaryReviewSuggestAllow' : 'auxiliaryReviewSuggestDeny')}
+        {' · '}{i18nService.t(advice.risk === 'low' ? 'auxiliaryReviewLow' : advice.risk === 'medium' ? 'auxiliaryReviewMedium' : 'auxiliaryReviewHigh')}
+        {advice.reason && <span>{' · '}{advice.reason}</span>}
+      </p>}
+    </div>
   );
 }

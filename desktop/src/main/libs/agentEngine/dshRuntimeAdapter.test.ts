@@ -626,8 +626,10 @@ describe('DshRuntimeAdapter', () => {
 
     const waterfallMap = new Map<string, (evt: DshWaterfallEvent) => Promise<DshWaterfallOutcome>>();
     let capturedPromptContent: Array<{ type: string; text?: string }> = [];
+    const callOps = vi.fn(async () => ({ risk: 'low', decision: 'allow' }));
 
     const fakeClient = {
+      callOps,
       createSession: vi.fn(async () => ({ sessionId: 'dsh-sess-1' })),
       selectModel: vi.fn(async () => ({ selected: {} })),
       promptSession: vi.fn(async (params: { content: Array<{ type: string; text?: string }> }) => {
@@ -701,10 +703,11 @@ describe('DshRuntimeAdapter', () => {
     });
 
     const events: string[] = [];
+    const manualApproval = Promise.withResolvers<string>();
     adapter.on('complete', () => events.push('complete'));
     adapter.on('permissionRequest', (_sid, req) => {
       events.push(`perm:${req.toolName}`);
-      adapter.respondToPermission(req.requestId, { behavior: 'allow' });
+      manualApproval.resolve(req.requestId);
     });
 
     await adapter.startSession('cw-1', 'List files');
@@ -726,14 +729,23 @@ describe('DshRuntimeAdapter', () => {
     // Verify interactive approval waterfall round-trip
     const approvalHandler = waterfallMap.get('approval/request');
     expect(approvalHandler).toBeDefined();
-    const outcome = await approvalHandler!({
+    const outcome = approvalHandler!({
       event: 'approval/request',
       eventId: 'ev-1',
       agentId: 'dsh-sess-1',
-      request: { toolName: 'bash', reason: 'Run command' },
+      request: { callId: 'c-advice', toolName: 'bash', reason: 'Run command' },
       signal: new AbortController().signal,
     });
-    expect(outcome).toEqual({ kind: 'result', value: 'allowed-once' });
+    const requestId = await manualApproval.promise;
+    const advice = await Promise.all([
+      adapter.getDesktopApprovalAdvice('cw-1', requestId, () => {}),
+      adapter.getDesktopApprovalAdvice('cw-1', requestId, () => {}),
+    ]);
+    expect(advice).toEqual(Array(2).fill({ risk: 'low', decision: 'allow' }));
+    expect(callOps).toHaveBeenCalledTimes(1);
+    await adapter.respondToPermission(requestId, { behavior: 'allow' });
+    await expect(outcome).resolves.toEqual({ kind: 'result', value: 'allowed-once' });
+    await expect(adapter.getDesktopApprovalAdvice('cw-1', requestId, () => {})).resolves.toBeNull();
     expect(events).toContain('perm:bash');
 
     // Verify context usage projection & Option B fork/queue

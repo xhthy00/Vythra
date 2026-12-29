@@ -11271,6 +11271,29 @@ if (!gotTheLock) {
     getExecutablePath: () => getDshBootstrap().executablePath,
     getNodeToolchain: () => getDshBootstrap().resolveNodeToolchain(),
     isAuthGateBlocked,
+    getAuxiliarySettingsAccess: async event => {
+      const epoch = getRemoteAccountEpoch();
+      const checkWindow = () => {
+        if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame
+          || epoch !== getRemoteAccountEpoch() || !remoteCredentialsAllowed || isAuthGateBlocked()) {
+          throw new Error('DSH settings access changed');
+        }
+      };
+      checkWindow();
+      const bootstrap = getDshBootstrap();
+      if (!bootstrap.isReadyForTurns()) await bootstrapOpenClawEngine({ reason: 'auxiliary-model-settings' });
+      checkWindow();
+      const host = bootstrap.hostManager;
+      if (!host.isReady()) throw new Error('DSH settings are unavailable');
+      const client = host.getClient();
+      return {
+        client,
+        checkAccess: () => {
+          checkWindow();
+          if (!host.isReady() || host.getClient() !== client) throw new Error('DSH settings connection changed');
+        },
+      };
+    },
     openEcosystemWindow: (authenticatedUrl, routeHash) => {
       getDshBootstrap().openEcosystemWindow(authenticatedUrl, routeHash);
     },
@@ -12536,12 +12559,13 @@ if (!gotTheLock) {
     },
   );
 
-  const withDesktopQueue = async <T>(
+  const withOwnedDshSession = async <T>(
     event: Electron.IpcMainInvokeEvent,
     sessionId: string,
     operation: (adapter: DshRuntimeAdapter, checkAccess: () => void) => Promise<T>,
   ): Promise<T | null> => {
-    if (event.sender !== mainWindow?.webContents || typeof sessionId !== 'string' || !sessionId) return null;
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame
+      || typeof sessionId !== 'string' || !sessionId) return null;
     const adapter = dshBootstrap?.runtimeAdapter;
     const epoch = getRemoteAccountEpoch();
     const checkAccess = () => {
@@ -12561,11 +12585,67 @@ if (!gotTheLock) {
     }
   };
   ipcMain.handle(CoworkIpcChannel.InspectQueue, (event, sessionId: string) =>
-    withDesktopQueue(event, sessionId, (adapter, checkAccess) => adapter.inspectDesktopQueue(sessionId, checkAccess)));
+    withOwnedDshSession(event, sessionId, (adapter, checkAccess) => adapter.inspectDesktopQueue(sessionId, checkAccess)));
   ipcMain.handle(CoworkIpcChannel.ResumeQueue, (event, sessionId: string, cursor: number) =>
     Number.isSafeInteger(cursor)
-      ? withDesktopQueue(event, sessionId, (adapter, checkAccess) => adapter.resumeDesktopQueue(sessionId, cursor, checkAccess))
+      ? withOwnedDshSession(event, sessionId, (adapter, checkAccess) => adapter.resumeDesktopQueue(sessionId, cursor, checkAccess))
       : false);
+
+  const reasoningTranslations = new Map<string, { sessionId: string; controller: AbortController }>();
+  ipcMain.handle(CoworkIpcChannel.TranslateReasoning, (event, sessionId: string, messageId: string, language: string, requestId: string, sourceLength?: number) =>
+    withOwnedDshSession(event, sessionId, async (adapter, checkAccess) => {
+      if (typeof messageId !== 'string' || typeof language !== 'string' || !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(language)
+        || typeof requestId !== 'string' || requestId.length > 64 || reasoningTranslations.has(requestId)) return null;
+      const message = getCoworkStore().getMessage(sessionId, messageId);
+      const nativeId = adapter.resolveExistingDshSessionId(sessionId);
+      const host = dshBootstrap?.hostManager;
+      if (message?.type !== 'assistant' || message.metadata?.isThinking !== true || !nativeId || !host?.isReady()) return null;
+      const live = adapter.getLiveDesktopReasoning(sessionId, messageId);
+      const source = live ?? message.content;
+      const length = sourceLength ?? source.length;
+      if (!Number.isSafeInteger(length) || length <= 0 || length > source.length || length > 64_000) return null;
+      const running = live !== undefined || message.metadata?.isStreaming === true || length < source.length;
+      const text = source.slice(0, length);
+      if (running && sourceLength === undefined) return null;
+      const client = host.getClient();
+      const pending = { sessionId, controller: new AbortController() };
+      const assertBinding = () => {
+        checkAccess();
+        pending.controller.signal.throwIfAborted();
+        if (adapter.resolveExistingDshSessionId(sessionId) !== nativeId || host.getClient() !== client) throw new Error('Translation session changed');
+      };
+      reasoningTranslations.set(requestId, pending);
+      try {
+        const translated = await client.callOps<string>(DshOpsAction.TranslateDesktopReasoning, {
+          sessionId: nativeId, coworkSessionId: sessionId, text, targetLanguage: language, running,
+        }, AbortSignal.any([pending.controller.signal, AbortSignal.timeout(60_000)]), assertBinding);
+        assertBinding();
+        return translated;
+      } finally {
+        reasoningTranslations.delete(requestId);
+      }
+    }));
+  ipcMain.handle(CoworkIpcChannel.CancelReasoningTranslation, (event, sessionId: string, requestId: string) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return;
+    const pending = reasoningTranslations.get(requestId);
+    if (pending?.sessionId === sessionId) pending.controller.abort();
+  });
+
+  ipcMain.handle(CoworkIpcChannel.GetTimelineReports, (event, sessionId: string) =>
+    withOwnedDshSession(event, sessionId, async adapter => {
+      const nativeId = adapter.resolveExistingDshSessionId(sessionId);
+      const host = dshBootstrap?.hostManager;
+      if (!nativeId || !host?.isReady()) return null;
+      const projections = await host.getClient().getSessionProjections(nativeId, AbortSignal.timeout(5_000));
+      if (adapter.resolveExistingDshSessionId(sessionId) !== nativeId) return null;
+      const view = (projections?.values as { timeline?: { reports?: unknown } } | undefined)?.timeline;
+      return Array.isArray(view?.reports) ? view.reports : null;
+    }));
+
+  ipcMain.handle(CoworkIpcChannel.GetApprovalAdvice, (event, sessionId: string, requestId: string) =>
+    typeof requestId === 'string' && requestId.length <= 256
+      ? withOwnedDshSession(event, sessionId, (adapter, checkAccess) => adapter.getDesktopApprovalAdvice(sessionId, requestId, checkAccess))
+      : null);
 
   ipcMain.handle(CoworkIpcChannel.StopSession, async (_event, sessionId: string) => {
     try {
