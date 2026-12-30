@@ -95,6 +95,7 @@ import {
 } from './coworkStartRequest';
 import { resolveAppDraftPresetId, resolveEffectiveNewSessionDshAgentPresetId } from './dshAgentPresetViewModel';
 import HomeArtifactPanelHeader from './HomeArtifactPanelHeader';
+import HomeMotion from './HomeMotion';
 import {
   COWORK_DETAIL_CONTENT_CLASS,
   COWORK_DETAIL_GUTTER_CLASS,
@@ -1153,6 +1154,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
                 className={centeredHome ? "relative flex-1 flex flex-col h-full min-w-0 overflow-y-auto scrollbar-hidden py-6" : "relative flex-1 flex flex-col h-full min-w-0"}
                 style={{ minWidth: homePanel.isArtifactPanelExpanded ? 0 : COWORK_DETAIL_MIN_WIDTH }}
               >
+                {centeredHome && !shouldPresentConversation && <HomeMotion />}
                 {centeredHome && (
                   <header data-skin-home-copy="true" className="mt-auto mb-3 shrink-0 px-4 text-center [container-type:inline-size]">
                     <div className="vythra-slogan">
@@ -1207,7 +1209,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
                       <PromptInputCollapseIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  <div className={COWORK_DETAIL_CONTENT_CLASS}>
+                  <div className={COWORK_DETAIL_CONTENT_CLASS} data-composer-card="">
                     {appConversation && !currentSession && (
                       <div className="mb-2 flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs text-secondary">
